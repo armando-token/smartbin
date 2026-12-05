@@ -1,0 +1,121 @@
+{
+  "name": "Site",
+  "description": "Customer service site with vendor account, customer class, bin configs, and service schedule.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical VeriWaste site UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "vendor_account_number": {
+      "type": "string",
+      "description": "Vendor account number"
+    },
+    "vendor_name": {
+      "type": "string",
+      "description": "Hauler or vendor name"
+    },
+    "name": {
+      "type": "string",
+      "description": "Site display name"
+    },
+    "address_line1": {
+      "type": "string",
+      "description": "Street address"
+    },
+    "city": {
+      "type": "string",
+      "description": "City"
+    },
+    "state": {
+      "type": "string",
+      "description": "State or region"
+    },
+    "postal_code": {
+      "type": "string",
+      "description": "Postal code"
+    },
+    "customer_class": {
+      "type": "string",
+      "description": "Recology/municipal customer class",
+      "enum": [
+        "commercial",
+        "residential_multiunit",
+        "municipal",
+        "industrial"
+      ]
+    },
+    "has_compactor": {
+      "type": "boolean",
+      "description": "Whether site operates a compactor"
+    },
+    "bins_config": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Array of BinConfig objects"
+    },
+    "service_config": {
+      "type": "object",
+      "description": "ServiceConfig JSON object"
+    },
+    "effective_from": {
+      "type": "string",
+      "format": "date",
+      "description": "Effective start civil date"
+    },
+    "effective_to": {
+      "type": "string",
+      "format": "date",
+      "description": "Effective end civil date"
+    },
+    "timezone": {
+      "type": "string",
+      "description": "Site civil IANA timezone",
+      "default": "America/Los_Angeles"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "vendor_account_number",
+    "vendor_name",
+    "name",
+    "customer_class",
+    "effective_from"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

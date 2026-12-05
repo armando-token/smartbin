@@ -1,0 +1,16 @@
+id,status,severity,summary
+DEF-01,resolved,CRITICAL,PDF monetary oracle leakage removed & verified via verifyFixtures
+DEF-02,resolved,HIGH,Contract rules evaluated from approved contract_rules table + PDF authority ignored
+DEF-03,resolved,HIGH,RSCO visual contamination leaves observed_contamination_pct=null & requires review at equality boundary
+DEF-04,resolved,MEDIUM,"Upload grants, CSRF, and signed TTL verified under INT-15 & Base44 Bearer [REDACTED]"
+DEF-05,resolved,MEDIUM,Backup atomic manifest prevents partial/ENOSPC/interrupted manifest emission
+DEF-06,resolved,MEDIUM,Restore parity verified across all M01-M04 tables with DISPATCH_ENABLED=false
+DEF-07,resolved,MEDIUM,DST spring/fall cron catchup verified with idempotent 23h/25h ticks
+DEF-08,resolved,HIGH,Weight ticket cross-account collision separated from transcoded duplicate review
+CAM-03,blocked_external_env,INFO,Physical iPhone/iPad Safari & Android Chrome hardware + Playwright/Chromium unavailable in headless Mac mini sandbox (SPEC.md §0)
+B44-01,blocked_external_env,INFO,Hosted BASE44_APP_ORIGIN not configured and physical mobile hardware absent (SPEC.md §0)
+B44-02,blocked_external_env,INFO,Hosted Base44 insecure-context/iframe mobile WebView requires live BASE44_APP_ORIGIN + mobile device (B44-02)
+B44-05,blocked_external_env,INFO,Live deployed Base44 URL + physical phone e2e session not configured in offline sandbox (SPEC.md §0)
+CONN-BEDROCK-01,blocked_external_env,INFO,BEDROCK_ENABLED!=true or AWS credentials unavailable in offline environment (SPEC.md §0)
+CONN-APIFY-01,blocked_external_env,INFO,APIFY_TOKEN absent or RUN_PROFILE!=synthetic_connected (SPEC.md §0)
+CONN-BASE44-01,blocked_external_env,INFO,BASE44_APP_ORIGIN not set in offline sandbox (SPEC.md §0)

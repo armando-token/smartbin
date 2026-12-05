@@ -1,0 +1,139 @@
+{
+  "name": "CaptureEvent",
+  "description": "Append-only ordered FieldScan capture event with sequence number and idempotency key.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical capture event UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "FieldCaptureSession UUID"
+    },
+    "seq": {
+      "type": "integer",
+      "description": "1-based sequence number within session"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Client event idempotency key"
+    },
+    "device_timestamp_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Device timestamp"
+    },
+    "server_received_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Server receive timestamp"
+    },
+    "monotonic_offset_ms": {
+      "type": "integer",
+      "description": "Monotonic offset ms"
+    },
+    "clock_skew_ms": {
+      "type": "integer",
+      "description": "Computed clock skew ms"
+    },
+    "clock_skew_warning": {
+      "type": "boolean",
+      "default": false,
+      "description": "Clock skew warning flag"
+    },
+    "source_mode": {
+      "type": "string",
+      "description": "Capture source mode",
+      "enum": [
+        "camera_auto",
+        "camera_manual",
+        "file_upload",
+        "audio_ptt",
+        "manual_entry",
+        "clip_segment",
+        "system_interruption"
+      ]
+    },
+    "event_type": {
+      "type": "string",
+      "description": "Capture event type",
+      "enum": [
+        "session_started",
+        "site_locked",
+        "frame_captured",
+        "clip_recorded",
+        "audio_recorded",
+        "doc_captured",
+        "manual_recorded",
+        "interrupted",
+        "resumed",
+        "finalized",
+        "gap_detected"
+      ]
+    },
+    "payload_sha256": {
+      "type": "string",
+      "description": "Payload SHA-256"
+    },
+    "state": {
+      "type": "string",
+      "description": "Event state",
+      "enum": [
+        "accepted",
+        "gap_pending",
+        "processed",
+        "rejected"
+      ],
+      "default": "accepted"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Event payload JSON"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "session_id",
+    "seq",
+    "idempotency_key",
+    "device_timestamp_utc",
+    "monotonic_offset_ms",
+    "source_mode",
+    "event_type",
+    "state"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

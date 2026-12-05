@@ -1,0 +1,187 @@
+{
+  "name": "SupportTicket",
+  "description": "Support, billing rectification, and Central Operations claim ticket tracked natively inside VeriWaste OS.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical support ticket UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "ticket_code": {
+      "type": "string",
+      "description": "Human-readable ticket code (e.g. VW-TKT-001)"
+    },
+    "title": {
+      "type": "string",
+      "description": "Short English ticket summary"
+    },
+    "category": {
+      "type": "string",
+      "description": "Support ticket category",
+      "enum": [
+        "billing_dispute",
+        "rectification",
+        "service_issue",
+        "contract_review",
+        "compliance_rsco",
+        "general"
+      ],
+      "default": "billing_dispute"
+    },
+    "priority": {
+      "type": "string",
+      "description": "Ticket priority level",
+      "enum": [
+        "low",
+        "normal",
+        "high",
+        "urgent"
+      ],
+      "default": "normal"
+    },
+    "status": {
+      "type": "string",
+      "description": "Ticket workflow status",
+      "enum": [
+        "open",
+        "in_review",
+        "waiting_on_carrier",
+        "resolved",
+        "closed"
+      ],
+      "default": "open"
+    },
+    "description": {
+      "type": "string",
+      "description": "Detailed ticket description"
+    },
+    "audit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Linked InvoiceAudit UUID (when applicable)"
+    },
+    "invoice_number": {
+      "type": "string",
+      "description": "Linked invoice number (when applicable)"
+    },
+    "dispute_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Linked DisputeAction UUID (when applicable)"
+    },
+    "source": {
+      "type": "string",
+      "description": "Channel used to open the ticket",
+      "enum": [
+        "manual",
+        "ask_chat",
+        "voice_live"
+      ],
+      "default": "manual"
+    },
+    "requested_by_user_id": {
+      "type": "string",
+      "description": "Requester user UUID"
+    },
+    "requested_by_name": {
+      "type": "string",
+      "description": "Requester display name"
+    },
+    "requested_by_role": {
+      "type": "string",
+      "description": "Requester VeriWaste RBAC role"
+    },
+    "assigned_team": {
+      "type": "string",
+      "description": "Assigned handling team",
+      "default": "Central Operations"
+    },
+    "resolution_summary": {
+      "type": "string",
+      "description": "Resolution note recorded when resolved or closed"
+    },
+    "unread_for_requester": {
+      "type": "boolean",
+      "description": "True when Central Operations posted an unread reply",
+      "default": false
+    },
+    "last_reply_by": {
+      "type": "string",
+      "description": "Name of the latest responder"
+    },
+    "last_reply_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of the latest message"
+    },
+    "message_count": {
+      "type": "integer",
+      "description": "Total number of messages in the thread",
+      "default": 1
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Optimistic concurrency version counter",
+      "default": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last update timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "ticket_code",
+    "title",
+    "category",
+    "priority",
+    "status",
+    "description",
+    "requested_by_user_id",
+    "requested_by_name",
+    "requested_by_role",
+    "created_at",
+    "updated_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

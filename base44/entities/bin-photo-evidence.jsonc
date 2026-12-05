@@ -1,0 +1,191 @@
+{
+  "name": "BinPhotoEvidence",
+  "description": "2-step field bin photo evidence with human-confirmed material labels and optimistic locking.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical bin photo evidence UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "bin_id": {
+      "type": "string",
+      "description": "Bin identifier"
+    },
+    "stream": {
+      "type": "string",
+      "description": "Waste stream",
+      "enum": [
+        "trash",
+        "recycling",
+        "compost",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "captured_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Capture UTC timestamp"
+    },
+    "captured_local_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Civil capture date in site timezone"
+    },
+    "phase": {
+      "type": "string",
+      "description": "Capture phase",
+      "enum": [
+        "pre_pickup",
+        "post_pickup",
+        "audit_sample"
+      ]
+    },
+    "object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Original StoredObject UUID"
+    },
+    "sanitized_object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "EXIF/GPS-stripped StoredObject UUID"
+    },
+    "image_sha256": {
+      "type": "string",
+      "description": "Original image SHA-256"
+    },
+    "quality_status": {
+      "type": "string",
+      "description": "Photo quality status",
+      "enum": [
+        "ok",
+        "blurry",
+        "dark",
+        "occluded",
+        "empty",
+        "wrong_bin",
+        "unreadable"
+      ]
+    },
+    "fill_band": {
+      "type": "string",
+      "description": "Fill band",
+      "enum": [
+        "0_25",
+        "25_50",
+        "50_75",
+        "75_100",
+        "overflow",
+        "unknown"
+      ]
+    },
+    "proposed_labels": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Proposed MaterialLabel array"
+    },
+    "confirmed_labels": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Human-confirmed MaterialLabel array"
+    },
+    "confirmation_status": {
+      "type": "string",
+      "description": "Confirmation status",
+      "enum": [
+        "proposed",
+        "confirmed",
+        "corrected",
+        "abstained",
+        "rejected_duplicate",
+        "rejected_out_of_scope"
+      ]
+    },
+    "abstention_reason": {
+      "type": "string",
+      "description": "Abstention reason if abstained"
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Optimistic concurrency version",
+      "default": 1
+    },
+    "confirmed_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Confirming user UUID"
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Confirmation timestamp"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional FieldCaptureSession UUID"
+    },
+    "source_mode": {
+      "type": "string",
+      "description": "Source mode"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "bin_id",
+    "stream",
+    "captured_at_utc",
+    "captured_local_date",
+    "phase",
+    "object_id",
+    "image_sha256",
+    "quality_status",
+    "confirmation_status",
+    "expected_version"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

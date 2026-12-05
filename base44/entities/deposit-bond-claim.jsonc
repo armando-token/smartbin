@@ -1,0 +1,148 @@
+{
+  "name": "DepositBondClaim",
+  "description": "Deposit/bond recovery claim separating readiness from verified payment receipt and surplus.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical deposit claim UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "claim_code": {
+      "type": "string",
+      "description": "Unique claim code per site"
+    },
+    "period_start": {
+      "type": "string",
+      "format": "date",
+      "description": "Period start date"
+    },
+    "period_end": {
+      "type": "string",
+      "format": "date",
+      "description": "Period end date"
+    },
+    "eligible_mass_kg": {
+      "type": "number",
+      "description": "Eligible mass in kg",
+      "default": 0
+    },
+    "potential_amount_minor": {
+      "type": "integer",
+      "description": "Potential claim amount in minor cents",
+      "default": 0
+    },
+    "readiness_status": {
+      "type": "string",
+      "description": "Readiness status",
+      "enum": [
+        "missing_receipt",
+        "ready_for_claim",
+        "submitted",
+        "partially_recovered",
+        "recovered",
+        "denied"
+      ],
+      "default": "missing_receipt"
+    },
+    "received_amount_minor": {
+      "type": "integer",
+      "description": "Total received amount in minor cents",
+      "default": 0
+    },
+    "surplus_minor": {
+      "type": "integer",
+      "description": "Surplus above potential amount in minor cents",
+      "default": 0
+    },
+    "payment_proof_object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Latest payment proof StoredObject UUID"
+    },
+    "payment_proof_ref": {
+      "type": "string",
+      "description": "Latest payment proof reference"
+    },
+    "linked_ticket_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Linked verified WeightTicket UUIDs"
+    },
+    "verified_eligible_mass_kg": {
+      "type": "number",
+      "description": "Verified ticket mass in kg",
+      "default": 0
+    },
+    "proposed_amount_minor": {
+      "type": "integer",
+      "description": "Proposed claim amount in minor cents"
+    },
+    "lacks_verified_ticket_evidence": {
+      "type": "boolean",
+      "default": false,
+      "description": "Flag when claim lacks verified ticket evidence"
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Optimistic concurrency version",
+      "default": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last update timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "claim_code",
+    "period_start",
+    "period_end",
+    "eligible_mass_kg",
+    "potential_amount_minor",
+    "readiness_status",
+    "received_amount_minor"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

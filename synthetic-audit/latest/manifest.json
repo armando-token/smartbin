@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "latest",
+  "generated_at_utc": "2026-12-03T02:53:29.084Z",
+  "commit_sha": "c9339986553f302653ed176d70815b3e709cf9be",
+  "run_profile": "local_offline",
+  "canonical_run_profile": "synthetic_local",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "fixtures_origin": "synthetic",
+  "fixtures_seed": 20261202,
+  "rulesets_sha256": {
+    "contract_templates.json": "65bc669343398abb4e5a6c025dcb2802932acb9c8094f77f6b640c1019c5a97e",
+    "esg_factors_v1.json": "67384fe9de274e98b2ed17c2e82d6be26d1857c9561854f91805a33d30070da6",
+    "recology_sf_2026_10.json": "5e3e2295e60f4ba5c27e2b30a6bdf29a6de32899e12d2b28088f78cc640cf8aa",
+    "rsco_sf_v1.json": "c4abeb60530a97de2860c589014c08574b6a1bfc4cad5772203b4b998c501ce1"
+  },
+  "summary": {
+    "total_unique": 112,
+    "pass_count": 105,
+    "fail_count": 0,
+    "blocked_count": 7,
+    "not_run_count": 0,
+    "simulated_count": 105,
+    "live_synthetic_count": 7,
+    "by_category": {
+      "E01_E20": {
+        "total": 20,
+        "pass": 20,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      },
+      "FIN": {
+        "total": 20,
+        "pass": 20,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      },
+      "CAM": {
+        "total": 22,
+        "pass": 21,
+        "fail": 0,
+        "blocked": 1,
+        "not_run": 0
+      },
+      "ZW": {
+        "total": 15,
+        "pass": 15,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      },
+      "INT": {
+        "total": 17,
+        "pass": 17,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      },
+      "B44": {
+        "total": 5,
+        "pass": 2,
+        "fail": 0,
+        "blocked": 3,
+        "not_run": 0
+      },
+      "WALKTHROUGH": {
+        "total": 4,
+        "pass": 4,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      },
+      "CIERRE": {
+        "total": 6,
+        "pass": 6,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      },
+      "CONNECTED": {
+        "total": 3,
+        "pass": 0,
+        "fail": 0,
+        "blocked": 3,
+        "not_run": 0
+      }
+    }
+  },
+  "artifacts": [
+    "manifest.json",
+    "results.json",
+    "junit.xml",
+    "acceptance.md",
+    "device-matrix.csv",
+    "defects.csv",
+    "baselines/cam22-benchmark.json",
+    "baselines/int17-load.json",
+    "baselines/bench-m1.json",
+    "manifests/fixtures-manifest.json",
+    "manifests/semantic-parity.json",
+    "manifests/rulesets-sha256.json",
+    "artifacts/fixtures-verify.log",
+    "artifacts/eval-summary.log",
+    "artifacts/e2e-summary.log",
+    "restore/int16-restore.json"
+  ],
+  "scrubbed_secrets_verified": true
+}

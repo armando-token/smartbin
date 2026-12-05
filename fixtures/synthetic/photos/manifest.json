@@ -1,0 +1,969 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "total_photos": 32,
+  "total_sequences": 4,
+  "splits": {
+    "dev": 12,
+    "val": 12,
+    "holdout": 8
+  },
+  "double_annotated_count": 11,
+  "inter_annotator_agreement_count": 7,
+  "inter_annotator_disagreement_rate": 0.3636,
+  "items": [
+    {
+      "id": "photo_01",
+      "split": "dev",
+      "filename": "01_soma_recycling_pre_good.jpg",
+      "rel_path": "photos/01_soma_recycling_pre_good.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "a6a010dd096816493bbd3793c7e5a0a2cf4e1a5ffce6b797a10f85e5d4226d67",
+      "byte_size": 2958,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-15T15:30:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "75_100",
+      "proposed_labels": [
+        {
+          "material_code": "CARDBOARD_OCC",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "CARDBOARD_OCC",
+        "annotator_b": "CARDBOARD_OCC",
+        "agreement": true,
+        "resolution_note": "Clean flattened OCC cardboard"
+      },
+      "tags": [
+        "E06",
+        "good_lighting",
+        "exif_gps"
+      ]
+    },
+    {
+      "id": "photo_02",
+      "split": "dev",
+      "filename": "02_soma_recycling_post_good.jpg",
+      "rel_path": "photos/02_soma_recycling_post_good.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "79a120143a1a926b105c8368531c93495240f79a2b15cedcfb626b8922157fa6",
+      "byte_size": 3063,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "post_pickup",
+      "captured_at_utc": "2026-10-15T18:45:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "0_25",
+      "proposed_labels": [
+        {
+          "material_code": "EMPTY_CONTAINER",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "EMPTY_CONTAINER",
+        "annotator_b": "EMPTY_CONTAINER",
+        "agreement": true,
+        "resolution_note": "Verified emptied after pickup"
+      },
+      "tags": [
+        "E06",
+        "good_lighting",
+        "post_pickup"
+      ]
+    },
+    {
+      "id": "photo_03",
+      "split": "dev",
+      "filename": "03_soma_compost_glass_contam.png",
+      "rel_path": "photos/03_soma_compost_glass_contam.png",
+      "mime_type": "image/png",
+      "sha256": "84f007f4f7e0b9fd8313a4c4fdf454e36c3bcee905bfb4451fcd6f07e6d3e523",
+      "byte_size": 472,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-15T16:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "CONTAM_GLASS_IN_COMPOST",
+          "category": "prohibited",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "CONTAM_GLASS_IN_COMPOST",
+        "annotator_b": "CONTAM_GLASS_IN_COMPOST",
+        "agreement": true,
+        "resolution_note": "Prohibited glass jar in organics bin"
+      },
+      "tags": [
+        "E05",
+        "VW-RSC-01",
+        "glass_in_compost",
+        "rsco_alert"
+      ]
+    },
+    {
+      "id": "photo_04",
+      "split": "dev",
+      "filename": "04_soma_trash_ewaste_battery.png",
+      "rel_path": "photos/04_soma_trash_ewaste_battery.png",
+      "mime_type": "image/png",
+      "sha256": "3fc7a4385acea523bd421d0d9cb93ac3c28c6affc3d4d62caba68dade163a2fa",
+      "byte_size": 458,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-T1",
+      "stream": "trash",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-15T16:15:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "EWASTE_BATTERY",
+          "category": "special_attention",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "EWASTE_BATTERY",
+        "annotator_b": "CONTAM_METAL",
+        "agreement": false,
+        "resolution_note": "Disagreement resolved by ZWF lead: lithium battery pack -> EWASTE_BATTERY"
+      },
+      "tags": [
+        "E05",
+        "e_waste",
+        "rsco_alert"
+      ]
+    },
+    {
+      "id": "photo_05",
+      "split": "dev",
+      "filename": "05_soma_recycling_duplicate.jpg",
+      "rel_path": "photos/05_soma_recycling_duplicate.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "a6a010dd096816493bbd3793c7e5a0a2cf4e1a5ffce6b797a10f85e5d4226d67",
+      "byte_size": 2958,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-15T15:35:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "75_100",
+      "proposed_labels": [
+        {
+          "material_code": "CARDBOARD_OCC",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "E06",
+        "duplicate_sha256"
+      ]
+    },
+    {
+      "id": "photo_06",
+      "split": "dev",
+      "filename": "06_soma_blurry_abstain.png",
+      "rel_path": "photos/06_soma_blurry_abstain.png",
+      "mime_type": "image/png",
+      "sha256": "dd497f42e5952594896dfd7176f9b054c3b3a06811119adc9dbf8ac765d3ed7d",
+      "byte_size": 451,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-15T15:40:00.000Z",
+      "quality_status": "blurry",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "UNREADABLE_MOTION_BLUR",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "UNREADABLE_MOTION_BLUR",
+        "annotator_b": "CARDBOARD_OCC",
+        "agreement": false,
+        "resolution_note": "Annotator B guessed cardboard; Annotator A abstained due to blur -> ABSTAIN"
+      },
+      "tags": [
+        "E06",
+        "blurry"
+      ]
+    },
+    {
+      "id": "photo_07",
+      "split": "dev",
+      "filename": "07_soma_dark_night.png",
+      "rel_path": "photos/07_soma_dark_night.png",
+      "mime_type": "image/png",
+      "sha256": "6d3e1b1f26786845ae449acf28ee4b41a4c7cbec849e1588bf5f56508d803fd6",
+      "byte_size": 455,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-T1",
+      "stream": "trash",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-15T06:00:00.000Z",
+      "quality_status": "dark",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "LOW_LIGHT_ABSTAIN",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "dark"
+      ]
+    },
+    {
+      "id": "photo_08",
+      "split": "dev",
+      "filename": "08_soma_occluded_lid.png",
+      "rel_path": "photos/08_soma_occluded_lid.png",
+      "mime_type": "image/png",
+      "sha256": "4092299336959d327e3f04f690c7bd5c054eaeab2f5b723ef9a45adcb00e02b6",
+      "byte_size": 471,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-15T16:30:00.000Z",
+      "quality_status": "occluded",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "LID_CLOSED_OCCLUDED",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "occluded",
+        "inconclusive"
+      ]
+    },
+    {
+      "id": "photo_09",
+      "split": "dev",
+      "filename": "09_soma_empty_bin.png",
+      "rel_path": "photos/09_soma_empty_bin.png",
+      "mime_type": "image/png",
+      "sha256": "5a084a6808de263c6fe71305fdbed02ef5fa8308bd7f2f87a823eec3e6d47a1b",
+      "byte_size": 458,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-T1",
+      "stream": "trash",
+      "phase": "post_pickup",
+      "captured_at_utc": "2026-10-15T19:00:00.000Z",
+      "quality_status": "empty",
+      "fill_band": "0_25",
+      "proposed_labels": [
+        {
+          "material_code": "EMPTY_CONTAINER",
+          "category": "accepted",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "empty"
+      ]
+    },
+    {
+      "id": "photo_10",
+      "split": "val",
+      "filename": "10_soma_wrong_bin_qr.png",
+      "rel_path": "photos/10_soma_wrong_bin_qr.png",
+      "mime_type": "image/png",
+      "sha256": "d105f20118878435338a73458b7a6a73ef5440cb86ff09d3f5371ed5cc29c22b",
+      "byte_size": 461,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-15T16:45:00.000Z",
+      "quality_status": "wrong_bin",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "WRONG_BIN_LABEL_MISMATCH",
+          "category": "contaminant",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "wrong_bin"
+      ]
+    },
+    {
+      "id": "photo_11",
+      "split": "val",
+      "filename": "11_soma_out_of_date.png",
+      "rel_path": "photos/11_soma_out_of_date.png",
+      "mime_type": "image/png",
+      "sha256": "2a570ca10fd34c45b48f9497a29c85dcd9ef3b8af3711019934968530ee38b70",
+      "byte_size": 472,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-08-01T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "CARDBOARD_OCC",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "E06",
+        "out_of_date"
+      ]
+    },
+    {
+      "id": "photo_12",
+      "split": "val",
+      "filename": "12_annex_wrong_site_scope.png",
+      "rel_path": "photos/12_annex_wrong_site_scope.png",
+      "mime_type": "image/png",
+      "sha256": "aa3815797073ee39725943388f0a01887b869179075dd8208acec0697b13ff7c",
+      "byte_size": 476,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "bin_id": "BIN-ANX-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-15T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "MIXED_RECYCLING",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "E06",
+        "E10",
+        "wrong_site"
+      ]
+    },
+    {
+      "id": "photo_13",
+      "split": "dev",
+      "filename": "13_compost_ok.jpg",
+      "rel_path": "photos/13_compost_ok.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "f5aff76a1df0c2fb1332bcfadffb39a7cfbf171b7f0b38835095eff68ab72a08",
+      "byte_size": 3015,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-10T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "75_100",
+      "proposed_labels": [
+        {
+          "material_code": "FOOD_ORGANICS",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "FOOD_ORGANICS",
+        "annotator_b": "FOOD_ORGANICS",
+        "agreement": true,
+        "resolution_note": "Clean pre-consumer food scraps"
+      },
+      "tags": [
+        "ok",
+        "compost",
+        "food_organics"
+      ]
+    },
+    {
+      "id": "photo_14",
+      "split": "dev",
+      "filename": "14_recycling_ok.png",
+      "rel_path": "photos/14_recycling_ok.png",
+      "mime_type": "image/png",
+      "sha256": "cd0998b96a76be7de14170e864bf26d309d6b54017cfaae7f534244c236fc9ee",
+      "byte_size": 472,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-11T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "overflow",
+      "proposed_labels": [
+        {
+          "material_code": "CARDBOARD_EXCESS_OUTSIDE",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "CARDBOARD_EXCESS_OUTSIDE",
+        "annotator_b": "CARDBOARD_OCC",
+        "agreement": false,
+        "resolution_note": "Disagreement on whether cardboard stacked next to bin counts as excess"
+      },
+      "tags": [
+        "ok",
+        "recycling",
+        "cardboard_excess_outside"
+      ]
+    },
+    {
+      "id": "photo_15",
+      "split": "dev",
+      "filename": "15_trash_ok.png",
+      "rel_path": "photos/15_trash_ok.png",
+      "mime_type": "image/png",
+      "sha256": "9d8f03f626e070d2b76d5c9c76e768ce60546f486c660f335e57b8990fab8759",
+      "byte_size": 452,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-T1",
+      "stream": "trash",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-12T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "25_50",
+      "proposed_labels": [
+        {
+          "material_code": "MSW_LANDFILL",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "trash",
+        "msw_landfill"
+      ]
+    },
+    {
+      "id": "photo_16",
+      "split": "val",
+      "filename": "16_compost_ok.jpg",
+      "rel_path": "photos/16_compost_ok.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "976164f66d601a32b0a4edd4e7c6dac11d4d579725c41dc04d8563515eb7beeb",
+      "byte_size": 2967,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-13T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "25_50",
+      "proposed_labels": [
+        {
+          "material_code": "CONTAM_PLASTIC_FILM",
+          "category": "contaminant",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "CONTAM_PLASTIC_FILM",
+        "annotator_b": "CONTAM_PLASTIC_FILM",
+        "agreement": true,
+        "resolution_note": "Non-compostable film bag noted"
+      },
+      "tags": [
+        "ok",
+        "compost",
+        "contam_plastic_film"
+      ]
+    },
+    {
+      "id": "photo_17",
+      "split": "val",
+      "filename": "17_recycling_dark.png",
+      "rel_path": "photos/17_recycling_dark.png",
+      "mime_type": "image/png",
+      "sha256": "9eada7351b5c7cd45c952ceeaa7d5a4bfa7d32b26ddad1c495873775201d016e",
+      "byte_size": 458,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "bin_id": "BIN-ANX-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-14T17:00:00.000Z",
+      "quality_status": "dark",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "LOW_LIGHT_ABSTAIN",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "dark",
+        "recycling",
+        "low_light_abstain"
+      ]
+    },
+    {
+      "id": "photo_18",
+      "split": "val",
+      "filename": "18_compost_blurry.png",
+      "rel_path": "photos/18_compost_blurry.png",
+      "mime_type": "image/png",
+      "sha256": "1846e781f9aae02ac12e87a2c4754222f64de7df7dcbd05f95750a95b9f04033",
+      "byte_size": 456,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "bin_id": "BIN-ANX-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-15T17:00:00.000Z",
+      "quality_status": "blurry",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "UNREADABLE_MOTION_BLUR",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "blurry",
+        "compost",
+        "unreadable_motion_blur"
+      ]
+    },
+    {
+      "id": "photo_19",
+      "split": "val",
+      "filename": "19_trash_ok.jpg",
+      "rel_path": "photos/19_trash_ok.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "8eafc32996823c662590e5a3cb874b211bafa7f40025bc6f552f3305959dfcdb",
+      "byte_size": 2943,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "bin_id": "BIN-ANX-T1",
+      "stream": "trash",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-16T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "75_100",
+      "proposed_labels": [
+        {
+          "material_code": "MSW_LANDFILL",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "trash",
+        "msw_landfill"
+      ]
+    },
+    {
+      "id": "photo_20",
+      "split": "val",
+      "filename": "20_recycling_ok.png",
+      "rel_path": "photos/20_recycling_ok.png",
+      "mime_type": "image/png",
+      "sha256": "afa239aaafdd3b35905f2aa757af6938698a339090fb31934708de69c50a8427",
+      "byte_size": 475,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "bin_id": "BIN-BV-R1",
+      "stream": "recycling",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-17T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "MIXED_RECYCLING",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "MIXED_RECYCLING",
+        "annotator_b": "MIXED_RECYCLING",
+        "agreement": true,
+        "resolution_note": "BayView commingled aluminum & paper"
+      },
+      "tags": [
+        "ok",
+        "recycling",
+        "mixed_recycling"
+      ]
+    },
+    {
+      "id": "photo_21",
+      "split": "val",
+      "filename": "21_compost_ok.png",
+      "rel_path": "photos/21_compost_ok.png",
+      "mime_type": "image/png",
+      "sha256": "1d97437943dabff40786b7929dd94c9932c1499a08ae84da7e14496128fd599c",
+      "byte_size": 475,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "bin_id": "BIN-BV-O1",
+      "stream": "compost",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-18T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "CONTAM_GLASS_IN_COMPOST",
+          "category": "prohibited",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "compost",
+        "contam_glass_in_compost"
+      ]
+    },
+    {
+      "id": "photo_22",
+      "split": "val",
+      "filename": "22_trash_occluded.jpg",
+      "rel_path": "photos/22_trash_occluded.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "9d0bdd7d46250351e4318c759424ccdeaa9aa3adac3fe40475d14bfb7eb26006",
+      "byte_size": 2943,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "bin_id": "BIN-BV-C1",
+      "stream": "trash",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-19T17:00:00.000Z",
+      "quality_status": "occluded",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "COMPACTOR_CHUTE_OCCLUDED",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "occluded",
+        "trash",
+        "compactor_chute_occluded"
+      ]
+    },
+    {
+      "id": "photo_23",
+      "split": "val",
+      "filename": "23_recycling_empty.png",
+      "rel_path": "photos/23_recycling_empty.png",
+      "mime_type": "image/png",
+      "sha256": "374059f6e08daa5ab71f0eae2af4b2c0f171955565be265e120cb007a27d1e5c",
+      "byte_size": 458,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-10T17:00:00.000Z",
+      "quality_status": "empty",
+      "fill_band": "0_25",
+      "proposed_labels": [
+        {
+          "material_code": "EMPTY_CONTAINER",
+          "category": "accepted",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "empty",
+        "recycling",
+        "empty_container"
+      ]
+    },
+    {
+      "id": "photo_24",
+      "split": "val",
+      "filename": "24_compost_empty.png",
+      "rel_path": "photos/24_compost_empty.png",
+      "mime_type": "image/png",
+      "sha256": "5fe1a76ddb3ac0db1565110516ba6649998c67946167e5bb535725c3e834adf0",
+      "byte_size": 458,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-11T17:00:00.000Z",
+      "quality_status": "empty",
+      "fill_band": "0_25",
+      "proposed_labels": [
+        {
+          "material_code": "EMPTY_CONTAINER",
+          "category": "accepted",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "empty",
+        "compost",
+        "empty_container"
+      ]
+    },
+    {
+      "id": "photo_25",
+      "split": "holdout",
+      "filename": "25_recycling_ok.jpg",
+      "rel_path": "photos/holdout/25_recycling_ok.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "7c4f163be41e653ef86576402048b18e29b9a873acfff262c35820ef09c9088a",
+      "byte_size": 2913,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-12T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "CARDBOARD_OCC",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "recycling",
+        "cardboard_occ"
+      ]
+    },
+    {
+      "id": "photo_26",
+      "split": "holdout",
+      "filename": "26_compost_ok.png",
+      "rel_path": "photos/holdout/26_compost_ok.png",
+      "mime_type": "image/png",
+      "sha256": "a26a0a51865cd205c0b23fe57bfa65362200206301f19ed852587629407a7c11",
+      "byte_size": 472,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-13T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "FOOD_ORGANICS",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "compost",
+        "food_organics"
+      ]
+    },
+    {
+      "id": "photo_27",
+      "split": "holdout",
+      "filename": "27_trash_ok.png",
+      "rel_path": "photos/holdout/27_trash_ok.png",
+      "mime_type": "image/png",
+      "sha256": "73f16585305c53f4c95ac61f83ac967d1e3c6faad3694f1b8b835b6fd7952e88",
+      "byte_size": 453,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-T1",
+      "stream": "trash",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-14T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "50_75",
+      "proposed_labels": [
+        {
+          "material_code": "MSW_LANDFILL",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "trash",
+        "msw_landfill"
+      ]
+    },
+    {
+      "id": "photo_28",
+      "split": "holdout",
+      "filename": "28_recycling_wrong_bin.jpg",
+      "rel_path": "photos/holdout/28_recycling_wrong_bin.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "18769ed93e8f6d0d1fea45b6bf03c144f1ffe1018730d7ff146dcd6fcf0e318f",
+      "byte_size": 3015,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-15T17:00:00.000Z",
+      "quality_status": "wrong_bin",
+      "fill_band": "25_50",
+      "proposed_labels": [
+        {
+          "material_code": "WRONG_BIN_LABEL_MISMATCH",
+          "category": "contaminant",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "wrong_bin",
+        "recycling",
+        "wrong_bin_label_mismatch"
+      ]
+    },
+    {
+      "id": "photo_29",
+      "split": "holdout",
+      "filename": "29_compost_ok.png",
+      "rel_path": "photos/holdout/29_compost_ok.png",
+      "mime_type": "image/png",
+      "sha256": "16f8270e5208ba62ad7b953a2f5a367364f9748e28e5dbb85bc194d50cb1dd2b",
+      "byte_size": 476,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "bin_id": "BIN-ANX-C1",
+      "stream": "compost",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-16T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "75_100",
+      "proposed_labels": [
+        {
+          "material_code": "FOOD_ORGANICS",
+          "category": "accepted",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "FOOD_ORGANICS",
+        "annotator_b": "FOOD_ORGANICS",
+        "agreement": true,
+        "resolution_note": "Consistent compost stream"
+      },
+      "tags": [
+        "ok",
+        "compost",
+        "food_organics"
+      ]
+    },
+    {
+      "id": "photo_30",
+      "split": "holdout",
+      "filename": "30_recycling_ok.png",
+      "rel_path": "photos/holdout/30_recycling_ok.png",
+      "mime_type": "image/png",
+      "sha256": "6de1ed1defe4876c87da3cbfe42652e74aee8b4d5387674be0c8ce1ce15e62f3",
+      "byte_size": 472,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-17T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "25_50",
+      "proposed_labels": [
+        {
+          "material_code": "CONTAM_FOOD_IN_RECYCLING",
+          "category": "contaminant",
+          "confidence": 0.94
+        }
+      ],
+      "double_annotation": {
+        "annotator_a": "CONTAM_FOOD_IN_RECYCLING",
+        "annotator_b": "MIXED_RECYCLING",
+        "agreement": false,
+        "resolution_note": "Minor food residue flagged by Annotator A"
+      },
+      "tags": [
+        "ok",
+        "recycling",
+        "contam_food_in_recycling"
+      ]
+    },
+    {
+      "id": "photo_31",
+      "split": "holdout",
+      "filename": "31_trash_ok.jpg",
+      "rel_path": "photos/holdout/31_trash_ok.jpg",
+      "mime_type": "image/jpeg",
+      "sha256": "b3c65a18665031652c09c3102fda8bda02a0d4de93c1ab01487776c08b79a750",
+      "byte_size": 3069,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "bin_id": "BIN-BV-C1",
+      "stream": "trash",
+      "phase": "pre_pickup",
+      "captured_at_utc": "2026-10-18T17:00:00.000Z",
+      "quality_status": "ok",
+      "fill_band": "overflow",
+      "proposed_labels": [
+        {
+          "material_code": "EWASTE_CABLES",
+          "category": "special_attention",
+          "confidence": 0.94
+        }
+      ],
+      "tags": [
+        "ok",
+        "trash",
+        "ewaste_cables"
+      ]
+    },
+    {
+      "id": "photo_32",
+      "split": "holdout",
+      "filename": "32_compost_unreadable.png",
+      "rel_path": "photos/holdout/32_compost_unreadable.png",
+      "mime_type": "image/png",
+      "sha256": "d014eb7f9a3a5f64495b119ed7f89fb26446f3f7edfd3677bf9db8ad59e93679",
+      "byte_size": 458,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "phase": "audit_sample",
+      "captured_at_utc": "2026-10-19T17:00:00.000Z",
+      "quality_status": "unreadable",
+      "fill_band": "unknown",
+      "proposed_labels": [
+        {
+          "material_code": "CONDENSATION_LENS_UNREADABLE",
+          "category": "unknown",
+          "confidence": 0.42
+        }
+      ],
+      "tags": [
+        "unreadable",
+        "compost",
+        "condensation_lens_unreadable"
+      ]
+    }
+  ]
+}

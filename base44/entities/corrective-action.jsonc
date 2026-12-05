@@ -1,0 +1,150 @@
+{
+  "name": "CorrectiveAction",
+  "description": "Site corrective action triggered by contamination/prohibited items with follow-up photo closure.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical corrective action UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "shift": {
+      "type": "string",
+      "description": "Work shift"
+    },
+    "stream": {
+      "type": "string",
+      "description": "Waste stream",
+      "enum": [
+        "trash",
+        "recycling",
+        "compost",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "issue_type": {
+      "type": "string",
+      "description": "Issue type"
+    },
+    "material_code": {
+      "type": "string",
+      "description": "Material code"
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "Assignee"
+    },
+    "instruction": {
+      "type": "string",
+      "description": "Corrective instruction"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Due civil date"
+    },
+    "status": {
+      "type": "string",
+      "description": "Action status",
+      "enum": [
+        "open",
+        "in_progress",
+        "completed",
+        "verified",
+        "overdue"
+      ],
+      "default": "open"
+    },
+    "followup_photo_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Follow-up StoredObject or BinPhotoEvidence UUID"
+    },
+    "rscop_plan_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Linked RscopPlan UUID"
+    },
+    "source_evidence_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Source BinPhotoEvidence UUID"
+    },
+    "source_observation_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Source FieldObservation UUID"
+    },
+    "closed_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Closing user UUID"
+    },
+    "closed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Closure timestamp"
+    },
+    "closure_notes": {
+      "type": "string",
+      "description": "Closure notes"
+    },
+    "verified_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Verifying user UUID"
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Verification timestamp"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "stream",
+    "issue_type",
+    "instruction",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-CIERRE-FIN-01",
+  "category": "financial",
+  "derivation": "format_d invoice ($700 line 1 + $45 sourceless line 2) evaluated against separate 2-page contract clause PDF (page 2 §4.1): line 1 expected = 100000 + 10000 - round_half_up(100000 * 0.50) = 60000, delta = 10000; line 2 abstains (expected=null, needs_review); partial credit 4000 => credited=4000, remaining=6000",
+  "expected": {
+    "cited_contract_page": 2,
+    "total_billed_minor": 74500,
+    "line1_billed_minor": 70000,
+    "line1_expected_minor": 60000,
+    "line1_delta_minor": 10000,
+    "line2_billed_minor": 4500,
+    "line2_expected_minor": null,
+    "line2_abstained": true,
+    "audit_status": "in_review",
+    "partial_credit_minor": 4000,
+    "remaining_minor": 6000
+  }
+}

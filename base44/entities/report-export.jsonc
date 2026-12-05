@@ -1,0 +1,119 @@
+{
+  "name": "ReportExport",
+  "description": "Versioned ESG/Zero Waste report export package with SHA-256 and prior-revision diff.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical report export UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional site UUID"
+    },
+    "framework": {
+      "type": "string",
+      "description": "ESG framework",
+      "enum": [
+        "SB_1383",
+        "SB_253_CAT5",
+        "TRUE_V2",
+        "SB_54"
+      ]
+    },
+    "period_start": {
+      "type": "string",
+      "format": "date",
+      "description": "Period start date"
+    },
+    "period_end": {
+      "type": "string",
+      "format": "date",
+      "description": "Period end date"
+    },
+    "revision_number": {
+      "type": "integer",
+      "description": "Revision number",
+      "default": 1
+    },
+    "parent_export_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Prior ReportExport UUID"
+    },
+    "manifest": {
+      "type": "object",
+      "description": "Export manifest JSON"
+    },
+    "totals_snapshot": {
+      "type": "object",
+      "description": "Totals snapshot JSON"
+    },
+    "diff_from_prior": {
+      "type": "object",
+      "description": "ReportTotalsDiff JSON"
+    },
+    "object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "ZIP StoredObject UUID"
+    },
+    "package_sha256": {
+      "type": "string",
+      "description": "ZIP package SHA-256"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Reviewing user UUID"
+    },
+    "signed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Official signing timestamp"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "framework",
+    "period_start",
+    "period_end",
+    "revision_number",
+    "package_sha256"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "total_clips": 8,
+  "splits": {
+    "dev": 3,
+    "val": 3,
+    "holdout": 2
+  },
+  "items": [
+    {
+      "id": "clip_01",
+      "split": "dev",
+      "rel_path": "media/clips/clip_01_iphone_safari_h264_stable.mp4",
+      "mime_type": "video/mp4",
+      "sha256": "0aaf695b8604924875e84ce9534179725f430f5223a637e4175b6a44552d1dcf",
+      "byte_size": 89,
+      "duration_ms": 6000,
+      "winning_frame_offset_ms": 2400,
+      "condition": "iphone_safari_h264_stable"
+    },
+    {
+      "id": "clip_02",
+      "split": "dev",
+      "rel_path": "media/clips/clip_02_android_chrome_vp9_scale.webm",
+      "mime_type": "video/webm",
+      "sha256": "877a95739dd33819a7a863b867346b2b1e9a3ef48247ced47c97f26cc384cfd8",
+      "byte_size": 98,
+      "duration_ms": 5500,
+      "winning_frame_offset_ms": 1800,
+      "condition": "android_chrome_vp9_scale"
+    },
+    {
+      "id": "clip_03",
+      "split": "dev",
+      "rel_path": "media/clips/clip_03_ipad_safari_dual_source.mp4",
+      "mime_type": "video/mp4",
+      "sha256": "02e83403998d30b5cb4e08e5a9536ab7bdf6af6affc49f4dfffe81608375c112",
+      "byte_size": 89,
+      "duration_ms": 8000,
+      "winning_frame_offset_ms": 3200,
+      "condition": "ipad_safari_dual_source"
+    },
+    {
+      "id": "clip_04",
+      "split": "val",
+      "rel_path": "media/clips/clip_04_weight_animation_stabilized.webm",
+      "mime_type": "video/webm",
+      "sha256": "e9925caa37d862d21e112b7cf3250dce3ca42d216ffe27dc4340e88ed4889996",
+      "byte_size": 98,
+      "duration_ms": 4500,
+      "winning_frame_offset_ms": 1500,
+      "condition": "weight_animation_stabilized"
+    },
+    {
+      "id": "clip_05",
+      "split": "val",
+      "rel_path": "media/clips/clip_05_glare_recovery_clip.mp4",
+      "mime_type": "video/mp4",
+      "sha256": "a1b96667229aeda35e04a2a90969e739dbdd4ab502b6a2bf8054bde4372c395a",
+      "byte_size": 89,
+      "duration_ms": 7000,
+      "winning_frame_offset_ms": 2900,
+      "condition": "glare_recovery_clip"
+    },
+    {
+      "id": "clip_06",
+      "split": "val",
+      "rel_path": "media/clips/clip_06_low_connectivity_chunked.webm",
+      "mime_type": "video/webm",
+      "sha256": "7bca7b108a2ba2d8b6339c1132046aefcdfd8c90d8082ebe7b64c28bb0f1df37",
+      "byte_size": 98,
+      "duration_ms": 3500,
+      "winning_frame_offset_ms": 1200,
+      "condition": "low_connectivity_chunked"
+    },
+    {
+      "id": "clip_07",
+      "split": "holdout",
+      "rel_path": "media/clips/holdout/clip_07_holdout_mp4_scale_clip.mp4",
+      "mime_type": "video/mp4",
+      "sha256": "85514221390613fc31289016caee867f8b4eee019b55fe4bc34fcb57fde0f427",
+      "byte_size": 89,
+      "duration_ms": 6200,
+      "winning_frame_offset_ms": 2600,
+      "condition": "holdout_mp4_scale_clip"
+    },
+    {
+      "id": "clip_08",
+      "split": "holdout",
+      "rel_path": "media/clips/holdout/clip_08_holdout_webm_container_clip.webm",
+      "mime_type": "video/webm",
+      "sha256": "652c78ff4daeb552d8e7e611dd5db168f1f47909c7cdb6b864d65a6d189a8ddf",
+      "byte_size": 98,
+      "duration_ms": 5100,
+      "winning_frame_offset_ms": 2000,
+      "condition": "holdout_webm_container_clip"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-ZW-02",
+  "category": "zero_waste",
+  "derivation": "2.000 t * 30 kgCO2e/t = 60 kgCO2e; synthetic factor blocks official export signature and requires WATERMARK.txt",
+  "expected": {
+    "total_kg_co2e": 60,
+    "contains_synthetic_factors": true,
+    "official_export_blocked": true
+  }
+}

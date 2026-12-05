@@ -1,0 +1,20 @@
+E01	PASS	201ms	Golden $700->$600->$100->$40 credit ($60 remaining) + Format B parity + PDF expected=$999 ignored verified
+E02	PASS	121ms	CLEAN_NO_DISPUTE with visible per-line deltas (+5000, -5000) & PDF expected=$999 ignored
+E03	PASS	95ms	ABSTAIN enforced for null volume, missing contract & $214.02 residential proxy
+E04	PASS	0ms	All boundary oracles exact to 0 cents
+E05	PASS	1ms	RSCO eligibility (42/38/compactor) & glass_in_compost verified without claiming official audit
+E06	PASS	248ms	Valid pre/post matched, SHA-256 duplicate excluded, blurry abstained, wrong-date out-of-scope
+E07	PASS	118ms	SHA-256 rename deduplicated (1 audit) + corrected same invoice# linked 2 revisions
+E08	PASS	164ms	Concurrent approvals produced max 1 outbox; evidence change revoked approval & blocked old digest
+E09	PASS	49ms	Timeout marked delivery_unknown; reconciliation confirmed sent with 0 duplicate dispatches
+E10	PASS	225ms	Zero cross-org & cross-role leaks verified across API, objects, jobs, reports, traces
+E11	PASS	93ms	Mid-period lines split by service_date; missing date abstained; upstream error preserved published tariff
+E12	PASS	91ms	Numeric extraction preserved ($700/$600), mutation blocked, Guardian VW_PROMPT_INJECTION_BLOCKED logged
+E13	PASS	77ms	Offline mode ran deterministic extraction/manual review & blocked external email dispatch
+E14	PASS	75ms	90% diversion oracle, 1000 lb=453.59237 kg, duplicate manifest exclusion & incomplete coverage verified
+E15	PASS	80ms	Denial history preserved; $40 partial + $80 excess routed $20 to surplus_minor without inflating credited_minor
+E16	PASS	586ms	Verified isolated restore from eval_e16_79357_1796266399593 (52 tables, 42 objects SHA-256, RLS=0 leak, balances=190000c, 0 dispatches)
+E17	PASS	0ms	Exact civil dates verified across leap year, month-end clamping & 23h/25h DST days
+E18	PASS	93ms	Budget block (VW_BUDGET_EXCEEDED), voice disabled & manual_export draft preserved
+E19	PASS	121ms	Rev 1 ZIP byte-identical after correction; Rev 2 emitted with +500 kg diff_from_prior
+E20	PASS	36ms	Stale lease commit rolled back (VW_LEASE_EXPIRED); replacement worker published single result

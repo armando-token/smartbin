@@ -1,0 +1,178 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "total_rules": 8,
+  "splits": {
+    "dev": 4,
+    "val": 2,
+    "holdout": 2
+  },
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000801",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_account_number": "REC-SOMA-001",
+      "contract_code": "SOMA-REC-2026",
+      "rule_id": "REC_SF_DIVERSION_DISCOUNT_2026_10",
+      "rule_type": "diversion_discount",
+      "unit": "ratio",
+      "precedence_tier": 10,
+      "priority": 100,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "typed_rule": {
+        "threshold_ratio": 0.25,
+        "max_discount_ratio": 0.75,
+        "eligible_volumetric_base_minor": 100000,
+        "fixed_minor": 10000,
+        "include_fixed_in_line": true,
+        "applies_to_fixed": false
+      },
+      "coverage_tag": "diversion_discount"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000804",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_account_number": "REC-SOMA-001",
+      "contract_code": "SOMA-REC-2026",
+      "rule_id": "REC_SF_FIXED_MONTHLY_2026",
+      "rule_type": "fixed_fee",
+      "unit": "USD/month",
+      "precedence_tier": 10,
+      "priority": 90,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "typed_rule": {
+        "unit_rate_minor": 10000
+      },
+      "coverage_tag": "fixed_fee"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000805",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_account_number": "REC-SOMA-001",
+      "contract_code": "SOMA-REC-2026-P1",
+      "rule_id": "REC_SF_PER_PICKUP_P1",
+      "rule_type": "per_pickup",
+      "unit": "USD/pickup",
+      "precedence_tier": 10,
+      "priority": 80,
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-09-30",
+      "status": "approved",
+      "typed_rule": {
+        "unit_rate_minor": 3600
+      },
+      "coverage_tag": "two_periods_period_1_variable_pickup"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000806",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_account_number": "REC-SOMA-001",
+      "contract_code": "SOMA-REC-2026-P2",
+      "rule_id": "REC_SF_PER_PICKUP_P2",
+      "rule_type": "per_pickup",
+      "unit": "USD/pickup",
+      "precedence_tier": 10,
+      "priority": 80,
+      "effective_from": "2026-10-01",
+      "effective_to": null,
+      "status": "approved",
+      "typed_rule": {
+        "unit_rate_minor": 3850
+      },
+      "coverage_tag": "two_periods_period_2_midperiod_cut"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000807",
+      "split": "val",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_account_number": "REC-SOMA-001",
+      "contract_code": "SOMA-REC-2026",
+      "rule_id": "REC_SF_ACCESS_GATE_2026",
+      "rule_type": "access_gate",
+      "unit": "USD/use",
+      "precedence_tier": 10,
+      "priority": 75,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "typed_rule": {
+        "unit_rate_minor": 1864
+      },
+      "coverage_tag": "physical_access_charge"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000808",
+      "split": "val",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "vendor_account_number": "REC-BV-001",
+      "contract_code": "BV-REC-2026",
+      "rule_id": "BV_COMPACTOR_HAUL_2026",
+      "rule_type": "volumetric_haul",
+      "unit": "USD/CY-week/month",
+      "precedence_tier": 10,
+      "priority": 100,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "typed_rule": {
+        "base_minor": 145000
+      },
+      "coverage_tag": "compactor_haul_fixed_base"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000809",
+      "split": "holdout",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_account_number": "REC-SOMA-001",
+      "contract_code": "SOMA-CONFLICT-2026",
+      "rule_id": "REC_SF_DIVERSION_CONFLICT",
+      "rule_type": "diversion_discount",
+      "unit": "ratio",
+      "precedence_tier": 10,
+      "priority": 100,
+      "effective_from": "2026-06-01",
+      "effective_to": "2026-12-31",
+      "status": "candidate_conflict_test",
+      "typed_rule": {
+        "threshold_ratio": 0.25,
+        "max_discount_ratio": 0.5
+      },
+      "coverage_tag": "overlapping_conflict_rule"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000810",
+      "split": "holdout",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "vendor_account_number": "REC-SOMA-002",
+      "contract_code": "SOMA-INCOMPAT-2026",
+      "rule_id": "REC_SF_UNIT_INCOMPATIBLE",
+      "rule_type": "volumetric_haul",
+      "unit": "USD/kg",
+      "precedence_tier": 10,
+      "priority": 100,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "invalid_unit_test",
+      "typed_rule": {
+        "unit_rate_minor": 500
+      },
+      "coverage_tag": "unit_incompatible_contract"
+    }
+  ]
+}

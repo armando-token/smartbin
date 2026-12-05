@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-RSC-01",
+  "category": "rsco",
+  "derivation": "42 CY/wk uncompacted >= 40 CY threshold => ELIGIBLE; photo-only glass_in_compost => observed_contamination_pct=null, measurement_source=unmeasured_visual_only, corrective action created",
+  "expected": {
+    "eligibility_status": "ELIGIBLE",
+    "observed_contamination_pct": null,
+    "measurement_source": "unmeasured_visual_only",
+    "prohibited_materials_detected": [
+      "glass_in_compost"
+    ],
+    "can_claim_official_audit": false
+  }
+}

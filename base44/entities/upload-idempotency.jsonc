@@ -1,0 +1,73 @@
+{
+  "name": "UploadIdempotency",
+  "description": "Stores idempotent upload responses keyed by org_id and idempotency_key.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical record UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "User UUID"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Client Idempotency-Key header"
+    },
+    "request_sha256": {
+      "type": "string",
+      "description": "SHA-256 of request payload"
+    },
+    "response_status": {
+      "type": "integer",
+      "description": "HTTP status code returned"
+    },
+    "response_body": {
+      "type": "object",
+      "description": "Serialized response JSON"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "user_id",
+    "idempotency_key",
+    "request_sha256",
+    "response_status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "id": "00000000-0000-4000-8000-000000000503",
+  "org_id": null,
+  "source_id": "00000000-0000-4000-8000-000000000402",
+  "jurisdiction": "San Francisco, CA",
+  "source_url": "https://www.sfenvironment.org/es/node/3775",
+  "customer_class": "commercial",
+  "fetched_at": "2026-10-01T08:10:00.000Z",
+  "effective_from": "2019-07-01",
+  "effective_to": null,
+  "raw_object_sha256": "b4d8362de0346bb74290266849fad502429b6a3abc63b8568a0f00108d67180a",
+  "parser_version": "1.0.0",
+  "parsed_rules": {
+    "ruleset_id": "rsco_sf_v1",
+    "version": "1.0.0",
+    "jurisdiction": "San Francisco, CA",
+    "authority": "SF Environment (Refuse Separation Compliance Ordinance)",
+    "effective_from": "2019-07-01",
+    "effective_to": null,
+    "sources": [
+      {
+        "label": "SF Environment RSCO Ordinance & FAQ",
+        "url": "https://www.sfenvironment.org/es/node/3775"
+      }
+    ],
+    "eligibility": {
+      "uncompacted_weekly_cy_threshold": 40,
+      "compactor_rolloff_eligible": true,
+      "count_all_streams": true,
+      "pending_eligibility_when": [
+        "has_compactor === null",
+        "service_data_complete === false",
+        "uncompacted_weekly_cy < 40"
+      ],
+      "require_formal_service_change_to_reclassify": true
+    },
+    "contamination_thresholds_pct_by_volume": {
+      "compost": 5,
+      "recycling": 10,
+      "trash": 25
+    },
+    "prohibited_materials": [
+      {
+        "material_code": "glass_in_compost",
+        "stream": "compost",
+        "severity": "critical",
+        "requires_corrective_action": true
+      },
+      {
+        "material_code": "e_waste",
+        "stream": "all",
+        "severity": "critical",
+        "requires_corrective_action": true
+      },
+      {
+        "material_code": "hazmat",
+        "stream": "all",
+        "severity": "critical",
+        "requires_corrective_action": true
+      }
+    ],
+    "audit_levels": [
+      "observation",
+      "self_assessment",
+      "official_audit"
+    ],
+    "sampling_reference": {
+      "note": "8 bags per day for 1 week is a configurable site sampling reference, not a universal legal minimum.",
+      "default_bags_per_day": 8,
+      "default_days": 7,
+      "parameterizable_per_site": true
+    }
+  },
+  "raw_content_ref": "config/rulesets/rsco_sf_v1.json",
+  "is_live": false,
+  "is_replay": true,
+  "status": "approved",
+  "reviewed_by": "00000000-0000-4000-8000-000000000301",
+  "reviewed_at": "2026-10-01T08:12:00.000Z",
+  "created_at": "2026-10-01T08:10:00.000Z"
+}

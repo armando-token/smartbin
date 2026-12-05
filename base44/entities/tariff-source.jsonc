@@ -1,0 +1,86 @@
+{
+  "name": "TariffSource",
+  "description": "Allowlisted municipal tariff source configuration.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical tariff source UUID"
+    },
+    "jurisdiction": {
+      "type": "string",
+      "description": "Jurisdiction name"
+    },
+    "provider": {
+      "type": "string",
+      "description": "Tariff provider"
+    },
+    "customer_class": {
+      "type": "string",
+      "description": "Customer class"
+    },
+    "allowed_url": {
+      "type": "string",
+      "description": "Allowlisted HTTPS tariff URL"
+    },
+    "cadence": {
+      "type": "string",
+      "description": "Sync cadence"
+    },
+    "parser_id": {
+      "type": "string",
+      "description": "Parser identifier"
+    },
+    "owner": {
+      "type": "string",
+      "description": "Owning team or agent"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last sync check timestamp"
+    },
+    "last_status": {
+      "type": "string",
+      "description": "Last sync status"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "jurisdiction",
+    "provider",
+    "customer_class",
+    "allowed_url",
+    "cadence",
+    "parser_id",
+    "owner"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "name": "Approval",
+  "description": "Human approval record sealing a dispute package digest before outbound dispatch.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical approval UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "dispute_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "DisputeAction UUID"
+    },
+    "approved_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Approving user UUID"
+    },
+    "package_digest": {
+      "type": "string",
+      "description": "Sealed dispute package SHA-256 digest"
+    },
+    "recipient_email": {
+      "type": "string",
+      "description": "Approved recipient email"
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Dispute version at approval"
+    },
+    "status": {
+      "type": "string",
+      "description": "Approval status",
+      "enum": [
+        "active",
+        "revoked"
+      ],
+      "default": "active"
+    },
+    "revoked_reason": {
+      "type": "string",
+      "description": "Revocation reason if revoked"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "dispute_id",
+    "approved_by",
+    "package_digest",
+    "expected_version",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

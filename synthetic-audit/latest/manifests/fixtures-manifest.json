@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "generator_version": "2.0.0",
+  "seed": 20261202,
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "verified_files_count": 129,
+  "oracle_separation_passed": true,
+  "holdout_coverage_passed": true,
+  "family_counts": {
+    "contracts_and_tariffs": {
+      "total": 8,
+      "holdout": 2,
+      "holdout_pct": 25
+    },
+    "invoices": {
+      "total": 24,
+      "holdout": 7,
+      "holdout_pct": 29.17
+    },
+    "container_photos": {
+      "total": 32,
+      "holdout": 8,
+      "holdout_pct": 25
+    },
+    "scale_frames": {
+      "total": 40,
+      "holdout": 8,
+      "holdout_pct": 20
+    },
+    "clips": {
+      "total": 8,
+      "holdout": 2,
+      "holdout_pct": 25
+    },
+    "weight_tickets": {
+      "total": 12,
+      "holdout": 3,
+      "holdout_pct": 25
+    },
+    "audio_clips": {
+      "total": 12,
+      "holdout": 3,
+      "holdout_pct": 25
+    },
+    "sessions": {
+      "total": 10,
+      "holdout": 2,
+      "holdout_pct": 20
+    }
+  },
+  "oracle_ids": [
+    "VW-FIN-01",
+    "VW-FIN-02",
+    "VW-FIN-03",
+    "VW-FIN-04",
+    "VW-FIN-05",
+    "VW-CAM-01",
+    "VW-CAM-02",
+    "VW-ZW-01",
+    "VW-ZW-02",
+    "VW-RSC-01",
+    "VW-RSC-02",
+    "VW-NET-01"
+  ],
+  "closure_oracle_ids": [
+    "VW-CIERRE-FIN-01"
+  ]
+}

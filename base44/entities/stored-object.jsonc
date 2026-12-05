@@ -1,0 +1,151 @@
+{
+  "name": "StoredObject",
+  "description": "Metadata registry for Base44 private storage files with SHA-256, MIME, and sanitized image URIs.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical VeriWaste object UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional site UUID"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "Upload purpose",
+      "enum": [
+        "invoice_pdf",
+        "contract_pdf",
+        "bin_photo",
+        "weight_ticket",
+        "credit_proof",
+        "field_audio",
+        "field_clip",
+        "scale_photo",
+        "field_frame",
+        "report_export"
+      ]
+    },
+    "filename": {
+      "type": "string",
+      "description": "Original filename"
+    },
+    "mime_type": {
+      "type": "string",
+      "description": "Validated MIME type"
+    },
+    "byte_size": {
+      "type": "integer",
+      "description": "Actual byte size"
+    },
+    "page_count": {
+      "type": "integer",
+      "description": "PDF page count if applicable"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "Lowercase hex SHA-256 checksum"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Base44 private storage file URI"
+    },
+    "sanitized_file_uri": {
+      "type": "string",
+      "description": "Base44 private storage URI of EXIF/GPS-stripped derivative"
+    },
+    "gps_precision": {
+      "type": "string",
+      "description": "GPS precision status (e.g. stripped)"
+    },
+    "retention_until": {
+      "type": "string",
+      "format": "date",
+      "description": "Retention expiration civil date"
+    },
+    "status": {
+      "type": "string",
+      "description": "Upload lifecycle status",
+      "enum": [
+        "staging",
+        "committed",
+        "available",
+        "confirmed",
+        "orphaned",
+        "deleted"
+      ],
+      "default": "staging"
+    },
+    "expected_byte_size": {
+      "type": "integer",
+      "description": "Declared expected byte size for staged grant"
+    },
+    "expected_sha256": {
+      "type": "string",
+      "description": "Declared expected SHA-256 for staged grant"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "description": "Media duration in milliseconds"
+    },
+    "upload_token": {
+      "type": "string",
+      "description": "Staged upload grant token"
+    },
+    "upload_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Staged upload grant expiration timestamp"
+    },
+    "created_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Uploading user UUID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "purpose",
+    "filename",
+    "mime_type",
+    "byte_size",
+    "sha256",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

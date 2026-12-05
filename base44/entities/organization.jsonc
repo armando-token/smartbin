@@ -1,0 +1,78 @@
+{
+  "name": "Organization",
+  "description": "VeriWaste tenant organization with currency, timezone, retention, and outbound policy.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical VeriWaste organization UUID"
+    },
+    "slug": {
+      "type": "string",
+      "description": "Unique organization slug"
+    },
+    "name": {
+      "type": "string",
+      "description": "Organization display name"
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO-4217 3-letter currency code",
+      "default": "USD"
+    },
+    "timezone": {
+      "type": "string",
+      "description": "IANA civil timezone",
+      "default": "America/Los_Angeles"
+    },
+    "retention_days": {
+      "type": "integer",
+      "description": "Object retention period in days",
+      "default": 2555
+    },
+    "outbound_policy": {
+      "type": "object",
+      "description": "Channel and recipient policy JSON"
+    },
+    "is_synthetic": {
+      "type": "boolean",
+      "default": true,
+      "description": "Explicit synthetic provenance flag"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "slug",
+    "name",
+    "currency",
+    "timezone"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

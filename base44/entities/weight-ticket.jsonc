@@ -1,0 +1,228 @@
+{
+  "name": "WeightTicket",
+  "description": "Material weight ticket with exact kg conversion, destination verification, and deduplication.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical weight ticket UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "ticket_number": {
+      "type": "string",
+      "description": "Ticket number"
+    },
+    "hauler_name": {
+      "type": "string",
+      "description": "Hauler name"
+    },
+    "hauler_account_number": {
+      "type": "string",
+      "description": "Hauler account number"
+    },
+    "material_code": {
+      "type": "string",
+      "description": "Canonical material code"
+    },
+    "stream": {
+      "type": "string",
+      "description": "Waste stream",
+      "enum": [
+        "trash",
+        "recycling",
+        "compost",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "raw_weight": {
+      "type": "number",
+      "description": "Raw weight value"
+    },
+    "raw_unit": {
+      "type": "string",
+      "description": "Raw weight unit",
+      "enum": [
+        "lb",
+        "kg",
+        "ton",
+        "short_ton",
+        "metric_ton"
+      ]
+    },
+    "normalized_kg": {
+      "type": "number",
+      "description": "Normalized weight in kg"
+    },
+    "normalized_kg_exact": {
+      "type": "string",
+      "description": "Exact decimal string representation in kg"
+    },
+    "destination_facility": {
+      "type": "string",
+      "description": "Destination facility name"
+    },
+    "declared_destination": {
+      "type": "string",
+      "description": "Declared destination"
+    },
+    "verified_destination": {
+      "type": "string",
+      "description": "Verified receiving facility"
+    },
+    "verified_treatment": {
+      "type": "string",
+      "description": "Verified treatment method"
+    },
+    "destination_evidence_object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "StoredObject UUID of receiving facility receipt"
+    },
+    "destination_verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether destination is verified with evidence"
+    },
+    "destination_verified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Destination verification timestamp"
+    },
+    "destination_verified_ref": {
+      "type": "string",
+      "description": "Destination verification reference"
+    },
+    "requires_destination_evidence_review": {
+      "type": "boolean",
+      "default": false,
+      "description": "Legacy review flag when evidence object missing"
+    },
+    "gross_weight": {
+      "type": "number",
+      "description": "Gross scale weight"
+    },
+    "tare_weight": {
+      "type": "number",
+      "description": "Tare scale weight"
+    },
+    "net_weight": {
+      "type": "number",
+      "description": "Net scale weight"
+    },
+    "scale_resolution": {
+      "type": "number",
+      "description": "Scale resolution tolerance"
+    },
+    "ticket_status": {
+      "type": "string",
+      "description": "Ticket status",
+      "enum": [
+        "draft",
+        "pending_destination",
+        "verified",
+        "contradictory",
+        "superseded"
+      ],
+      "default": "draft"
+    },
+    "batch_id": {
+      "type": "string",
+      "description": "Batch identifier"
+    },
+    "source_session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Source FieldCaptureSession UUID"
+    },
+    "source_observation_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Source FieldObservation UUID"
+    },
+    "revision_number": {
+      "type": "integer",
+      "description": "Current revision number",
+      "default": 1
+    },
+    "allocation_method": {
+      "type": "string",
+      "description": "Allocation method",
+      "enum": [
+        "measured",
+        "prorated",
+        "estimated"
+      ]
+    },
+    "transfer_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Transfer civil date"
+    },
+    "manifest_ref": {
+      "type": "string",
+      "description": "Manifest reference"
+    },
+    "object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Ticket StoredObject UUID"
+    },
+    "dedupe_fingerprint": {
+      "type": "string",
+      "description": "Canonical deduplication fingerprint"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "ticket_number",
+    "hauler_name",
+    "material_code",
+    "stream",
+    "raw_weight",
+    "raw_unit",
+    "normalized_kg",
+    "allocation_method",
+    "transfer_date",
+    "dedupe_fingerprint"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-ZW-01",
+  "category": "zero_waste",
+  "derivation": "900 kg verified recycling + 100 kg verified trash + 500 kg pending compost + 1 duplicate 900 kg => valid_kg=1500, verified_destination_kg=1000, pending_destination_kg=500, coverage_pct=66.6667, verified_destination_diversion_pct=90, certified_diversion_pct=null",
+  "expected": {
+    "valid_kg": 1500,
+    "verified_destination_kg": 1000,
+    "pending_destination_kg": 500,
+    "duplicate_kg": 900,
+    "coverage_pct": 66.6667,
+    "verified_destination_diversion_pct": 90,
+    "certified_diversion_pct": null
+  }
+}

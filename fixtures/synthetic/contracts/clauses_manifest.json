@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "items": [
+    {
+      "id": "contract_cierre_fin_01",
+      "rel_path": "contracts/cierre_fin_01_contract_clauses.pdf",
+      "sha256": "58533ffe1f7b20ae08e09f6fde635febd4cd020fedfc9d54553eba5ec3793b8f",
+      "byte_size": 2095,
+      "page_count": 2,
+      "cited_pricing_page": 2
+    }
+  ]
+}

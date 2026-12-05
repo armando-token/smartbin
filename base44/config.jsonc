@@ -1,0 +1,13 @@
+{
+  "name": "SmartBin",
+  "description": "SmartBin — Base44 application bootstrapped from the VeriWaste OS architecture.",
+  "visibility": "private",
+  "entitiesDir": "./entities",
+  "functionsDir": "./functions",
+  "site": {
+    "installCommand": "npx --yes pnpm@10.34.9 install --frozen-lockfile",
+    "buildCommand": "npx --yes pnpm@10.34.9 --filter @veriwaste/contracts --filter @veriwaste/domain --filter @veriwaste/rules --filter @veriwaste/adapters --filter @veriwaste/fieldscan-ui --filter @veriwaste/web build",
+    "serveCommand": "npx --yes pnpm@10.34.9 --filter @veriwaste/web dev",
+    "outputDirectory": "./apps/web/dist"
+  }
+}

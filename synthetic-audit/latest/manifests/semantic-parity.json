@@ -1,0 +1,32 @@
+{
+  "web": {
+    "surface": "veriwaste_web",
+    "org_id": "00000000-0000-0000-0000-000000000002",
+    "site_id": "00000000-0000-0000-0000-000000000003",
+    "session_status": "active",
+    "missing_seqs": [],
+    "observations": [],
+    "capabilities": {
+      "can_capture": true,
+      "can_confirm": true,
+      "can_view_financials": false
+    }
+  },
+  "base44": {
+    "surface": "base44_app",
+    "org_id": "00000000-0000-0000-0000-000000000002",
+    "site_id": "00000000-0000-0000-0000-000000000003",
+    "session_status": "active",
+    "missing_seqs": [],
+    "observations": [],
+    "capabilities": {
+      "can_capture": true,
+      "can_confirm": true,
+      "can_view_financials": false
+    }
+  },
+  "parity": {
+    "equivalent": true,
+    "differences": []
+  }
+}

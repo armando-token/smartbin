@@ -1,0 +1,137 @@
+{
+  "name": "FieldCaptureSession",
+  "description": "FieldScan capture session anchored to site/bin with optimistic concurrency.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical session UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "operator_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Operator user UUID"
+    },
+    "bin_id": {
+      "type": "string",
+      "description": "Optional bin identifier"
+    },
+    "batch_ref": {
+      "type": "string",
+      "description": "Optional batch reference"
+    },
+    "client_session_key": {
+      "type": "string",
+      "description": "Client idempotent session key"
+    },
+    "run_profile": {
+      "type": "string",
+      "description": "Runtime profile"
+    },
+    "app_surface": {
+      "type": "string",
+      "description": "App surface identifier",
+      "default": "veriwaste_web"
+    },
+    "app_version": {
+      "type": "string",
+      "description": "App version",
+      "default": "1.0.0"
+    },
+    "status": {
+      "type": "string",
+      "description": "Session status",
+      "enum": [
+        "active",
+        "paused",
+        "interrupted",
+        "finalized",
+        "abandoned"
+      ],
+      "default": "active"
+    },
+    "device_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Device start timestamp"
+    },
+    "server_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Server start timestamp"
+    },
+    "device_ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Device end timestamp"
+    },
+    "server_ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Server end timestamp"
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Optimistic concurrency version",
+      "default": 1
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Session metadata JSON"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last update timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "operator_user_id",
+    "client_session_key",
+    "run_profile",
+    "status",
+    "device_started_at",
+    "expected_version"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

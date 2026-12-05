@@ -1,0 +1,85 @@
+{
+  "name": "EvidenceCorrectionLog",
+  "description": "Append-only audit log of human corrections to bin photo evidence.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical log entry UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "evidence_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "BinPhotoEvidence UUID"
+    },
+    "prior_labels": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Prior labels array"
+    },
+    "new_labels": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "New labels array"
+    },
+    "prior_quality_status": {
+      "type": "string",
+      "description": "Prior quality status"
+    },
+    "new_quality_status": {
+      "type": "string",
+      "description": "New quality status"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Correction reason"
+    },
+    "corrected_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Correcting user UUID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "evidence_id",
+    "reason",
+    "corrected_by"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

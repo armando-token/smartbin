@@ -1,0 +1,144 @@
+{
+  "name": "Finding",
+  "description": "Audit finding classifying possible vs validated overcharges with citations.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical finding UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "audit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceAudit UUID"
+    },
+    "revision_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceRevision UUID"
+    },
+    "line_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceLine UUID"
+    },
+    "finding_code": {
+      "type": "string",
+      "description": "Finding code"
+    },
+    "category": {
+      "type": "string",
+      "description": "Finding category"
+    },
+    "severity": {
+      "type": "string",
+      "description": "Severity",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "possible_minor": {
+      "type": "integer",
+      "description": "Possible overcharge in minor cents"
+    },
+    "validated_minor": {
+      "type": "integer",
+      "description": "Validated overcharge in minor cents"
+    },
+    "status": {
+      "type": "string",
+      "description": "Finding status",
+      "enum": [
+        "possible",
+        "validated",
+        "in_review",
+        "abstained",
+        "disputed",
+        "credited",
+        "denied"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "description": "Human-readable finding summary"
+    },
+    "formula_text": {
+      "type": "string",
+      "description": "Formula explanation text"
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Citations array"
+    },
+    "evidence_status": {
+      "type": "string",
+      "description": "Evidence status",
+      "enum": [
+        "MATCHED",
+        "PARTIAL",
+        "AMBIGUOUS",
+        "CONTRADICTORY",
+        "MISSING_EVIDENCE",
+        "BLOCKED_OUT_OF_SCOPE",
+        "NOT_REQUIRED"
+      ],
+      "default": "NOT_REQUIRED"
+    },
+    "is_proxy_rate": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether proxy rate was used"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "audit_id",
+    "revision_id",
+    "finding_code",
+    "category",
+    "severity",
+    "possible_minor",
+    "validated_minor",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

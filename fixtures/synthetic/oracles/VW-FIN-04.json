@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-FIN-04",
+  "category": "financial",
+  "derivation": "4 * 3600 + 2 * 3850 = 14400 + 7700 = 22100; undated line abstains across mid-period split",
+  "expected": {
+    "period1_expected_minor": 14400,
+    "period2_expected_minor": 7700,
+    "combined_expected_minor": 22100,
+    "undated_line_abstained": true
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "name": "ServiceEvent",
+  "description": "Scheduled or completed hauler pickup service event for three-way match.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical service event UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "bin_id": {
+      "type": "string",
+      "description": "Container/bin identifier"
+    },
+    "stream": {
+      "type": "string",
+      "description": "Waste stream",
+      "enum": [
+        "trash",
+        "recycling",
+        "compost",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "scheduled_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Scheduled window start"
+    },
+    "scheduled_end": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Scheduled window end"
+    },
+    "service_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Civil service date"
+    },
+    "status": {
+      "type": "string",
+      "description": "Service event status",
+      "enum": [
+        "scheduled",
+        "completed",
+        "missed",
+        "cancelled"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "bin_id",
+    "stream",
+    "scheduled_start",
+    "scheduled_end",
+    "service_date",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

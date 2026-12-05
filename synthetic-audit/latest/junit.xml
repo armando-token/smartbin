@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="veriwaste_synthetic_audit" tests="112" failures="0" skipped="7" time="9.996">
+  <testcase classname="E01_E20" name="E01" time="0.201">
+  </testcase>
+  <testcase classname="E01_E20" name="E02" time="0.121">
+  </testcase>
+  <testcase classname="E01_E20" name="E03" time="0.095">
+  </testcase>
+  <testcase classname="E01_E20" name="E04" time="0.000">
+  </testcase>
+  <testcase classname="E01_E20" name="E05" time="0.001">
+  </testcase>
+  <testcase classname="E01_E20" name="E06" time="0.248">
+  </testcase>
+  <testcase classname="E01_E20" name="E07" time="0.118">
+  </testcase>
+  <testcase classname="E01_E20" name="E08" time="0.164">
+  </testcase>
+  <testcase classname="E01_E20" name="E09" time="0.049">
+  </testcase>
+  <testcase classname="E01_E20" name="E10" time="0.225">
+  </testcase>
+  <testcase classname="E01_E20" name="E11" time="0.093">
+  </testcase>
+  <testcase classname="E01_E20" name="E12" time="0.091">
+  </testcase>
+  <testcase classname="E01_E20" name="E13" time="0.077">
+  </testcase>
+  <testcase classname="E01_E20" name="E14" time="0.075">
+  </testcase>
+  <testcase classname="E01_E20" name="E15" time="0.080">
+  </testcase>
+  <testcase classname="E01_E20" name="E16" time="0.586">
+  </testcase>
+  <testcase classname="E01_E20" name="E17" time="0.000">
+  </testcase>
+  <testcase classname="E01_E20" name="E18" time="0.093">
+  </testcase>
+  <testcase classname="E01_E20" name="E19" time="0.121">
+  </testcase>
+  <testcase classname="E01_E20" name="E20" time="0.036">
+  </testcase>
+  <testcase classname="FIN" name="FIN-01" time="0.000">
+  </testcase>
+  <testcase classname="FIN" name="FIN-02" time="0.178">
+  </testcase>
+  <testcase classname="FIN" name="FIN-03" time="0.090">
+  </testcase>
+  <testcase classname="FIN" name="FIN-04" time="0.087">
+  </testcase>
+  <testcase classname="FIN" name="FIN-05" time="0.087">
+  </testcase>
+  <testcase classname="FIN" name="FIN-06" time="0.098">
+  </testcase>
+  <testcase classname="FIN" name="FIN-07" time="0.085">
+  </testcase>
+  <testcase classname="FIN" name="FIN-08" time="0.083">
+  </testcase>
+  <testcase classname="FIN" name="FIN-09" time="0.001">
+  </testcase>
+  <testcase classname="FIN" name="FIN-10" time="0.000">
+  </testcase>
+  <testcase classname="FIN" name="FIN-11" time="0.000">
+  </testcase>
+  <testcase classname="FIN" name="FIN-12" time="0.000">
+  </testcase>
+  <testcase classname="FIN" name="FIN-13" time="0.000">
+  </testcase>
+  <testcase classname="FIN" name="FIN-14" time="0.123">
+  </testcase>
+  <testcase classname="FIN" name="FIN-15" time="0.157">
+  </testcase>
+  <testcase classname="FIN" name="FIN-16" time="0.001">
+  </testcase>
+  <testcase classname="FIN" name="FIN-17" time="0.136">
+  </testcase>
+  <testcase classname="FIN" name="FIN-18" time="0.116">
+  </testcase>
+  <testcase classname="FIN" name="FIN-19" time="0.085">
+  </testcase>
+  <testcase classname="FIN" name="FIN-20" time="0.001">
+  </testcase>
+  <testcase classname="CAM" name="CAM-01" time="0.078">
+  </testcase>
+  <testcase classname="CAM" name="CAM-02" time="0.001">
+  </testcase>
+  <testcase classname="CAM" name="CAM-03" time="0.000">
+    <skipped message="Physical iPhone/iPad Safari &amp; Android Chrome hardware + Playwright/Chromium unavailable in headless Mac mini sandbox (SPEC.md §0)" />
+  </testcase>
+  <testcase classname="CAM" name="CAM-04" time="0.005">
+  </testcase>
+  <testcase classname="CAM" name="CAM-05" time="0.002">
+  </testcase>
+  <testcase classname="CAM" name="CAM-06" time="0.000">
+  </testcase>
+  <testcase classname="CAM" name="CAM-07" time="0.001">
+  </testcase>
+  <testcase classname="CAM" name="CAM-08" time="0.000">
+  </testcase>
+  <testcase classname="CAM" name="CAM-09" time="0.002">
+  </testcase>
+  <testcase classname="CAM" name="CAM-10" time="0.068">
+  </testcase>
+  <testcase classname="CAM" name="CAM-11" time="0.009">
+  </testcase>
+  <testcase classname="CAM" name="CAM-12" time="0.001">
+  </testcase>
+  <testcase classname="CAM" name="CAM-13" time="0.000">
+  </testcase>
+  <testcase classname="CAM" name="CAM-14" time="0.080">
+  </testcase>
+  <testcase classname="CAM" name="CAM-15" time="0.073">
+  </testcase>
+  <testcase classname="CAM" name="CAM-16" time="0.121">
+  </testcase>
+  <testcase classname="CAM" name="CAM-17" time="0.068">
+  </testcase>
+  <testcase classname="CAM" name="CAM-18" time="0.066">
+  </testcase>
+  <testcase classname="CAM" name="CAM-19" time="0.113">
+  </testcase>
+  <testcase classname="CAM" name="CAM-20" time="0.001">
+  </testcase>
+  <testcase classname="CAM" name="CAM-21" time="0.074">
+  </testcase>
+  <testcase classname="CAM" name="CAM-22" time="0.107">
+  </testcase>
+  <testcase classname="ZW" name="ZW-01" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-02" time="0.001">
+  </testcase>
+  <testcase classname="ZW" name="ZW-03" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-04" time="0.091">
+  </testcase>
+  <testcase classname="ZW" name="ZW-05" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-06" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-07" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-08" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-09" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-10" time="0.137">
+  </testcase>
+  <testcase classname="ZW" name="ZW-11" time="0.001">
+  </testcase>
+  <testcase classname="ZW" name="ZW-12" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-13" time="0.000">
+  </testcase>
+  <testcase classname="ZW" name="ZW-14" time="0.108">
+  </testcase>
+  <testcase classname="ZW" name="ZW-15" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-01" time="0.003">
+  </testcase>
+  <testcase classname="INT" name="INT-02" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-03" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-04" time="0.118">
+  </testcase>
+  <testcase classname="INT" name="INT-05" time="0.001">
+  </testcase>
+  <testcase classname="INT" name="INT-06" time="0.035">
+  </testcase>
+  <testcase classname="INT" name="INT-07" time="0.045">
+  </testcase>
+  <testcase classname="INT" name="INT-08" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-09" time="0.130">
+  </testcase>
+  <testcase classname="INT" name="INT-10" time="0.045">
+  </testcase>
+  <testcase classname="INT" name="INT-11" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-12" time="0.138">
+  </testcase>
+  <testcase classname="INT" name="INT-13" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-14" time="0.000">
+  </testcase>
+  <testcase classname="INT" name="INT-15" time="0.001">
+  </testcase>
+  <testcase classname="INT" name="INT-16" time="1.328">
+  </testcase>
+  <testcase classname="INT" name="INT-17" time="0.286">
+  </testcase>
+  <testcase classname="B44" name="B44-01" time="0.000">
+    <skipped message="Hosted BASE44_APP_ORIGIN not configured and physical mobile hardware absent (SPEC.md §0)" />
+  </testcase>
+  <testcase classname="B44" name="B44-02" time="0.000">
+    <skipped message="Hosted Base44 insecure-context/iframe mobile WebView requires live BASE44_APP_ORIGIN + mobile device (B44-02)" />
+  </testcase>
+  <testcase classname="B44" name="B44-03" time="0.001">
+  </testcase>
+  <testcase classname="B44" name="B44-04" time="0.074">
+  </testcase>
+  <testcase classname="B44" name="B44-05" time="0.000">
+    <skipped message="Live deployed Base44 URL + physical phone e2e session not configured in offline sandbox (SPEC.md §0)" />
+  </testcase>
+  <testcase classname="WALKTHROUGH" name="WALKTHROUGH-A" time="0.202">
+  </testcase>
+  <testcase classname="WALKTHROUGH" name="WALKTHROUGH-B" time="0.201">
+  </testcase>
+  <testcase classname="WALKTHROUGH" name="WALKTHROUGH-C" time="0.204">
+  </testcase>
+  <testcase classname="WALKTHROUGH" name="WALKTHROUGH-D" time="1.231">
+  </testcase>
+  <testcase classname="CIERRE" name="CIERRE-FIN-01" time="0.157">
+  </testcase>
+  <testcase classname="CIERRE" name="CIERRE-CAM-01" time="0.303">
+  </testcase>
+  <testcase classname="CIERRE" name="CIERRE-CAM-02" time="0.092">
+  </testcase>
+  <testcase classname="CIERRE" name="CIERRE-ZW-01" time="0.196">
+  </testcase>
+  <testcase classname="CIERRE" name="CIERRE-FZA-01" time="0.119">
+  </testcase>
+  <testcase classname="CIERRE" name="CIERRE-FACTORY-01" time="0.076">
+  </testcase>
+  <testcase classname="CONNECTED" name="CONN-BEDROCK-01" time="0.000">
+    <skipped message="BEDROCK_ENABLED!=true or AWS credentials unavailable in offline environment (SPEC.md §0)" />
+  </testcase>
+  <testcase classname="CONNECTED" name="CONN-APIFY-01" time="0.000">
+    <skipped message="APIFY_TOKEN absent or RUN_PROFILE!=synthetic_connected (SPEC.md §0)" />
+  </testcase>
+  <testcase classname="CONNECTED" name="CONN-BASE44-01" time="0.000">
+    <skipped message="BASE44_APP_ORIGIN not set in offline sandbox (SPEC.md §0)" />
+  </testcase>
+</testsuite>

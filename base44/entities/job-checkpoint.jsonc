@@ -1,0 +1,68 @@
+{
+  "name": "JobCheckpoint",
+  "description": "Idempotent stage checkpoint for ProcessingJob resume after interruption.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical checkpoint UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "job_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "ProcessingJob UUID"
+    },
+    "stage": {
+      "type": "string",
+      "description": "Stage name"
+    },
+    "output_digest": {
+      "type": "string",
+      "description": "Deterministic SHA-256 output digest"
+    },
+    "state": {
+      "type": "object",
+      "description": "Checkpoint state JSON"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "job_id",
+    "stage",
+    "output_digest"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "name": "AuditRevalidation",
+  "description": "Tracks historical invoice audit revalidation runs after contract rule updates.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical audit revalidation UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "audit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceAudit UUID"
+    },
+    "prior_revision_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Prior InvoiceRevision UUID"
+    },
+    "new_revision_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "New InvoiceRevision UUID"
+    },
+    "revalidation_status": {
+      "type": "string",
+      "description": "Revalidation outcome",
+      "enum": [
+        "pending_revalidation",
+        "revalidated_unchanged",
+        "revalidated_updated",
+        "preserved_sent_immutable_lacks_source"
+      ]
+    },
+    "lacks_source_provenance": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether prior revision lacked source provenance"
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Reason codes array"
+    },
+    "preserved_dispute_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Preserved sent/credited dispute UUIDs"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Completion timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "audit_id",
+    "prior_revision_id",
+    "revalidation_status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

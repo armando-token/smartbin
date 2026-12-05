@@ -1,0 +1,749 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "demo_password": "VeriWasteDemo2026!",
+  "organizations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "slug": "org_soma",
+      "name": "SoMa Food Court (Org Azul)",
+      "currency": "USD",
+      "timezone": "America/Los_Angeles",
+      "retention_days": 2555,
+      "is_synthetic": true,
+      "outbound_policy": {
+        "allowed_channels": [
+          "local_mailbox",
+          "manual_export",
+          "voice_sim"
+        ],
+        "allowed_recipient_domains": [
+          "recology.example",
+          "recology-demo.local",
+          "veriwaste.local"
+        ],
+        "require_cfo_approval": true,
+        "voice_enabled": false,
+        "recording_blocked": true
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "slug": "org_bayview",
+      "name": "BayView Tech Campus (Org Verde)",
+      "currency": "USD",
+      "timezone": "America/Los_Angeles",
+      "retention_days": 2555,
+      "is_synthetic": true,
+      "outbound_policy": {
+        "allowed_channels": [
+          "local_mailbox",
+          "manual_export",
+          "voice_sim"
+        ],
+        "allowed_recipient_domains": [
+          "recology.example",
+          "recology-demo.local",
+          "veriwaste.local"
+        ],
+        "require_cfo_approval": true,
+        "voice_enabled": false,
+        "recording_blocked": true
+      }
+    }
+  ],
+  "sites": [
+    {
+      "id": "00000000-0000-4000-8000-000000000201",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "vendor_account_number": "REC-SOMA-001",
+      "vendor_name": "Recology SF",
+      "name": "SoMa Main Plaza",
+      "address_line1": "450 Howard St",
+      "city": "San Francisco",
+      "state": "CA",
+      "postal_code": "94105",
+      "customer_class": "commercial",
+      "has_compactor": false,
+      "bins_config": [
+        {
+          "bin_id": "BIN-T1",
+          "stream": "trash",
+          "bin_count": 2,
+          "bin_capacity_cy": 3,
+          "pickups_per_week": 2,
+          "has_compactor": false,
+          "location_type": "exterior",
+          "distance_ft": 80,
+          "elevation_ft": 0,
+          "gate_id": "G-MAIN",
+          "shared_gate_bin_count": 1
+        },
+        {
+          "bin_id": "BIN-R1",
+          "stream": "recycling",
+          "bin_count": 3,
+          "bin_capacity_cy": 3,
+          "pickups_per_week": 2,
+          "has_compactor": false,
+          "location_type": "exterior",
+          "distance_ft": 80,
+          "elevation_ft": 0,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        },
+        {
+          "bin_id": "BIN-C1",
+          "stream": "compost",
+          "bin_count": 3,
+          "bin_capacity_cy": 3,
+          "pickups_per_week": 2,
+          "has_compactor": false,
+          "location_type": "exterior",
+          "distance_ft": 80,
+          "elevation_ft": 0,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        }
+      ],
+      "service_config": {
+        "weekend_service": false,
+        "excess_cardboard_basis": "ceil_8cuft",
+        "service_days": [
+          "Mon",
+          "Wed",
+          "Fri"
+        ],
+        "evergreen_notice_days": 60,
+        "renewal_effective_date": "2027-01-01",
+        "credit_window_days": 30,
+        "proration_weight": 0.7
+      },
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000202",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "vendor_account_number": "REC-SOMA-002",
+      "vendor_name": "Recology SF",
+      "name": "SoMa Annex",
+      "address_line1": "460 Howard St",
+      "city": "San Francisco",
+      "state": "CA",
+      "postal_code": "94105",
+      "customer_class": "commercial",
+      "has_compactor": false,
+      "bins_config": [
+        {
+          "bin_id": "BIN-ANX-T1",
+          "stream": "trash",
+          "bin_count": 2,
+          "bin_capacity_cy": 2.5,
+          "pickups_per_week": 2,
+          "has_compactor": false,
+          "location_type": "interior",
+          "distance_ft": 100,
+          "elevation_ft": 3.99,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        },
+        {
+          "bin_id": "BIN-ANX-R1",
+          "stream": "recycling",
+          "bin_count": 2,
+          "bin_capacity_cy": 2,
+          "pickups_per_week": 3.5,
+          "has_compactor": false,
+          "location_type": "interior",
+          "distance_ft": 100,
+          "elevation_ft": 3.99,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        },
+        {
+          "bin_id": "BIN-ANX-C1",
+          "stream": "compost",
+          "bin_count": 2,
+          "bin_capacity_cy": 2,
+          "pickups_per_week": 3.5,
+          "has_compactor": false,
+          "location_type": "interior",
+          "distance_ft": 100,
+          "elevation_ft": 3.99,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        }
+      ],
+      "service_config": {
+        "weekend_service": false,
+        "excess_cardboard_basis": "exact_prorate",
+        "service_days": [
+          "Tue",
+          "Thu"
+        ],
+        "evergreen_notice_days": 60,
+        "renewal_effective_date": "2027-03-01",
+        "credit_window_days": 30,
+        "proration_weight": 0.3
+      },
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000203",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "vendor_account_number": "REC-BV-001",
+      "vendor_name": "Recology SF",
+      "name": "BayView North",
+      "address_line1": "1200 Evans Ave",
+      "city": "San Francisco",
+      "state": "CA",
+      "postal_code": "94124",
+      "customer_class": "commercial",
+      "has_compactor": true,
+      "bins_config": [
+        {
+          "bin_id": "BIN-BV-C1",
+          "stream": "trash",
+          "bin_count": 1,
+          "bin_capacity_cy": 20,
+          "pickups_per_week": 2,
+          "has_compactor": true,
+          "location_type": "exterior",
+          "distance_ft": 60,
+          "elevation_ft": 0,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        },
+        {
+          "bin_id": "BIN-BV-R1",
+          "stream": "recycling",
+          "bin_count": 2,
+          "bin_capacity_cy": 2,
+          "pickups_per_week": 3,
+          "has_compactor": false,
+          "location_type": "exterior",
+          "distance_ft": 60,
+          "elevation_ft": 0,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        },
+        {
+          "bin_id": "BIN-BV-O1",
+          "stream": "compost",
+          "bin_count": 2,
+          "bin_capacity_cy": 2,
+          "pickups_per_week": 2,
+          "has_compactor": false,
+          "location_type": "exterior",
+          "distance_ft": 60,
+          "elevation_ft": 0,
+          "gate_id": null,
+          "shared_gate_bin_count": null
+        }
+      ],
+      "service_config": {
+        "weekend_service": false,
+        "excess_cardboard_basis": "ceil_8cuft",
+        "service_days": [
+          "Mon",
+          "Thu"
+        ],
+        "evergreen_notice_days": 60,
+        "renewal_effective_date": "2027-02-01",
+        "credit_window_days": 30,
+        "proration_weight": 1
+      },
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000301",
+      "email": "soma.admin@veriwaste.local",
+      "display_name": "SoMa SmartWaste Admin",
+      "password_hash": "scrypt:cb572170603dcceb3b4045b7aadbab4d:095cd84c1db7195f9a5f404bc2e3caf3737c1f308689bc2e5d8bfe45d7fa73d13cf9e3dc41e72d5fd1a1d1548fecb8b623fedb72d9c06a06fa779f21b8a5e42a",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "role": "admin_smartwaste",
+      "site_grants": [],
+      "partner_grants": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000302",
+      "email": "soma.cfo@veriwaste.local",
+      "display_name": "SoMa Client CFO",
+      "password_hash": "scrypt:40ecf8ae03d5cfedbace3b7a046abcc1:d85f8379a8760ccbfebd8c00503b7282dcdaa1423fd51df7c3a04b677445897e7d0446360f5c3fd674f41ff76f0da50c25d802e57f8d062f4ffb36d026a9db0f",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "role": "client_cfo",
+      "site_grants": [],
+      "partner_grants": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000303",
+      "email": "soma.ops@veriwaste.local",
+      "display_name": "SoMa Main Plaza Ops",
+      "password_hash": "scrypt:b587df69425404b038d3be1b9bc8076c:4d18081b4232a42d7e7c5b9e046ed1534b76f697b79c8fc58adc26c3383c31b09f03d5f497255c45c058a463a6c2d5299ed700d4208e364614650fbdd66be248",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "role": "site_ops",
+      "site_grants": [
+        "00000000-0000-4000-8000-000000000201"
+      ],
+      "partner_grants": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000304",
+      "email": "soma.zwf@veriwaste.local",
+      "display_name": "SoMa Zero Waste Facilitator",
+      "password_hash": "scrypt:1537e4f7c05c3aae99b5d30e167de759:277e92ffba87e88042c26eb5df940dc93194f2996fdb1013e5983dd26500221eb86dd2801a9f51401ddf1b4473239d3109d0204f3268b6b49ecd14b7cec24f1d",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "role": "zwf_partner",
+      "site_grants": [],
+      "partner_grants": [
+        "00000000-0000-4000-8000-000000000201"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000305",
+      "email": "bayview.cfo@veriwaste.local",
+      "display_name": "BayView Client CFO",
+      "password_hash": "scrypt:04dbb23d41dfd016ca7c698cd295e483:8a4b598aed4a7a0aa236ba7c6d8d36790966359ab09a677732de80a69a4431c49b47a550bd62f06fe14a9b1f1731109f208a73a12d996c90123cdf5e0920eb3c",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "role": "client_cfo",
+      "site_grants": [],
+      "partner_grants": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000306",
+      "email": "bayview.ops@veriwaste.local",
+      "display_name": "BayView North Ops",
+      "password_hash": "scrypt:9ba59d3b10b2148d64257d2d7fef6427:86a1d4568cc57098ba2fceb7e352c1e8f98461102e9e9b7bf0e254be41abc96ea0185971de772b460f6177eb8e188c8b440a731414995f5220cdff04e0207177",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "role": "site_ops",
+      "site_grants": [
+        "00000000-0000-4000-8000-000000000203"
+      ],
+      "partner_grants": []
+    }
+  ],
+  "vendor_masters": [
+    {
+      "id": "00000000-0000-4000-8000-000000000701",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "vendor_name": "Recology SF",
+      "vendor_account_number": "REC-SOMA-001",
+      "remit_to_name": "Recology San Francisco",
+      "remit_to_address": "PO Box 7000, San Francisco, CA 94120",
+      "bank_routing_last4": "4321",
+      "bank_account_fingerprint": "fp_recology_sf_auth_2026",
+      "approved_recipients": [
+        "billing@recology.example",
+        "billing@recology-demo.local"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000702",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "vendor_name": "Recology SF",
+      "vendor_account_number": "REC-SOMA-002",
+      "remit_to_name": "Recology San Francisco",
+      "remit_to_address": "PO Box 7000, San Francisco, CA 94120",
+      "bank_routing_last4": "4321",
+      "bank_account_fingerprint": "fp_recology_sf_auth_2026",
+      "approved_recipients": [
+        "billing@recology.example",
+        "billing@recology-demo.local"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000703",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "vendor_name": "Recology SF",
+      "vendor_account_number": "REC-BV-001",
+      "remit_to_name": "Recology San Francisco",
+      "remit_to_address": "PO Box 7000, San Francisco, CA 94120",
+      "bank_routing_last4": "4321",
+      "bank_account_fingerprint": "fp_recology_sf_auth_2026",
+      "approved_recipients": [
+        "billing@recology.example",
+        "billing@recology-demo.local"
+      ],
+      "status": "active"
+    }
+  ],
+  "contract_rules": [
+    {
+      "id": "00000000-0000-4000-8000-000000000801",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "contract_code": "SOMA-REC-2026",
+      "revision": 1,
+      "rule_id": "REC_SF_DIVERSION_DISCOUNT_2026_10",
+      "rule_type": "diversion_discount",
+      "page_number": 2,
+      "clause_text": "Commercial diversion discount equals clamp(d - 0.25, 0, 0.75) applied to $1000.00 eligible volumetric base; $100.00 fixed fee excluded from discount base.",
+      "typed_rule": {
+        "threshold_ratio": 0.25,
+        "max_discount_ratio": 0.75,
+        "eligible_volumetric_base_minor": 100000,
+        "fixed_minor": 10000,
+        "include_fixed_in_line": true,
+        "applies_to_fixed": false,
+        "applies_to_fixed_by_default": false,
+        "override_authorized": true
+      },
+      "unit": "ratio",
+      "priority": 100,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "citation": "Contract SOMA-REC-2026 p.2 §4.1",
+      "approved_by": "00000000-0000-4000-8000-000000000301"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000802",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "contract_code": "SOMA-REC-2026",
+      "revision": 1,
+      "rule_id": "REC_SF_EVERGREEN_60D",
+      "rule_type": "evergreen_renewal",
+      "page_number": 5,
+      "clause_text": "60-day written non-renewal notice received on or before renewal effective date minus 60 civil days.",
+      "typed_rule": {
+        "renewal_term_months": 12,
+        "notice_days": 60,
+        "notice_anchor": "received_local_date",
+        "required_channel": "certified_mail_or_verified_email",
+        "escalator_index": "CPI-U San Francisco-Oakland-Hayward",
+        "escalator_cap_pct": 5
+      },
+      "unit": "days",
+      "priority": 50,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "citation": "Contract SOMA-REC-2026 p.5 §9.2",
+      "approved_by": "00000000-0000-4000-8000-000000000301"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000803",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "contract_code": "BV-REC-2026",
+      "revision": 1,
+      "rule_id": "BV_COMPACTOR_HAUL_2026",
+      "rule_type": "volumetric_haul",
+      "page_number": 2,
+      "clause_text": "BayView North compactor roll-off haul monthly charge $1450.00.",
+      "typed_rule": {
+        "base_minor": 145000
+      },
+      "unit": "USD/CY-week/month",
+      "priority": 100,
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status": "approved",
+      "citation": "Contract BV-REC-2026 p.2 §3.1",
+      "approved_by": "00000000-0000-4000-8000-000000000305"
+    }
+  ],
+  "tariff_sources": [
+    {
+      "id": "00000000-0000-4000-8000-000000000401",
+      "jurisdiction": "San Francisco, CA",
+      "provider": "Recology San Francisco",
+      "customer_class": "commercial",
+      "allowed_url": "https://www.recology.com/recology-san-francisco/rates/",
+      "cadence": "daily",
+      "parser_id": "recology_sf_2026_10",
+      "owner": "SourceAgent",
+      "last_status": "seeded"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000402",
+      "jurisdiction": "San Francisco, CA",
+      "provider": "SF Environment",
+      "customer_class": "commercial",
+      "allowed_url": "https://www.sfenvironment.org/es/node/3775",
+      "cadence": "weekly",
+      "parser_id": "rsco_sf_v1",
+      "owner": "SourceAgent",
+      "last_status": "seeded"
+    }
+  ],
+  "public_tariff_snapshots": [
+    {
+      "id": "00000000-0000-4000-8000-000000000501",
+      "org_id": null,
+      "source_id": "00000000-0000-4000-8000-000000000401",
+      "jurisdiction": "San Francisco, CA",
+      "source_url": "https://www.recology.com/recology-san-francisco/rates/",
+      "customer_class": "commercial",
+      "fetched_at": "2026-10-01T08:00:00.000Z",
+      "effective_from": "2026-10-01",
+      "effective_to": null,
+      "raw_object_sha256": "5678bee2398657d5bf3b4614ecbcc70896c95bcc7e5b63b5bab49554040b1cf9",
+      "parser_version": "2026.10.0",
+      "parsed_rules": {
+        "ruleset_id": "recology_sf_2026_10",
+        "version": "2026.10.0",
+        "jurisdiction": "San Francisco, CA",
+        "provider": "Recology San Francisco",
+        "customer_class": "commercial",
+        "currency": "USD",
+        "rounding_mode": "HALF_UP",
+        "effective_from": "2026-10-01",
+        "effective_to": null,
+        "sources": [
+          {
+            "label": "Recology SF Commercial Bill Backer (Oct 2026)",
+            "url": "https://www.recology.com/wp-content/uploads/2026/09/SFO_BillBacker_COM_2026.10.pdf"
+          },
+          {
+            "label": "Recology San Francisco Rates by Customer Class",
+            "url": "https://www.recology.com/recology-san-francisco/rates/"
+          }
+        ],
+        "rules": {
+          "weekly_volume": {
+            "rule_id": "REC_SF_WEEKLY_CY_V1",
+            "formula": "sum(bin_count * bin_capacity_cy * pickups_per_week)",
+            "unit": "CY/week",
+            "zero_or_null_on_volumetric_rate_action": "IN_REVIEW"
+          },
+          "diversion_discount": {
+            "rule_id": "REC_SF_DIVERSION_DISCOUNT_2026_10",
+            "formula": "clamp((recycling_cy_week + compost_cy_week) / total_cy_week - 0.25, 0, 0.75)",
+            "threshold_ratio": 0.25,
+            "max_discount_ratio": 0.75,
+            "applies_to": "eligible_volumetric_base_minor",
+            "applies_to_fixed_by_default": false,
+            "requires_separation_verification": true
+          },
+          "elevation_surcharge": {
+            "rule_id": "REC_SF_ELEVATION_2026_10",
+            "threshold_ft_inclusive": 4,
+            "surcharge_rate": 0.25,
+            "applies_above_or_below_grade": true,
+            "missing_measurement_action": "IN_REVIEW"
+          },
+          "distance_surcharge": {
+            "rule_id": "REC_SF_DISTANCE_2026_10",
+            "requires_location_type": "interior",
+            "exterior_rate": 0,
+            "bands": [
+              {
+                "label": "interior_up_to_100ft",
+                "min_ft_exclusive": null,
+                "max_ft_inclusive": 100,
+                "surcharge_rate": 0.1
+              },
+              {
+                "label": "interior_over_100ft",
+                "min_ft_exclusive": 100,
+                "max_ft_inclusive": null,
+                "surcharge_rate": 0.25
+              }
+            ],
+            "missing_measurement_action": "IN_REVIEW"
+          },
+          "access_gate_charge": {
+            "rule_id": "REC_SF_ACCESS_GATE_2026_10",
+            "unit_rate_minor": 1864,
+            "unit_rate_usd": 18.64,
+            "unit": "per_use_per_bin_pickup",
+            "requires_fields": [
+              "gate_id",
+              "bin_id",
+              "use_count",
+              "service_date"
+            ],
+            "shared_gate_requires_contract_corroboration": true,
+            "photo_alone_liquidates_credit": false,
+            "weekend_multiplier_supported": true
+          },
+          "excess_cardboard": {
+            "rule_id": "REC_SF_EXCESS_CARDBOARD_2026_10",
+            "unit_rate_minor": 1977,
+            "unit_rate_usd": 19.77,
+            "increment_cuft": 8,
+            "unit": "per_8_cuft",
+            "requires_outside_bin_confirmation": true,
+            "fractional_requires_explicit_basis": [
+              "exact_prorate",
+              "ceil_8cuft"
+            ],
+            "missing_basis_action": "IN_REVIEW"
+          },
+          "contamination": {
+            "rule_id": "REC_SF_CONTAMINATION_2026_10",
+            "allowed_charge_bases": [
+              "reclassification_as_trash",
+              "discount_loss",
+              "surcharge"
+            ],
+            "single_photo_auto_100pct_surcharge_allowed": false,
+            "requires_prior_warning_check": true
+          },
+          "credit_eligibility_clock": {
+            "rule_id": "REC_SF_CREDIT_WINDOW_30D",
+            "default_window_days": 30,
+            "anchor": "service_date_and_notification_date",
+            "risk_threshold_days": 7,
+            "missing_service_date_status": "uncertain_deadline"
+          }
+        },
+        "proxy_rates": {
+          "residential_multiunit_6plus_proxy": {
+            "rate_minor_per_cy_wk_mo": 21402,
+            "rate_usd_per_cy_wk_mo": 214.02,
+            "unit": "USD/CY-week/month",
+            "source_customer_class": "residential_multiunit",
+            "is_proxy_rate": true,
+            "allow_historical_dispute_on_commercial": false,
+            "note": "Residential 6+ unit rate used strictly for prospective illustration when commercial contracted rate is absent; never generates historical disputes on commercial accounts."
+          }
+        }
+      },
+      "raw_content_ref": "config/rulesets/recology_sf_2026_10.json",
+      "is_live": false,
+      "is_replay": true,
+      "status": "approved",
+      "reviewed_by": "00000000-0000-4000-8000-000000000301",
+      "reviewed_at": "2026-10-01T08:05:00.000Z",
+      "created_at": "2026-10-01T08:00:00.000Z"
+    }
+  ],
+  "emission_factors": [
+    {
+      "id": "11111111-1111-4111-8111-111111111001",
+      "org_id": null,
+      "material_code": "MIXED_RECYCLING",
+      "treatment": "recycling_mrf",
+      "factor_kgco2e_per_tonne": 30,
+      "unit": "kgCO2e/t",
+      "source_name": "VeriWaste Synthetic Test Factor (DEMO ONLY)",
+      "source_year": 2026,
+      "is_synthetic": true,
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111002",
+      "org_id": null,
+      "material_code": "CARDBOARD_OCC",
+      "treatment": "recycling_mrf",
+      "factor_kgco2e_per_tonne": 21.3,
+      "unit": "kgCO2e/t",
+      "source_name": "EPA WARM v16 Reference Placeholder (Verify before CARB SB253 filing)",
+      "source_year": 2024,
+      "is_synthetic": true,
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111003",
+      "org_id": null,
+      "material_code": "FOOD_ORGANICS",
+      "treatment": "composting_windrow",
+      "factor_kgco2e_per_tonne": 45,
+      "unit": "kgCO2e/t",
+      "source_name": "EPA WARM / GHG Protocol Cat 5 Placeholder (Verify before filing)",
+      "source_year": 2024,
+      "is_synthetic": true,
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111004",
+      "org_id": null,
+      "material_code": "MSW_LANDFILL",
+      "treatment": "landfill_with_gas_recovery",
+      "factor_kgco2e_per_tonne": 520,
+      "unit": "kgCO2e/t",
+      "source_name": "GHG Protocol Cat 5 / CARB Placeholder (Verify before filing)",
+      "source_year": 2024,
+      "is_synthetic": true,
+      "effective_from": "2026-01-01",
+      "effective_to": null
+    }
+  ],
+  "service_events": [
+    {
+      "id": "00000000-0000-4000-8000-000000000901",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "scheduled_start": "2026-10-15T15:00:00.000Z",
+      "scheduled_end": "2026-10-15T19:00:00.000Z",
+      "service_date": "2026-10-15",
+      "status": "completed"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000902",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "scheduled_start": "2026-10-15T15:00:00.000Z",
+      "scheduled_end": "2026-10-15T19:00:00.000Z",
+      "service_date": "2026-10-15",
+      "status": "completed"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000903",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "bin_id": "BIN-BV-C1",
+      "stream": "trash",
+      "scheduled_start": "2026-10-15T15:00:00.000Z",
+      "scheduled_end": "2026-10-15T19:00:00.000Z",
+      "service_date": "2026-10-15",
+      "status": "completed"
+    }
+  ],
+  "factory_template_versions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000a01",
+      "template_name": "recology_sf_invoice_extractor",
+      "version": "1.0.0",
+      "status": "active",
+      "changelog": [
+        "Initial Recology SF 2026.10 deterministic extractor"
+      ],
+      "eval_metrics": {
+        "precision": 1,
+        "recall": 1,
+        "automation_coverage": 0.9,
+        "false_block_rate": 0,
+        "avg_cost_usd": 0,
+        "financial_invariance_passed": true
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000a02",
+      "template_name": "recology_sf_invoice_extractor",
+      "version": "1.1.0",
+      "status": "staging",
+      "changelog": [
+        "Added Format B TJ-kerning alternate typography support"
+      ],
+      "eval_metrics": {
+        "precision": 1,
+        "recall": 1,
+        "automation_coverage": 0.95,
+        "false_block_rate": 0,
+        "avg_cost_usd": 0,
+        "financial_invariance_passed": true
+      }
+    }
+  ]
+}

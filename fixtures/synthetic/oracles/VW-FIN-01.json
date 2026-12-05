@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-FIN-01",
+  "category": "financial",
+  "derivation": "base=100000, fixed=10000 (excluded from discount base), diversion=75% => rate=(0.75-0.25)=0.50 => discount=50000 => expected=100000+10000-50000=60000; billed=70000 => delta=10000; after 4000 credit => credited=4000, remaining=6000",
+  "expected": {
+    "billed_minor": 70000,
+    "expected_minor": 60000,
+    "delta_minor": 10000,
+    "discount_minor": 50000,
+    "fixed_excluded_from_discount": true,
+    "after_40_credit": {
+      "credited_minor": 4000,
+      "remaining_minor": 6000
+    }
+  }
+}

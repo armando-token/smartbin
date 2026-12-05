@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-03T02:53:23.715Z",
+  "execution_mode": "SIMULATED",
+  "sample_size_per_arm": 10,
+  "order_design": "AB_BA_alternating",
+  "manual_arm": {
+    "p50_operator_ms": 25.57,
+    "p95_operator_ms": 25.59,
+    "median_seconds_to_first_observation": 0.026,
+    "median_interactions": 6,
+    "capture_retries": 0,
+    "abstention_rate": 0,
+    "confirmed_weight_unit_error_rate": 0,
+    "link_errors": 0
+  },
+  "assisted_arm": {
+    "p50_operator_ms": 2.9,
+    "p95_operator_ms": 3.93,
+    "median_seconds_to_first_observation": 0.003,
+    "median_interactions": 2,
+    "capture_retries": 0,
+    "abstention_rate": 0,
+    "confirmed_weight_unit_error_rate": 0,
+    "link_errors": 0
+  },
+  "median_time_reduction_pct": 88.66,
+  "zero_confirmed_weight_unit_errors": true,
+  "device_rows_status": [
+    {
+      "device": "Desktop_Simulated_FieldScan",
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "reason": null
+    },
+    {
+      "device": "Physical_iOS_Safari",
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "reason": "Physical iPhone/Android hardware unavailable; ran deterministic AB/BA simulation"
+    },
+    {
+      "device": "Physical_Android_Chrome",
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "reason": "Physical iPhone/Android hardware unavailable; ran deterministic AB/BA simulation"
+    }
+  ]
+}

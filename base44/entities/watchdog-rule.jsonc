@@ -1,0 +1,198 @@
+{
+  "name": "WatchdogRule",
+  "description": "User-configured autonomous threshold watchdog monitoring daily measured waste weights per site.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical watchdog rule UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Authorized Site UUID"
+    },
+    "owner_user_id": {
+      "type": "string",
+      "description": "Unambiguous canonical user UUID of rule owner"
+    },
+    "owner_email": {
+      "type": "string",
+      "description": "Normalized lowercase owner email"
+    },
+    "owner_name": {
+      "type": "string",
+      "description": "Owner display name"
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable watchdog rule name"
+    },
+    "metric": {
+      "type": "string",
+      "description": "Closed catalog metric monitored by this rule",
+      "enum": [
+        "daily_measured_weight_kg",
+        "invoice_discrepancy"
+      ],
+      "default": "daily_measured_weight_kg"
+    },
+    "operator": {
+      "type": "string",
+      "description": "Strict comparison operator",
+      "enum": [
+        "gt"
+      ],
+      "default": "gt"
+    },
+    "threshold_kg": {
+      "type": "number",
+      "description": "Strict trigger threshold in kg (fires when total > threshold_kg)"
+    },
+    "threshold_minor": {
+      "type": "integer",
+      "description": "Strict discrepancy trigger threshold in minor cents (0 fires on any discrepancy > $0.00)",
+      "default": 0
+    },
+    "status": {
+      "type": "string",
+      "description": "Rule activation status",
+      "enum": [
+        "active",
+        "paused"
+      ],
+      "default": "active"
+    },
+    "source": {
+      "type": "string",
+      "description": "Creation channel",
+      "enum": [
+        "manual",
+        "ask_chat",
+        "voice_live"
+      ],
+      "default": "manual"
+    },
+    "last_evaluated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of last evaluation"
+    },
+    "last_evaluated_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Site civil date YYYY-MM-DD of last evaluation"
+    },
+    "last_observed_kg": {
+      "type": "number",
+      "description": "Observed daily measured weight in kg when measured tickets exist"
+    },
+    "last_observed_minor": {
+      "type": "integer",
+      "description": "Observed open invoice discrepancy total in minor cents when audits exist"
+    },
+    "has_observed_data": {
+      "type": "boolean",
+      "description": "Distinguishes observed 0/N kg or $0 from zero qualifying records",
+      "default": false
+    },
+    "last_evaluation_state": {
+      "type": "string",
+      "description": "Latest evaluation outcome",
+      "enum": [
+        "alert_triggered",
+        "within_limit",
+        "no_data"
+      ],
+      "default": "no_data"
+    },
+    "last_ticket_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Canonical WeightTicket vw_ids counted in last evaluation"
+    },
+    "last_audit_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "InvoiceAudit vw_ids flagged by invoice discrepancy watchdog"
+    },
+    "last_invoice_numbers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Invoice numbers flagged by invoice discrepancy watchdog"
+    },
+    "last_discrepancy_count": {
+      "type": "integer",
+      "description": "Count of open discrepant audits exceeding threshold",
+      "default": 0
+    },
+    "last_alert_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Latest WatchdogAlert vw_id when triggered"
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Optimistic concurrency version counter",
+      "default": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last update timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "owner_user_id",
+    "owner_email",
+    "name",
+    "metric",
+    "operator",
+    "threshold_kg",
+    "status",
+    "created_at",
+    "updated_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

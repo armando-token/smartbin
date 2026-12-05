@@ -1,0 +1,126 @@
+{
+  "name": "EvidenceLink",
+  "description": "Three-way match link between invoice lines, service events, bin photos, and weight tickets.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical evidence link UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "audit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceAudit UUID"
+    },
+    "line_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceLine UUID"
+    },
+    "service_event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "ServiceEvent UUID"
+    },
+    "photo_evidence_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "BinPhotoEvidence UUID"
+    },
+    "weight_ticket_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "WeightTicket UUID"
+    },
+    "match_status": {
+      "type": "string",
+      "description": "Match status",
+      "enum": [
+        "MATCHED",
+        "PARTIAL",
+        "AMBIGUOUS",
+        "CONTRADICTORY",
+        "MISSING_EVIDENCE",
+        "BLOCKED_OUT_OF_SCOPE"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Confidence score 0..1",
+      "default": 0
+    },
+    "candidate_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Candidate evidence UUIDs when AMBIGUOUS"
+    },
+    "resolved_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Resolving user UUID"
+    },
+    "resolution_reason": {
+      "type": "string",
+      "description": "Human resolution rationale"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "FieldCaptureSession UUID"
+    },
+    "observation_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "FieldObservation UUID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "audit_id",
+    "line_id",
+    "match_status",
+    "confidence"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

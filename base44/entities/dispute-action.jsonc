@@ -1,0 +1,168 @@
+{
+  "name": "DisputeAction",
+  "description": "Dispute lifecycle state machine with sealed package digest, approval, credit, and surplus.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical dispute action UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "audit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "InvoiceAudit UUID"
+    },
+    "revision_number": {
+      "type": "integer",
+      "description": "Audit revision number",
+      "default": 1
+    },
+    "status": {
+      "type": "string",
+      "description": "Dispute status",
+      "enum": [
+        "draft",
+        "needs_evidence",
+        "ready",
+        "approved",
+        "queued",
+        "sent",
+        "acknowledged",
+        "delivery_unknown",
+        "credited_partial",
+        "credited_full",
+        "denied",
+        "withdrawn"
+      ],
+      "default": "draft"
+    },
+    "finding_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Linked Finding UUIDs"
+    },
+    "package_payload": {
+      "type": "object",
+      "description": "DisputePackagePayload JSON"
+    },
+    "package_digest": {
+      "type": "string",
+      "description": "Canonical SHA-256 package digest"
+    },
+    "recipient_email": {
+      "type": "string",
+      "description": "Recipient email"
+    },
+    "recipient_channel": {
+      "type": "string",
+      "description": "Outbound channel",
+      "enum": [
+        "local_mailbox",
+        "email",
+        "whatsapp",
+        "voice_sim",
+        "manual_export"
+      ],
+      "default": "local_mailbox"
+    },
+    "expected_version": {
+      "type": "integer",
+      "description": "Optimistic concurrency version",
+      "default": 1
+    },
+    "approved_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Approving CFO/admin UUID"
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Approval timestamp"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Dispatch timestamp"
+    },
+    "external_ref": {
+      "type": "string",
+      "description": "Channel external reference"
+    },
+    "claimed_minor": {
+      "type": "integer",
+      "description": "Claimed amount in minor cents"
+    },
+    "credited_minor": {
+      "type": "integer",
+      "description": "Credited amount in minor cents",
+      "default": 0
+    },
+    "surplus_minor": {
+      "type": "integer",
+      "description": "Surplus amount in minor cents",
+      "default": 0
+    },
+    "denial_reason": {
+      "type": "string",
+      "description": "Denial reason"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last update timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "audit_id",
+    "revision_number",
+    "status",
+    "package_digest",
+    "recipient_channel",
+    "expected_version",
+    "claimed_minor"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

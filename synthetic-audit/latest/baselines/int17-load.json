@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-03T02:53:26.172Z",
+  "inference_delay_ms": 25,
+  "phase_3_sessions": {
+    "concurrent_sessions": 3,
+    "events_submitted": 9,
+    "events_accepted": 9,
+    "queue_p50_ms": 30.78,
+    "queue_p95_ms": 36.78,
+    "retries": 0
+  },
+  "phase_5_sessions": {
+    "concurrent_sessions": 5,
+    "events_submitted": 15,
+    "events_accepted": 15,
+    "queue_p50_ms": 31.42,
+    "queue_p95_ms": 37.95,
+    "retries": 0
+  },
+  "peak_rss_mb": 155.34,
+  "cpu_user_ms": 49,
+  "cpu_system_ms": 9,
+  "throughput_events_per_sec": 114.83,
+  "backlog_drain_ms": 209,
+  "lost_confirmed_events": 0,
+  "passed": true
+}

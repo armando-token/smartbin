@@ -1,0 +1,71 @@
+{
+  "name": "DepositBondPayment",
+  "description": "Append-only immutable payment ledger for deposit/bond claims.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical payment UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "claim_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "DepositBondClaim UUID"
+    },
+    "payment_proof_object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Payment proof StoredObject UUID"
+    },
+    "payment_proof_ref": {
+      "type": "string",
+      "description": "Unique payment proof reference"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Client Idempotency-Key header"
+    },
+    "received_amount_minor": {
+      "type": "integer",
+      "description": "Received payment amount in minor cents"
+    },
+    "created_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Reconciling user UUID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "claim_id",
+    "payment_proof_object_id",
+    "payment_proof_ref",
+    "received_amount_minor"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

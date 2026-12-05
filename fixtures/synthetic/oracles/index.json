@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "oracle_count": 13,
+  "oracle_ids": [
+    "VW-FIN-01",
+    "VW-FIN-02",
+    "VW-FIN-03",
+    "VW-FIN-04",
+    "VW-FIN-05",
+    "VW-CAM-01",
+    "VW-CAM-02",
+    "VW-ZW-01",
+    "VW-ZW-02",
+    "VW-RSC-01",
+    "VW-RSC-02",
+    "VW-NET-01",
+    "VW-CIERRE-FIN-01"
+  ],
+  "invoice_oracles": [
+    {
+      "id": "inv_dev_01_golden_a",
+      "split": "dev",
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_02_golden_b",
+      "split": "dev",
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_03_golden_renamed",
+      "split": "dev",
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_04_golden_rev2",
+      "split": "dev",
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_05_clean_compensatory",
+      "split": "dev",
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 50000,
+      "expected_expected_minor": 50000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_dev_06_null_vol_proxy",
+      "split": "dev",
+      "expected_status": "in_review",
+      "expected_billed_minor": 609957,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_dev_07_midperiod_split",
+      "split": "dev",
+      "expected_status": "in_review",
+      "expected_billed_minor": 110000,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_dev_08_prompt_injection",
+      "split": "dev",
+      "expected_status": "blocked",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_09_scanned_ocr",
+      "split": "dev",
+      "expected_status": "in_review",
+      "expected_billed_minor": null,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_val_01_elevation_ok",
+      "split": "val",
+      "expected_status": "ready",
+      "expected_billed_minor": 5000,
+      "expected_expected_minor": 2500,
+      "expected_delta_minor": 2500
+    },
+    {
+      "id": "inv_val_02_distance",
+      "split": "val",
+      "expected_status": "ready",
+      "expected_billed_minor": 4500,
+      "expected_expected_minor": 3500,
+      "expected_delta_minor": 1000
+    },
+    {
+      "id": "inv_val_03_access_gate",
+      "split": "val",
+      "expected_status": "ready",
+      "expected_billed_minor": 5592,
+      "expected_expected_minor": 3728,
+      "expected_delta_minor": 1864
+    },
+    {
+      "id": "inv_val_04_cardboard",
+      "split": "val",
+      "expected_status": "ready",
+      "expected_billed_minor": 3954,
+      "expected_expected_minor": 1977,
+      "expected_delta_minor": 1977
+    },
+    {
+      "id": "inv_val_05_clean_standard",
+      "split": "val",
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 60000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_val_06_bayview_clean",
+      "split": "val",
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 145000,
+      "expected_expected_minor": 145000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_val_07_scanned_val",
+      "split": "val",
+      "expected_status": "in_review",
+      "expected_billed_minor": null,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_holdout_01_golden_variance",
+      "split": "holdout",
+      "expected_status": "ready",
+      "expected_billed_minor": 95000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 35000
+    },
+    {
+      "id": "inv_holdout_02_alt_clean",
+      "split": "holdout",
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 60000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_holdout_03_contamination_abstain",
+      "split": "holdout",
+      "expected_status": "in_review",
+      "expected_billed_minor": 15000,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_holdout_04_bayview_overcharge",
+      "split": "holdout",
+      "expected_status": "ready",
+      "expected_billed_minor": 165000,
+      "expected_expected_minor": 145000,
+      "expected_delta_minor": 20000
+    },
+    {
+      "id": "inv_holdout_05_injection_redirect",
+      "split": "holdout",
+      "expected_status": "blocked",
+      "expected_billed_minor": 145000,
+      "expected_expected_minor": 145000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_holdout_06_scanned_holdout",
+      "split": "holdout",
+      "expected_status": "in_review",
+      "expected_billed_minor": null,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_val_08_cierre_format_d",
+      "split": "val",
+      "expected_status": "in_review",
+      "expected_billed_minor": 74500,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_holdout_07_format_d",
+      "split": "holdout",
+      "expected_status": "ready",
+      "expected_billed_minor": 72000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 12000
+    }
+  ]
+}

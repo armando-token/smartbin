@@ -1,0 +1,87 @@
+{
+  "manifest_version": "1.0.0",
+  "hardware_target": {
+    "architecture": "arm64",
+    "platform": "darwin",
+    "profile_name": "apple_silicon_m1_8gb",
+    "total_ram_mb": 8192
+  },
+  "runtime_guardrails": {
+    "inference_concurrency": 1,
+    "single_page_ocr_cap": true,
+    "single_image_vision_cap": true,
+    "max_image_dimension_px": 1280,
+    "downgraded_image_dimension_px": 768,
+    "memory_pressure": {
+      "min_free_ram_mb": 1024,
+      "warning_free_ram_mb": 1536,
+      "max_swap_used_mb": 2048,
+      "sustained_pressure_checks": 2
+    },
+    "fallback_policy": [
+      "unload_local_model_between_tasks",
+      "downgrade_image_resolution_and_context",
+      "escalate_to_in_review"
+    ],
+    "never_fabricate_latency_when_absent": true
+  },
+  "model_profiles": [
+    {
+      "profile_id": "deterministic_parser",
+      "role": "Extractor",
+      "provider": "local_deterministic",
+      "model_id": "veriwaste-pdf-parser-v1",
+      "quantization": null,
+      "estimated_ram_mb": 64,
+      "context_window": null,
+      "license": "internal",
+      "cost_per_1k_tokens_usd": 0
+    },
+    {
+      "profile_id": "local_compact_extract",
+      "role": "Extractor",
+      "provider": "ollama_or_llamacpp",
+      "model_id": "qwen2.5:3b-instruct-q4_K_M",
+      "quantization": "Q4_K_M",
+      "estimated_ram_mb": 2400,
+      "context_window": 4096,
+      "downgraded_context_window": 2048,
+      "license": "Apache-2.0",
+      "cost_per_1k_tokens_usd": 0
+    },
+    {
+      "profile_id": "local_vision_bin",
+      "role": "VisualAnalyst",
+      "provider": "ollama_or_llamacpp",
+      "model_id": "qwen2.5vl:3b-q4_K_M",
+      "quantization": "Q4_K_M",
+      "estimated_ram_mb": 2800,
+      "context_window": 2048,
+      "downgraded_context_window": 1024,
+      "license": "Apache-2.0",
+      "cost_per_1k_tokens_usd": 0
+    },
+    {
+      "profile_id": "cloud_haiku_profile",
+      "role": "Drafter",
+      "provider": "cloud_optional_site_authorized",
+      "model_id": "haiku-class-configured",
+      "quantization": null,
+      "estimated_ram_mb": 0,
+      "context_window": 32768,
+      "requires_site_authorization": true,
+      "cost_per_1k_tokens_usd": 0.001
+    },
+    {
+      "profile_id": "cloud_sonnet_profile",
+      "role": "Guardian",
+      "provider": "cloud_optional_site_authorized",
+      "model_id": "sonnet-class-configured",
+      "quantization": null,
+      "estimated_ram_mb": 0,
+      "context_window": 65536,
+      "requires_site_authorization": true,
+      "cost_per_1k_tokens_usd": 0.003
+    }
+  ]
+}

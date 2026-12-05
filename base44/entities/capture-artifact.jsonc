@@ -1,0 +1,141 @@
+{
+  "name": "CaptureArtifact",
+  "description": "Captured image, audio, clip, or document artifact linked to a FieldScan session.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical capture artifact UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "FieldCaptureSession UUID"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "CaptureEvent UUID"
+    },
+    "stored_object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Original StoredObject UUID"
+    },
+    "derived_object_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Derived/sanitized StoredObject UUID"
+    },
+    "artifact_kind": {
+      "type": "string",
+      "description": "Artifact kind",
+      "enum": [
+        "scale_display",
+        "weight_ticket",
+        "invoice",
+        "container",
+        "audio",
+        "clip",
+        "other"
+      ]
+    },
+    "source_origin": {
+      "type": "string",
+      "description": "Artifact source origin",
+      "enum": [
+        "camera",
+        "file",
+        "audio_mic",
+        "clip_frame",
+        "manual"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "description": "Artifact SHA-256"
+    },
+    "mime_type": {
+      "type": "string",
+      "description": "MIME type"
+    },
+    "byte_size": {
+      "type": "integer",
+      "description": "Byte size"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "description": "Media duration ms"
+    },
+    "clip_offset_ms": {
+      "type": "integer",
+      "description": "Clip offset ms"
+    },
+    "quality_metrics": {
+      "type": "object",
+      "description": "FrameQualityMetrics JSON"
+    },
+    "status": {
+      "type": "string",
+      "description": "Artifact status",
+      "enum": [
+        "staging",
+        "available",
+        "confirmed",
+        "deleted"
+      ],
+      "default": "available"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "session_id",
+    "stored_object_id",
+    "artifact_kind",
+    "source_origin",
+    "sha256",
+    "mime_type",
+    "byte_size",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

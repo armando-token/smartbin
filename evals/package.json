@@ -1,0 +1,38 @@
+{
+  "name": "@veriwaste/evals",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/runEval.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "seed-demo": "node dist/seedDemo.js",
+    "smoke": "node dist/smoke.js",
+    "eval": "node dist/runEval.js",
+    "replay": "node dist/runReplay.js",
+    "bench-m1": "node dist/benchM1.js",
+    "generate-fixtures": "node dist/generateFixtures.js",
+    "fixtures-verify": "node dist/verifyFixtures.js",
+    "e2e-synthetic": "node dist/acceptanceMatrix.js",
+    "connected-synthetic": "node dist/connectedChecks.js",
+    "audit-synthetic": "node dist/auditBundle.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@veriwaste/adapters": "workspace:*",
+    "@veriwaste/api": "workspace:*",
+    "@veriwaste/contracts": "workspace:*",
+    "@veriwaste/domain": "workspace:*",
+    "@veriwaste/factory": "workspace:*",
+    "@veriwaste/rules": "workspace:*",
+    "@veriwaste/worker": "workspace:*",
+    "pg": "^8.13.3",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.1",
+    "@types/pg": "^8.11.11",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

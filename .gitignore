@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Local runtime state (Postgres data, certs, objects, pids, logs)
+.local/
+
+# Build artifacts & TypeScript incremental info
+dist/
+build/
+*.tsbuildinfo
+coverage/
+
+# Environment secrets (keep .env.example)
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Base44 local app binding (contains app ID)
+base44/.app.jsonc
+deno.lock
+
+# macOS & Editor junk
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/

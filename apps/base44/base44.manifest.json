@@ -1,0 +1,17 @@
+{
+  "name": "veriwaste-fieldscan-operator",
+  "version": "1.0.0",
+  "surface": "base44_app",
+  "entry": "src/App.tsx",
+  "required_env": ["VITE_VERIWASTE_API_ORIGIN"],
+  "capabilities": {
+    "camera": "environment",
+    "microphone": "push_to_talk",
+    "offline_queue": "veriwaste_fieldscan_idb_v1",
+    "qr_scanner": "BarcodeDetector_with_manual_fallback"
+  },
+  "permissions": [
+    "camera",
+    "microphone"
+  ]
+}

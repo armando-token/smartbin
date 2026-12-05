@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-FIN-02",
+  "category": "financial",
+  "derivation": "5 pickups * 3600 = 18000; billed=22500 => delta=4500; PDF text expected=225 ignored",
+  "expected": {
+    "billed_minor": 22500,
+    "expected_minor": 18000,
+    "delta_minor": 4500,
+    "pdf_expected_text_ignored": true
+  }
+}

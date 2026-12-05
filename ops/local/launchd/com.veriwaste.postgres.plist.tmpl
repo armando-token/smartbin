@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.veriwaste.postgres</string>
+  <key>WorkingDirectory</key>
+  <string>__ROOT_DIR__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/armandosilva/.local/bin/postgres</string>
+    <string>-D</string>
+    <string>__ROOT_DIR__/.local/pgdata</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/armandosilva/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>TZ</key>
+    <string>America/Los_Angeles</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>__ROOT_DIR__/.local/run/launchd-postgres.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__ROOT_DIR__/.local/run/launchd-postgres.err.log</string>
+</dict>
+</plist>

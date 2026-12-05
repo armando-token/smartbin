@@ -1,0 +1,90 @@
+{
+  "name": "UserAccessProfile",
+  "description": "Maps authenticated Base44 users to VeriWaste RBAC roles, organization, and site grants.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical VeriWaste UUID for this profile record"
+    },
+    "vw_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical VeriWaste user UUID returned in DTOs"
+    },
+    "email": {
+      "type": "string",
+      "description": "Normalized lowercase user email",
+      "format": "email"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Operator display name"
+    },
+    "veriwaste_role": {
+      "type": "string",
+      "description": "VeriWaste domain RBAC role",
+      "enum": [
+        "admin_smartwaste",
+        "client_cfo",
+        "site_ops",
+        "zwf_partner"
+      ]
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Authorized organization UUID"
+    },
+    "org_slug": {
+      "type": "string",
+      "description": "Organization slug"
+    },
+    "org_name": {
+      "type": "string",
+      "description": "Organization display name"
+    },
+    "site_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Authorized site UUIDs for site-scoped roles"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this access profile is active"
+    }
+  },
+  "required": [
+    "vw_id",
+    "email",
+    "veriwaste_role",
+    "org_id",
+    "org_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

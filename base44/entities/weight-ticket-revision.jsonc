@@ -1,0 +1,71 @@
+{
+  "name": "WeightTicketRevision",
+  "description": "Append-only revision audit log for WeightTicket mutations and destination verifications.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical revision UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "ticket_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "WeightTicket UUID"
+    },
+    "revision_number": {
+      "type": "integer",
+      "description": "Revision number"
+    },
+    "prior_values": {
+      "type": "object",
+      "description": "Prior field values JSON"
+    },
+    "new_values": {
+      "type": "object",
+      "description": "New field values JSON"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Change reason"
+    },
+    "changed_by": {
+      "type": "string",
+      "format": "uuid",
+      "description": "User UUID who made change"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "ticket_id",
+    "revision_number",
+    "prior_values",
+    "new_values",
+    "reason"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

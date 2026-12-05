@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "total_sequences": 4,
+  "splits": {
+    "dev": 2,
+    "val": 1,
+    "holdout": 1
+  },
+  "sequences": [
+    {
+      "id": "cseq_01_pre_post_clean",
+      "split": "dev",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "scenario": "pre_and_post_pickup_verified",
+      "photo_ids": [
+        "photo_01",
+        "photo_02"
+      ],
+      "expected_outcome": "corroborated_service_completion"
+    },
+    {
+      "id": "cseq_02_prohibited_glass_compost",
+      "split": "dev",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "scenario": "visible_prohibited_material_unmeasured",
+      "photo_ids": [
+        "photo_03",
+        "photo_09"
+      ],
+      "expected_outcome": "observed_contamination_pct_null_and_corrective_action"
+    },
+    {
+      "id": "cseq_03_false_candidate_glare",
+      "split": "val",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-R1",
+      "stream": "recycling",
+      "scenario": "false_candidate_blur_or_glare_then_clean",
+      "photo_ids": [
+        "photo_06",
+        "photo_10",
+        "photo_23"
+      ],
+      "expected_outcome": "low_quality_abstained_clean_retained"
+    },
+    {
+      "id": "cseq_04_occluded_inconclusive",
+      "split": "holdout",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "bin_id": "BIN-C1",
+      "stream": "compost",
+      "scenario": "occluded_lid_and_condensation_inconclusive",
+      "photo_ids": [
+        "photo_08",
+        "photo_32"
+      ],
+      "expected_outcome": "inconclusive_uncertainty_preserved"
+    }
+  ]
+}

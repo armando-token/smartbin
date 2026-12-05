@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-03T02:53:25.897Z",
+  "dispatch_enabled": false,
+  "backup_id": "INT16_1796266404570",
+  "restored_table_count": 52,
+  "required_m01_m04_tables_verified": [
+    "contract_reviews",
+    "audit_revalidations",
+    "field_capture_sessions",
+    "capture_events",
+    "capture_artifacts",
+    "field_observations",
+    "weight_ticket_revisions",
+    "rsco_measured_samples",
+    "deposit_bond_claims",
+    "deposit_bond_payments",
+    "provider_runs"
+  ],
+  "row_count_parity_passed": true,
+  "digest_parity_passed": true,
+  "rls_isolation_passed": true,
+  "outbox_dispatching_count": 0,
+  "enospc_failed_cleanly": true,
+  "enospc_left_manifest": false,
+  "interrupted_left_manifest": false,
+  "passed": true
+}

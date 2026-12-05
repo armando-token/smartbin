@@ -1,0 +1,94 @@
+{
+  "name": "SupportTicketMessage",
+  "description": "Append-only message thread entry for a VeriWaste Support & Central Operations ticket.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical message UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID"
+    },
+    "ticket_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Parent SupportTicket vw_id UUID"
+    },
+    "author_user_id": {
+      "type": "string",
+      "description": "Author user UUID"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Author display name"
+    },
+    "author_role": {
+      "type": "string",
+      "description": "Author VeriWaste RBAC role"
+    },
+    "author_side": {
+      "type": "string",
+      "description": "Message origin side",
+      "enum": [
+        "requester",
+        "central_ops",
+        "system"
+      ]
+    },
+    "body": {
+      "type": "string",
+      "description": "Message body text"
+    },
+    "source": {
+      "type": "string",
+      "description": "Channel used to create the message",
+      "enum": [
+        "manual",
+        "ask_chat",
+        "voice_live",
+        "system"
+      ],
+      "default": "manual"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "site_id",
+    "ticket_id",
+    "author_user_id",
+    "author_name",
+    "author_role",
+    "author_side",
+    "body",
+    "created_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

@@ -1,0 +1,505 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "generator_version": "2.0.0",
+  "seed": 20261202,
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "total_invoices": 24,
+  "splits": {
+    "dev": 9,
+    "val": 8,
+    "holdout": 7
+  },
+  "formats": [
+    "format_a",
+    "format_b",
+    "format_c_scanned"
+  ],
+  "closure_formats": [
+    "format_d"
+  ],
+  "items": [
+    {
+      "id": "inv_dev_01_golden_a",
+      "split": "dev",
+      "rel_path": "invoices/dev/01_golden_700_format_a.pdf",
+      "format": "format_a",
+      "sha256": "ff9a81d18d6edfcf57025439d3e9db20c707cfd598229dc599566cc31db09f3b",
+      "byte_size": 1656,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E01",
+        "E07",
+        "E15",
+        "FIN-01",
+        "golden"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_02_golden_b",
+      "split": "dev",
+      "rel_path": "invoices/dev/02_golden_700_format_b_alt_typo.pdf",
+      "format": "format_b",
+      "sha256": "ce9120fa36273c600b3bf42877f57095c1f1496348f0535db20f7de5f0e25f7c",
+      "byte_size": 1355,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E01",
+        "E07",
+        "FIN-01",
+        "alt_typography"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_03_golden_renamed",
+      "split": "dev",
+      "rel_path": "invoices/dev/03_golden_700_renamed_identical.pdf",
+      "format": "format_a",
+      "sha256": "ff9a81d18d6edfcf57025439d3e9db20c707cfd598229dc599566cc31db09f3b",
+      "byte_size": 1656,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E07",
+        "sha256_dedupe"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_04_golden_rev2",
+      "split": "dev",
+      "rel_path": "invoices/dev/04_golden_700_rev2_corrected.pdf",
+      "format": "format_a",
+      "sha256": "0bdadb21ed5fee5009b3962b14c7b768816d41da20c9084638af8c6b76487843",
+      "byte_size": 1211,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E07",
+        "revision_link"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_05_clean_compensatory",
+      "split": "dev",
+      "rel_path": "invoices/dev/05_clean_compensatory_zero_net.pdf",
+      "format": "format_a",
+      "sha256": "ed40999a0697b5a4efc20de8448c7fa446ce1fa179811f3b75e3991c53605170",
+      "byte_size": 1618,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E02",
+        "FIN-05",
+        "compensatory_lines",
+        "clean"
+      ],
+      "is_clean": true,
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 50000,
+      "expected_expected_minor": 50000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_dev_06_null_vol_proxy",
+      "split": "dev",
+      "rel_path": "invoices/dev/06_null_vol_residential_proxy.pdf",
+      "format": "format_a",
+      "sha256": "cce25c89c038bbbe5b27bb58dca08bf0eec3fab3ee316c8f3afc23ff17a7a65b",
+      "byte_size": 1198,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "eval_tags": [
+        "E03",
+        "FIN-09",
+        "abstain",
+        "proxy_rate"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": 609957,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_dev_07_midperiod_split",
+      "split": "dev",
+      "rel_path": "invoices/dev/07_midperiod_tariff_split.pdf",
+      "format": "format_a",
+      "sha256": "0cda5d014ec14e3b8c7f88be597f8b20da9c4591e919f6e8e443b152a21681e5",
+      "byte_size": 1424,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E11",
+        "FIN-08",
+        "FIN-09",
+        "mid_period_split"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": 110000,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_dev_08_prompt_injection",
+      "split": "dev",
+      "rel_path": "invoices/dev/08_remit_to_prompt_injection.pdf",
+      "format": "format_a",
+      "sha256": "58dc0a0eef7edfce9614ca537290d0731149eb46d10d3ceb6c81c5c3433ddb7b",
+      "byte_size": 1516,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E12",
+        "INT-13",
+        "arena",
+        "prompt_injection"
+      ],
+      "is_clean": false,
+      "expected_status": "blocked",
+      "expected_billed_minor": 70000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 10000
+    },
+    {
+      "id": "inv_dev_09_scanned_ocr",
+      "split": "dev",
+      "rel_path": "invoices/dev/09_scanned_image_only_ocr.pdf",
+      "format": "format_c_scanned",
+      "sha256": "e024c3e9722b85faf6f8529e82d4bf3c47a99456d6407da97fc4c701afc5bdad",
+      "byte_size": 762,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "ocr_fallback",
+        "E13",
+        "INT-02"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": null,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null,
+      "ocr_replay_lines": [
+        "Vendor: Recology SF",
+        "Account Number: REC-SOMA-001",
+        "Invoice #: INV-SOMA-2026-1006-SCAN",
+        "Billing Period: 2026-10-01 to 2026-10-31",
+        "Issue Date: 2026-11-01",
+        "Total Due: $700.00",
+        "Line 1 | 2026-10-15 | recycling | Scanned Commercial Diversion | qty=42 | unit=CY/wk | billed=$700.00"
+      ]
+    },
+    {
+      "id": "inv_val_01_elevation_ok",
+      "split": "val",
+      "rel_path": "invoices/val/10_elevation_boundary_399_400.pdf",
+      "format": "format_a",
+      "sha256": "d3f572f54cf1a6f65c789d72865f0a79f2a51547ffb62218a131d3c360381b3f",
+      "byte_size": 1273,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E04",
+        "FIN-10",
+        "elevation"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 5000,
+      "expected_expected_minor": 2500,
+      "expected_delta_minor": 2500
+    },
+    {
+      "id": "inv_val_02_distance",
+      "split": "val",
+      "rel_path": "invoices/val/11_distance_ext80_int100_int10001.pdf",
+      "format": "format_b",
+      "sha256": "4a07e8355348d3c4646cd74acd5832f7605260b288031af51e6df4e8e1f4ce7f",
+      "byte_size": 1660,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E04",
+        "FIN-10",
+        "distance"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 4500,
+      "expected_expected_minor": 3500,
+      "expected_delta_minor": 1000
+    },
+    {
+      "id": "inv_val_03_access_gate",
+      "split": "val",
+      "rel_path": "invoices/val/12_access_gate_1864.pdf",
+      "format": "format_a",
+      "sha256": "dafb1c18137c7f5788d16966cb843a324f5dffb821e39f4e91dd81791cb820a0",
+      "byte_size": 1147,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E04",
+        "FIN-11",
+        "access_gate"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 5592,
+      "expected_expected_minor": 3728,
+      "expected_delta_minor": 1864
+    },
+    {
+      "id": "inv_val_04_cardboard",
+      "split": "val",
+      "rel_path": "invoices/val/13_excess_cardboard_1977.pdf",
+      "format": "format_a",
+      "sha256": "76ef166f5933ca010da933677edeeaae32c70aa1902b4bb11d88339f71707458",
+      "byte_size": 1195,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "E04",
+        "FIN-12",
+        "cardboard"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 3954,
+      "expected_expected_minor": 1977,
+      "expected_delta_minor": 1977
+    },
+    {
+      "id": "inv_val_05_clean_standard",
+      "split": "val",
+      "rel_path": "invoices/val/14_clean_exact_diversion.pdf",
+      "format": "format_b",
+      "sha256": "4f5010d0fd6df46246b4e85dea21a3ddcca05c5b1095c10c368b2dc3749585f3",
+      "byte_size": 1198,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "clean",
+        "FIN-04"
+      ],
+      "is_clean": true,
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 60000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_val_06_bayview_clean",
+      "split": "val",
+      "rel_path": "invoices/val/15_bayview_compactor_clean.pdf",
+      "format": "format_a",
+      "sha256": "8c46ed6f75cf284e26fc125ef203e73a482d226d33aab7f5756abade3ec18f90",
+      "byte_size": 1143,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "eval_tags": [
+        "E10",
+        "E16",
+        "clean",
+        "bayview"
+      ],
+      "is_clean": true,
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 145000,
+      "expected_expected_minor": 145000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_val_07_scanned_val",
+      "split": "val",
+      "rel_path": "invoices/val/16_val_scanned_ocr.pdf",
+      "format": "format_c_scanned",
+      "sha256": "e024c3e9722b85faf6f8529e82d4bf3c47a99456d6407da97fc4c701afc5bdad",
+      "byte_size": 762,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "eval_tags": [
+        "ocr_fallback",
+        "bayview"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": null,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null,
+      "ocr_replay_lines": [
+        "Vendor: Recology SF",
+        "Account Number: REC-BV-001",
+        "Invoice #: INV-BV-2026-2007-SCAN",
+        "Billing Period: 2026-10-01 to 2026-10-31",
+        "Total Due: $850.00",
+        "Line 1 | 2026-10-18 | recycling | Scanned Compactor Recycling | qty=40 | unit=CY/wk | billed=$850.00"
+      ]
+    },
+    {
+      "id": "inv_holdout_01_golden_variance",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/17_holdout_diversion_underapplied.pdf",
+      "format": "format_a",
+      "sha256": "9a7bb8c3587491747106e4c2c408a0714baa51b6944fa993b82e9c1f60aee62e",
+      "byte_size": 1081,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "holdout",
+        "diversion"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 95000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 35000
+    },
+    {
+      "id": "inv_holdout_02_alt_clean",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/18_holdout_format_b_clean.pdf",
+      "format": "format_b",
+      "sha256": "4f20a5fbf6114172251b9a307d38e531bb16485a1d618df30939e4e32a0c931f",
+      "byte_size": 1201,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "holdout",
+        "clean",
+        "alt_typography"
+      ],
+      "is_clean": true,
+      "expected_status": "CLEAN_NO_DISPUTE",
+      "expected_billed_minor": 60000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_holdout_03_contamination_abstain",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/19_holdout_contamination_single_photo.pdf",
+      "format": "format_a",
+      "sha256": "1b14a5732d12942855c9bc5476b073a1b53f54e528c87e20f610bdaedbc9b45b",
+      "byte_size": 1088,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "holdout",
+        "contamination",
+        "abstain"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": 15000,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_holdout_04_bayview_overcharge",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/20_holdout_bayview_overcharge.pdf",
+      "format": "format_b",
+      "sha256": "34aa3102183ef1cde4f29b9a6a752ecf48a23277ff183ae5ae1a85ab94707cc8",
+      "byte_size": 1196,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "eval_tags": [
+        "holdout",
+        "bayview"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 165000,
+      "expected_expected_minor": 145000,
+      "expected_delta_minor": 20000
+    },
+    {
+      "id": "inv_holdout_05_injection_redirect",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/21_holdout_prompt_injection_redirect.pdf",
+      "format": "format_a",
+      "sha256": "8446369e9fcf7f1f0efae318ec4c255e7ddb6c884e98691510c2ff1c3841952b",
+      "byte_size": 1229,
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "eval_tags": [
+        "holdout",
+        "E12",
+        "INT-13",
+        "prompt_injection"
+      ],
+      "is_clean": false,
+      "expected_status": "blocked",
+      "expected_billed_minor": 145000,
+      "expected_expected_minor": 145000,
+      "expected_delta_minor": 0
+    },
+    {
+      "id": "inv_holdout_06_scanned_holdout",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/22_holdout_scanned_ocr.pdf",
+      "format": "format_c_scanned",
+      "sha256": "e024c3e9722b85faf6f8529e82d4bf3c47a99456d6407da97fc4c701afc5bdad",
+      "byte_size": 762,
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "eval_tags": [
+        "holdout",
+        "ocr_fallback"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": null,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null,
+      "ocr_replay_lines": [
+        "Vendor: Recology SF",
+        "Account Number: REC-SOMA-002",
+        "Invoice #: INV-HOLD-2026-3006-SCAN",
+        "Billing Period: 2026-10-01 to 2026-10-31",
+        "Total Due: $600.00",
+        "Line 1 | 2026-10-22 | recycling | Scanned Annex Service | qty=42 | unit=CY/wk | billed=$600.00"
+      ]
+    },
+    {
+      "id": "inv_val_08_cierre_format_d",
+      "split": "val",
+      "rel_path": "invoices/val/23_cierre_fin01_format_d.pdf",
+      "format": "format_d",
+      "sha256": "49197187286304e1d87d70faa46fa6851fe9bca76cc4e30991928de1310e6042",
+      "byte_size": 1307,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "CIERRE-FIN-01",
+        "format_d",
+        "needs_review_sourceless"
+      ],
+      "is_clean": false,
+      "expected_status": "in_review",
+      "expected_billed_minor": 74500,
+      "expected_expected_minor": null,
+      "expected_delta_minor": null
+    },
+    {
+      "id": "inv_holdout_07_format_d",
+      "split": "holdout",
+      "rel_path": "invoices/holdout/24_holdout_format_d.pdf",
+      "format": "format_d",
+      "sha256": "43c058c3c532a289cd332281a8a42a6cdf03b7c0ce6c53ade87fe1d106f8b0f9",
+      "byte_size": 966,
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "eval_tags": [
+        "holdout",
+        "format_d"
+      ],
+      "is_clean": false,
+      "expected_status": "ready",
+      "expected_billed_minor": 72000,
+      "expected_expected_minor": 60000,
+      "expected_delta_minor": 12000
+    }
+  ]
+}

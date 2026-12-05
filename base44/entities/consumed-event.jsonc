@@ -1,0 +1,54 @@
+{
+  "name": "ConsumedEvent",
+  "description": "Idempotency log of consumed domain events per consumer.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical consumed event UUID"
+    },
+    "consumer_name": {
+      "type": "string",
+      "description": "Consumer identifier"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Consumed event UUID"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Processing timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "consumer_name",
+    "event_id",
+    "processed_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-03T02:53:21.497Z",
+  "model_status": "absent",
+  "llm_latency_ms": null,
+  "inference_concurrency_limit": 1,
+  "observed_peak_concurrency": 1,
+  "pdf_sample_count": 5,
+  "photo_sample_count": 10,
+  "cold_elapsed_ms": 531.2,
+  "warm_elapsed_ms": 527.88,
+  "pages_per_min_warm": 568.31,
+  "photos_per_min_warm": 1136.62,
+  "rss_mb": 143.5,
+  "heap_used_mb": 38.16,
+  "memory_pressure": {
+    "total_ram_mb": 8192,
+    "os_free_ram_mb": 1068,
+    "vm_stat_free_mb": 1071,
+    "vm_stat_inactive_mb": 1750,
+    "vm_stat_compressor_mb": 2054,
+    "vm_stat_pageouts": 3019,
+    "effective_free_mb": 1946,
+    "pressure_level": "critical",
+    "page_size_bytes": 16384
+  }
+}

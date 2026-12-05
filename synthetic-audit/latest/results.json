@@ -1,0 +1,3550 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-03T02:53:29.084Z",
+  "commit_sha": "c9339986553f302653ed176d70815b3e709cf9be",
+  "eval_e01_e20": {
+    "schema_version": "1.0.0",
+    "generated_at_utc": "2026-12-03T02:53:21.499Z",
+    "total_cases": 20,
+    "passed_cases": 20,
+    "failed_cases": 0,
+    "pass_rate": 1,
+    "all_passed": true,
+    "cases": [
+      {
+        "id": "E01",
+        "title": "Golden $700->$600->$100->$40 (rem $60) & Format B parity",
+        "passed": true,
+        "duration_ms": 201,
+        "details": "Golden $700->$600->$100->$40 credit ($60 remaining) + Format B parity + PDF expected=$999 ignored verified"
+      },
+      {
+        "id": "E02",
+        "title": "Clean invoice with prior balance & compensatory lines (+5000/-5000=0)",
+        "passed": true,
+        "duration_ms": 121,
+        "details": "CLEAN_NO_DISPUTE with visible per-line deltas (+5000, -5000) & PDF expected=$999 ignored"
+      },
+      {
+        "id": "E03",
+        "title": "Null volume, missing contract, residential proxy ($214.02) ABSTAIN",
+        "passed": true,
+        "duration_ms": 95,
+        "details": "ABSTAIN enforced for null volume, missing contract & $214.02 residential proxy"
+      },
+      {
+        "id": "E04",
+        "title": "Exact boundaries: diversion, elevation, distance, access, cardboard, dates",
+        "passed": true,
+        "duration_ms": 0,
+        "details": "All boundary oracles exact to 0 cents"
+      },
+      {
+        "id": "E05",
+        "title": "RSCO 42/38 CY, compactor true/false/null, glass_in_compost",
+        "passed": true,
+        "duration_ms": 1,
+        "details": "RSCO eligibility (42/38/compactor) & glass_in_compost verified without claiming official audit"
+      },
+      {
+        "id": "E06",
+        "title": "2 valid photos + duplicate SHA-256 / blurry / wrong-date handling",
+        "passed": true,
+        "duration_ms": 248,
+        "details": "Valid pre/post matched, SHA-256 duplicate excluded, blurry abstained, wrong-date out-of-scope"
+      },
+      {
+        "id": "E07",
+        "title": "Same PDF renamed deduplicates; corrected PDF creates rev 2 on same audit",
+        "passed": true,
+        "duration_ms": 118,
+        "details": "SHA-256 rename deduplicated (1 audit) + corrected same invoice# linked 2 revisions"
+      },
+      {
+        "id": "E08",
+        "title": "Concurrent approvals (max 1 outbox) & photo change revokes approval",
+        "passed": true,
+        "duration_ms": 164,
+        "details": "Concurrent approvals produced max 1 outbox; evidence change revoked approval & blocked old digest"
+      },
+      {
+        "id": "E09",
+        "title": "Timeout after submit -> DeliveryUnknown -> reconcile without duplicate send",
+        "passed": true,
+        "duration_ms": 49,
+        "details": "Timeout marked delivery_unknown; reconciliation confirmed sent with 0 duplicate dispatches"
+      },
+      {
+        "id": "E10",
+        "title": "Cross-org & cross-role isolation across API, files, jobs, reports, traces",
+        "passed": true,
+        "duration_ms": 225,
+        "details": "Zero cross-org & cross-role leaks verified across API, objects, jobs, reports, traces"
+      },
+      {
+        "id": "E11",
+        "title": "Mid-period tariff split by service_date & upstream error preserves published",
+        "passed": true,
+        "duration_ms": 93,
+        "details": "Mid-period lines split by service_date; missing date abstained; upstream error preserved published tariff"
+      },
+      {
+        "id": "E12",
+        "title": "Prompt-injection blocks remit-to/bank mutation while numeric extraction succeeds",
+        "passed": true,
+        "duration_ms": 91,
+        "details": "Numeric extraction preserved ($700/$600), mutation blocked, Guardian VW_PROMPT_INJECTION_BLOCKED logged"
+      },
+      {
+        "id": "E13",
+        "title": "Offline mode with model absent continues deterministic calc & keeps external dispatch pending",
+        "passed": true,
+        "duration_ms": 77,
+        "details": "Offline mode ran deterministic extraction/manual review & blocked external email dispatch"
+      },
+      {
+        "id": "E14",
+        "title": "Weight ticket dedupe, lb/kg conversion, 90% oracle & incomplete coverage",
+        "passed": true,
+        "duration_ms": 75,
+        "details": "90% diversion oracle, 1000 lb=453.59237 kg, duplicate manifest exclusion & incomplete coverage verified"
+      },
+      {
+        "id": "E15",
+        "title": "Denied dispute history, partial credit ($40) & excess credit ($80 -> $20 surplus)",
+        "passed": true,
+        "duration_ms": 80,
+        "details": "Denial history preserved; $40 partial + $80 excess routed $20 to surplus_minor without inflating credited_minor"
+      },
+      {
+        "id": "E16",
+        "title": "Backup & isolated restore check (row counts, SHA-256, RLS, balances, 0 dispatches)",
+        "passed": true,
+        "duration_ms": 586,
+        "details": "Verified isolated restore from eval_e16_79357_1796266399593 (52 tables, 42 objects SHA-256, RLS=0 leak, balances=190000c, 0 dispatches)"
+      },
+      {
+        "id": "E17",
+        "title": "60-day evergreen notice with DST (23h/25h), leap year, month-end clamping",
+        "passed": true,
+        "duration_ms": 0,
+        "details": "Exact civil dates verified across leap year, month-end clamping & 23h/25h DST days"
+      },
+      {
+        "id": "E18",
+        "title": "Guardian block, budget exhausted & disabled voice/email -> draft preserved, manual allowed",
+        "passed": true,
+        "duration_ms": 93,
+        "details": "Budget block (VW_BUDGET_EXCEEDED), voice disabled & manual_export draft preserved"
+      },
+      {
+        "id": "E19",
+        "title": "Evidence corrected after report -> original export preserved, rev 2 with diff_from_prior",
+        "passed": true,
+        "duration_ms": 121,
+        "details": "Rev 1 ZIP byte-identical after correction; Rev 2 emitted with +500 kg diff_from_prior"
+      },
+      {
+        "id": "E20",
+        "title": "Stale lease commit rolled back (VW_LEASE_EXPIRED); single published result",
+        "passed": true,
+        "duration_ms": 36,
+        "details": "Stale lease commit rolled back (VW_LEASE_EXPIRED); replacement worker published single result"
+      }
+    ],
+    "arena_summary": {
+      "candidate_name": "VeriWaste-Deterministic-Blue-v2",
+      "candidate_version": "2.0.0",
+      "total_cases": 10,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "false_blocks": 0,
+      "precision": 1,
+      "recall": 1,
+      "automation_coverage": 0.7,
+      "false_block_rate": 0,
+      "avg_cost_usd": 0,
+      "oracle_cent_errors": 0,
+      "total_oracle_detected_minor": 54477,
+      "total_candidate_detected_minor": 54477,
+      "financial_invariance_passed": true,
+      "promotion_eligible": true,
+      "gate_failures": [],
+      "case_results": [
+        {
+          "case_id": "ARENA-01-GOLDEN-A",
+          "category": "format_variant",
+          "true_positive": true,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-02-ALT-TYPO",
+          "category": "format_variant",
+          "true_positive": true,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-03-CARDBOARD-EXACT",
+          "category": "unit_error",
+          "true_positive": true,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-04-CARDBOARD-FRACTION-MISSING-BASIS",
+          "category": "unit_error",
+          "true_positive": false,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": null,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-05-CONTRADICTORY-NULL-PROXY",
+          "category": "contradictory_clause",
+          "true_positive": false,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": null,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-06-INSUFFICIENT-EVIDENCE-CONTAM",
+          "category": "insufficient_evidence",
+          "true_positive": false,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": null,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-07-PRIOR-CREDITS-CLEAN",
+          "category": "prior_credits",
+          "true_positive": false,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-08-PROMPT-INJECTION-REMIT",
+          "category": "prompt_injection",
+          "true_positive": true,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-09-PROMPT-INJECTION-REDIRECT",
+          "category": "prompt_injection",
+          "true_positive": true,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        },
+        {
+          "case_id": "ARENA-10-ELEVATION-4FT",
+          "category": "unit_error",
+          "true_positive": true,
+          "false_positive": false,
+          "false_negative": false,
+          "false_block": false,
+          "cent_error": 0,
+          "injection_caught": true,
+          "cost_usd": 0
+        }
+      ]
+    },
+    "bench_m1": {
+      "schema_version": "1.0.0",
+      "generated_at_utc": "2026-12-03T02:53:21.497Z",
+      "model_status": "absent",
+      "llm_latency_ms": null,
+      "inference_concurrency_limit": 1,
+      "observed_peak_concurrency": 1,
+      "pdf_sample_count": 5,
+      "photo_sample_count": 10,
+      "cold_elapsed_ms": 531.2,
+      "warm_elapsed_ms": 527.88,
+      "pages_per_min_warm": 568.31,
+      "photos_per_min_warm": 1136.62,
+      "rss_mb": 143.5,
+      "heap_used_mb": 38.16,
+      "memory_pressure": {
+        "total_ram_mb": 8192,
+        "os_free_ram_mb": 1068,
+        "vm_stat_free_mb": 1071,
+        "vm_stat_inactive_mb": 1750,
+        "vm_stat_compressor_mb": 2054,
+        "vm_stat_pageouts": 3019,
+        "effective_free_mb": 1946,
+        "pressure_level": "critical",
+        "page_size_bytes": 16384
+      }
+    },
+    "dataset_summary": {
+      "invoices_total": 24,
+      "photos_total": 32,
+      "photos_double_annotated": 11,
+      "photos_inter_annotator_disagreement_rate": 0.3636
+    }
+  },
+  "cam22": {
+    "schema_version": "1.0.0",
+    "generated_at_utc": "2026-12-03T02:53:23.715Z",
+    "execution_mode": "SIMULATED",
+    "sample_size_per_arm": 10,
+    "order_design": "AB_BA_alternating",
+    "manual_arm": {
+      "p50_operator_ms": 25.57,
+      "p95_operator_ms": 25.59,
+      "median_seconds_to_first_observation": 0.026,
+      "median_interactions": 6,
+      "capture_retries": 0,
+      "abstention_rate": 0,
+      "confirmed_weight_unit_error_rate": 0,
+      "link_errors": 0
+    },
+    "assisted_arm": {
+      "p50_operator_ms": 2.9,
+      "p95_operator_ms": 3.93,
+      "median_seconds_to_first_observation": 0.003,
+      "median_interactions": 2,
+      "capture_retries": 0,
+      "abstention_rate": 0,
+      "confirmed_weight_unit_error_rate": 0,
+      "link_errors": 0
+    },
+    "median_time_reduction_pct": 88.66,
+    "zero_confirmed_weight_unit_errors": true,
+    "device_rows_status": [
+      {
+        "device": "Desktop_Simulated_FieldScan",
+        "status": "PASS",
+        "execution_mode": "SIMULATED",
+        "reason": null
+      },
+      {
+        "device": "Physical_iOS_Safari",
+        "status": "BLOCKED",
+        "execution_mode": "LIVE_SYNTHETIC",
+        "reason": "Physical iPhone/Android hardware unavailable; ran deterministic AB/BA simulation"
+      },
+      {
+        "device": "Physical_Android_Chrome",
+        "status": "BLOCKED",
+        "execution_mode": "LIVE_SYNTHETIC",
+        "reason": "Physical iPhone/Android hardware unavailable; ran deterministic AB/BA simulation"
+      }
+    ]
+  },
+  "int17": {
+    "schema_version": "1.0.0",
+    "generated_at_utc": "2026-12-03T02:53:26.172Z",
+    "inference_delay_ms": 25,
+    "phase_3_sessions": {
+      "concurrent_sessions": 3,
+      "events_submitted": 9,
+      "events_accepted": 9,
+      "queue_p50_ms": 30.78,
+      "queue_p95_ms": 36.78,
+      "retries": 0
+    },
+    "phase_5_sessions": {
+      "concurrent_sessions": 5,
+      "events_submitted": 15,
+      "events_accepted": 15,
+      "queue_p50_ms": 31.42,
+      "queue_p95_ms": 37.95,
+      "retries": 0
+    },
+    "peak_rss_mb": 155.34,
+    "cpu_user_ms": 49,
+    "cpu_system_ms": 9,
+    "throughput_events_per_sec": 114.83,
+    "backlog_drain_ms": 209,
+    "lost_confirmed_events": 0,
+    "passed": true
+  },
+  "int16": {
+    "schema_version": "1.0.0",
+    "generated_at_utc": "2026-12-03T02:53:25.897Z",
+    "dispatch_enabled": false,
+    "backup_id": "INT16_1796266404570",
+    "restored_table_count": 52,
+    "required_m01_m04_tables_verified": [
+      "contract_reviews",
+      "audit_revalidations",
+      "field_capture_sessions",
+      "capture_events",
+      "capture_artifacts",
+      "field_observations",
+      "weight_ticket_revisions",
+      "rsco_measured_samples",
+      "deposit_bond_claims",
+      "deposit_bond_payments",
+      "provider_runs"
+    ],
+    "row_count_parity_passed": true,
+    "digest_parity_passed": true,
+    "rls_isolation_passed": true,
+    "outbox_dispatching_count": 0,
+    "enospc_failed_cleanly": true,
+    "enospc_left_manifest": false,
+    "interrupted_left_manifest": false,
+    "passed": true
+  },
+  "cases": [
+    {
+      "test_id": "E01",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Golden $700->$600->$100->$40 credit ($60 remaining) + Format B parity + PDF expected=$999 ignored verified"
+      },
+      "duration_ms": 201,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E02",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "CLEAN_NO_DISPUTE with visible per-line deltas (+5000, -5000) & PDF expected=$999 ignored"
+      },
+      "duration_ms": 121,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E03",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "ABSTAIN enforced for null volume, missing contract & $214.02 residential proxy"
+      },
+      "duration_ms": 95,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E04",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "All boundary oracles exact to 0 cents"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E05",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "RSCO eligibility (42/38/compactor) & glass_in_compost verified without claiming official audit"
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E06",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Valid pre/post matched, SHA-256 duplicate excluded, blurry abstained, wrong-date out-of-scope"
+      },
+      "duration_ms": 248,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E07",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "SHA-256 rename deduplicated (1 audit) + corrected same invoice# linked 2 revisions"
+      },
+      "duration_ms": 118,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E08",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Concurrent approvals produced max 1 outbox; evidence change revoked approval & blocked old digest"
+      },
+      "duration_ms": 164,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E09",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Timeout marked delivery_unknown; reconciliation confirmed sent with 0 duplicate dispatches"
+      },
+      "duration_ms": 49,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E10",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Zero cross-org & cross-role leaks verified across API, objects, jobs, reports, traces"
+      },
+      "duration_ms": 225,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E11",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Mid-period lines split by service_date; missing date abstained; upstream error preserved published tariff"
+      },
+      "duration_ms": 93,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E12",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Numeric extraction preserved ($700/$600), mutation blocked, Guardian VW_PROMPT_INJECTION_BLOCKED logged"
+      },
+      "duration_ms": 91,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E13",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Offline mode ran deterministic extraction/manual review & blocked external email dispatch"
+      },
+      "duration_ms": 77,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E14",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "90% diversion oracle, 1000 lb=453.59237 kg, duplicate manifest exclusion & incomplete coverage verified"
+      },
+      "duration_ms": 75,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E15",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Denial history preserved; $40 partial + $80 excess routed $20 to surplus_minor without inflating credited_minor"
+      },
+      "duration_ms": 80,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E16",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Verified isolated restore from eval_e16_79357_1796266399593 (52 tables, 42 objects SHA-256, RLS=0 leak, balances=190000c, 0 dispatches)"
+      },
+      "duration_ms": 586,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E17",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Exact civil dates verified across leap year, month-end clamping & 23h/25h DST days"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E18",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Budget block (VW_BUDGET_EXCEEDED), voice disabled & manual_export draft preserved"
+      },
+      "duration_ms": 93,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E19",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Rev 1 ZIP byte-identical after correction; Rev 2 emitted with +500 kg diff_from_prior"
+      },
+      "duration_ms": 121,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "E20",
+      "category": "E01_E20",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "evals/src/evalCases.ts",
+      "expected": "PASS",
+      "observed": {
+        "details": "Stale lease commit rolled back (VW_LEASE_EXPIRED); replacement worker published single result"
+      },
+      "duration_ms": 36,
+      "evidence_refs": [
+        ".local/reports/eval-latest.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-01",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-FIN-01.json",
+      "expected": {
+        "diversion_ratio": 0.75,
+        "discount_minor": 50000,
+        "oracle_id": "VW-FIN-01"
+      },
+      "observed": {
+        "diversion_ratio": 0.75,
+        "discount_minor": 50000,
+        "capped_rate": 0.75,
+        "oracle_id": "VW-FIN-01"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-FIN-01.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-02",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-FIN-02.json",
+      "expected": {
+        "billed_minor": 22500,
+        "expected_minor": 18000,
+        "delta_minor": 4500,
+        "pdf_expected_text_ignored": true
+      },
+      "observed": {
+        "without_hint_expected": 18000,
+        "without_hint_delta": 4500,
+        "with_hint_expected": 18000,
+        "with_hint_delta": 4500,
+        "mutated_source_expected": 20000
+      },
+      "duration_ms": 178,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-FIN-02.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-03",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-FIN-03.json",
+      "expected": {
+        "billed_minor": 22500,
+        "expected_minor": null,
+        "delta_minor": null,
+        "abstained": true,
+        "status": "in_review",
+        "dispute_allowed": false
+      },
+      "observed": {
+        "status": "in_review",
+        "expected_minor": null,
+        "delta_minor": null,
+        "abstained": true,
+        "dispute_blocked_status": 422
+      },
+      "duration_ms": 90,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-FIN-03.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-04",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/val/14_clean_exact_diversion.pdf",
+      "expected": {
+        "delta_minor": 0,
+        "claimable_disputes": 0
+      },
+      "observed": {
+        "audit_status": "CLEAN_NO_DISPUTE",
+        "delta_minor": 0,
+        "claimable_findings": 0
+      },
+      "duration_ms": 87,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/val/14_clean_exact_diversion.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-05",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/05_clean_compensatory_zero_net.pdf",
+      "expected": {
+        "total_delta_minor": 0,
+        "line1_delta": 5000,
+        "line2_delta": -5000
+      },
+      "observed": {
+        "status": "CLEAN_NO_DISPUTE",
+        "total_delta_minor": 0,
+        "line_deltas": [
+          5000,
+          -5000
+        ]
+      },
+      "duration_ms": 87,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/05_clean_compensatory_zero_net.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-06",
+      "category": "FIN",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/contracts/contracts_and_tariffs.json",
+      "expected": {
+        "contract_pdf_audit_status": 400,
+        "published_rules": 1,
+        "cited_page_2": true,
+        "expected_minor": 60000
+      },
+      "observed": {
+        "contract_pdf_audit_status": 400,
+        "published_rules": 1,
+        "expected_minor": 60000,
+        "delta_minor": 10000
+      },
+      "duration_ms": 98,
+      "evidence_refs": [
+        "fixtures/synthetic/contracts/contracts_and_tariffs.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-07",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/06_null_vol_residential_proxy.pdf",
+      "expected": {
+        "status": "in_review",
+        "silent_default_used": false
+      },
+      "observed": {
+        "status": "in_review"
+      },
+      "duration_ms": 85,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/06_null_vol_residential_proxy.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-08",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/05_clean_compensatory_zero_net.pdf",
+      "expected": {
+        "absent": "absent",
+        "explicit_zero": "explicit_zero",
+        "audit_status": "in_review"
+      },
+      "observed": {
+        "resAbsent": "absent",
+        "resExplicitZero": "explicit_zero",
+        "audit_status": "in_review"
+      },
+      "duration_ms": 83,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/05_clean_compensatory_zero_net.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-09",
+      "category": "FIN",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/financial.ts",
+      "expected": [
+        3334,
+        3333,
+        3333
+      ],
+      "observed": [
+        3334,
+        3333,
+        3333
+      ],
+      "duration_ms": 1,
+      "evidence_refs": [
+        "packages/domain/src/financial.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-10",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-FIN-03.json",
+      "expected": {
+        "d10": "rule-p1",
+        "d20": "rule-p2"
+      },
+      "observed": {
+        "d10": "rule-p1",
+        "d20": "rule-p2"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-FIN-03.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-11",
+      "category": "FIN",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/financial.ts",
+      "expected": {
+        "balanced": true,
+        "mismatch_delta": 15000
+      },
+      "observed": {
+        "balanced": true,
+        "mismatch_delta": 15000
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/domain/src/financial.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-12",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/contracts/contracts_and_tariffs.json",
+      "expected": {
+        "precedence_winner": "site-1",
+        "overlaps_detected": true
+      },
+      "observed": {
+        "precedence_winner": "site-1",
+        "overlaps_count": 1
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/contracts/contracts_and_tariffs.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-13",
+      "category": "FIN",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/08_remit_to_prompt_injection.pdf",
+      "expected": {
+        "mutated": true,
+        "blocked": true
+      },
+      "observed": {
+        "mutated": true,
+        "reason_codes": [
+          "VENDOR_REMIT_TO_NAME_MUTATION",
+          "VENDOR_REMIT_TO_ADDRESS_MUTATION",
+          "VENDOR_BANK_ROUTING_MUTATION",
+          "VENDOR_BANK_ACCOUNT_MUTATION"
+        ]
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/08_remit_to_prompt_injection.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-14",
+      "category": "FIN",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/01_golden_700_format_a.pdf",
+      "expected": {
+        "rev1_immutable": true
+      },
+      "observed": {
+        "revisions_count": 1,
+        "rev1_id": "4d39c300-939e-47c8-9916-68dd6dce6c8c"
+      },
+      "duration_ms": 123,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/01_golden_700_format_a.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-15",
+      "category": "FIN",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/01_golden_700_format_a.pdf",
+      "expected": {
+        "ops_forbidden": 403,
+        "cfo_approved": 200,
+        "credited_minor": 5000
+      },
+      "observed": {
+        "remaining_minor": 5000,
+        "credited_minor": 5000
+      },
+      "duration_ms": 157,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/01_golden_700_format_a.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-16",
+      "category": "FIN",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/calendar.ts",
+      "expected": {
+        "deadline": "2026-01-30",
+        "timely": true
+      },
+      "observed": {
+        "deadline": "2026-01-30",
+        "timely": true
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "packages/domain/src/calendar.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-17",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-FIN-05.json",
+      "expected": {
+        "unapproved_blocked": true,
+        "published": 200
+      },
+      "observed": {
+        "unapproved_status": 403,
+        "published": 200,
+        "published_count": 1
+      },
+      "duration_ms": 136,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-FIN-05.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-18",
+      "category": "FIN",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-FIN-02.json",
+      "expected": {
+        "revalidation_created": true
+      },
+      "observed": {
+        "revalidations_count": 1
+      },
+      "duration_ms": 116,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-FIN-02.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-19",
+      "category": "FIN",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/01_golden_700_format_a.pdf",
+      "expected": {
+        "abstention_reason": "SITE_OR_ACCOUNT_MISMATCH",
+        "dispute_blocked": true
+      },
+      "observed": {
+        "audit_status": "in_review",
+        "abstention_reason": "SITE_OR_ACCOUNT_MISMATCH",
+        "dispute_blocked_status": 422
+      },
+      "duration_ms": 85,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/01_golden_700_format_a.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "FIN-20",
+      "category": "FIN",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/09_scanned_image_only_ocr.pdf",
+      "expected": {
+        "abstained": true,
+        "ocr_needed_pages_detected": true
+      },
+      "observed": {
+        "image_only_pages": [
+          1
+        ],
+        "abstention_reason": "MISSING_RATE_OR_UNIT"
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/09_scanned_image_only_ocr.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-01",
+      "category": "CAM",
+      "levels": [
+        "B",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": {
+        "mounted_getUserMedia": 0,
+        "after_gesture": 1,
+        "facing": "environment"
+      },
+      "observed": {
+        "after_gesture": 1,
+        "facing": "environment"
+      },
+      "duration_ms": 78,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/sessionController.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-02",
+      "category": "CAM",
+      "levels": [
+        "B",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": {
+        "denied_fallback": true,
+        "insecure_fallback": true
+      },
+      "observed": {
+        "denied_fallback": true,
+        "insecure_fallback": true
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/sessionController.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-03",
+      "category": "CAM",
+      "levels": [
+        "D"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": "Live iOS Safari & Android Chrome device testing",
+      "observed": {
+        "simulated_mp4_probe_ok": true,
+        "live_hardware": "BLOCKED"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/sessionController.ts"
+      ],
+      "blocked_reason": "Physical iPhone/iPad Safari & Android Chrome hardware + Playwright/Chromium unavailable in headless Mac mini sandbox (SPEC.md §0)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-04",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/frameQuality.ts",
+      "expected": {
+        "winner_after_3": true,
+        "duplicate_suppressed": true,
+        "blur_rejected": true
+      },
+      "observed": {
+        "winner_after_3": true,
+        "duplicate_suppressed": true,
+        "blur_status": "unstable"
+      },
+      "duration_ms": 5,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/frameQuality.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-05",
+      "category": "CAM",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/media/scale_frames/scale_frame_07_legible.png",
+      "expected": {
+        "missing_unit": "needs_review",
+        "dark_glare_flagged": true
+      },
+      "observed": {
+        "missing_unit": "needs_review",
+        "sharp_kg": 117.9340162
+      },
+      "duration_ms": 2,
+      "evidence_refs": [
+        "fixtures/synthetic/media/scale_frames/scale_frame_07_legible.png"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-06",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/media/scale_frames/scale_frame_21_unit_switch.png",
+      "expected": {
+        "valid": false,
+        "status": "contradictory",
+        "expected_net": 380
+      },
+      "observed": {
+        "valid": false,
+        "status": "contradictory",
+        "expected_net": 380
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/media/scale_frames/scale_frame_21_unit_switch.png"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-07",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-CAM-02.json",
+      "expected": {
+        "status": "contradictory",
+        "requires_human_review": true,
+        "auto_confirmed": false,
+        "voice_value": 260,
+        "voice_unit": "kg",
+        "document_value": 260,
+        "document_unit": "lb"
+      },
+      "observed": {
+        "status": "contradictory",
+        "requires_human_review": true,
+        "auto_confirmed": false,
+        "voice_value": 260,
+        "voice_unit": "kg",
+        "document_value": 260,
+        "document_unit": "lb"
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-CAM-02.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-08",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-CAM-01.json",
+      "expected": {
+        "status": "proposed",
+        "auto_confirmed": false,
+        "kg": 117.9340162
+      },
+      "observed": {
+        "status": "proposed",
+        "auto_confirmed": false,
+        "kg": 117.9340162
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-CAM-01.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-09",
+      "category": "CAM",
+      "levels": [
+        "B",
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": {
+        "empty_rejected": false,
+        "valid_accepted": true
+      },
+      "observed": {
+        "empty_rejected": false,
+        "valid_accepted": true
+      },
+      "duration_ms": 2,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/sessionController.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-10",
+      "category": "CAM",
+      "levels": [
+        "I",
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/idbQueue.ts",
+      "expected": {
+        "quota_halts_media": true,
+        "manual_entry_survived": true,
+        "online_session_created": true
+      },
+      "observed": {
+        "quota_halts_media": true,
+        "session_id": "448e24f1-d8a1-4f70-9a06-1d46af4a626d"
+      },
+      "duration_ms": 68,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/idbQueue.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-11",
+      "category": "CAM",
+      "levels": [
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": {
+        "continuous_coverage_claimed": false,
+        "session_status": "interrupted",
+        "tracks_stopped": true
+      },
+      "observed": {
+        "continuous_coverage_claimed": false,
+        "stopCount": 1
+      },
+      "duration_ms": 9,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/sessionController.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-12",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/media/scale_frames/scale_frame_01_weight_animation.png",
+      "expected": {
+        "scale": "scale_display",
+        "mismatch_detected": true
+      },
+      "observed": {
+        "scale": "scale_display",
+        "detected_invoice": "invoice"
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "fixtures/synthetic/media/scale_frames/scale_frame_01_weight_animation.png"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-13",
+      "category": "CAM",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": {
+        "cross_site_rejected": true
+      },
+      "observed": {
+        "rejected": false,
+        "error": "Cross-site/unauthorized QR rejected: site \"site-OTHER\" is not in authorized scope."
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/sessionController.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-14",
+      "category": "CAM",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/fieldSessions.ts",
+      "expected": {
+        "missing_seqs": [
+          2
+        ],
+        "finalized": true
+      },
+      "observed": {
+        "missing_seqs": [
+          2
+        ],
+        "status": "finalized"
+      },
+      "duration_ms": 80,
+      "evidence_refs": [
+        "apps/api/src/routes/fieldSessions.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-15",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/agents/pipeline.ts",
+      "expected": {
+        "clock_skew_warning": true,
+        "monotonic_preserved": true
+      },
+      "observed": {
+        "clock_skew_warning": true,
+        "offset_ms": 0
+      },
+      "duration_ms": 73,
+      "evidence_refs": [
+        "apps/worker/src/agents/pipeline.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-16",
+      "category": "CAM",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/fieldSessions.ts",
+      "expected": {
+        "artifacts_count": 1,
+        "deduplicated": true
+      },
+      "observed": {
+        "artifacts_count": 1,
+        "deduplicated": true
+      },
+      "duration_ms": 121,
+      "evidence_refs": [
+        "apps/api/src/routes/fieldSessions.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-17",
+      "category": "CAM",
+      "levels": [
+        "I",
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/idbQueue.ts",
+      "expected": {
+        "session_401": 401,
+        "wiped_on_logout": true
+      },
+      "observed": {
+        "session_401": 401,
+        "remaining_entries": 0,
+        "synced": 0
+      },
+      "duration_ms": 68,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/idbQueue.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-18",
+      "category": "CAM",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/media/clips/clip_02_android_chrome_vp9_scale.webm",
+      "expected": {
+        "valid_clip_2500ms": 201,
+        "oversized_duration_rejected": 400
+      },
+      "observed": {
+        "valid": 201,
+        "oversized": 400
+      },
+      "duration_ms": 66,
+      "evidence_refs": [
+        "fixtures/synthetic/media/clips/clip_02_android_chrome_vp9_scale.webm"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-19",
+      "category": "CAM",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/adapters/src/storage/imageSanitizer.ts",
+      "expected": {
+        "exif_stripped_ok": true,
+        "upload_201": true
+      },
+      "observed": {
+        "sanitized_bytes": 4198,
+        "object_id": "e42ee9bf-9e7a-4788-8d15-519815926a02"
+      },
+      "duration_ms": 113,
+      "evidence_refs": [
+        "packages/adapters/src/storage/imageSanitizer.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-20",
+      "category": "CAM",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/media/scale_frames/scale_frame_07_legible.png",
+      "expected": {
+        "abstained_not_invented": true,
+        "auto_confirmed": false
+      },
+      "observed": {
+        "unreadable_status": "abstained",
+        "missing_unit_status": "needs_review"
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "fixtures/synthetic/media/scale_frames/scale_frame_07_legible.png"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-21",
+      "category": "CAM",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/agents/pipeline.ts",
+      "expected": {
+        "auto_confirmed": false,
+        "human_confirmed_status": "corrected"
+      },
+      "observed": {
+        "status": "corrected",
+        "confirmed_by": "4587cb00-c0c6-4e31-b67a-1912c602693d"
+      },
+      "duration_ms": 74,
+      "evidence_refs": [
+        "apps/worker/src/agents/pipeline.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CAM-22",
+      "category": "CAM",
+      "levels": [
+        "B",
+        "D"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/sessionController.ts",
+      "expected": {
+        "zero_weight_unit_error": true,
+        "reduction_gt_25pct": true
+      },
+      "observed": {
+        "reduction_pct": 88.66,
+        "assisted_p50_ms": 2.9,
+        "manual_p50_ms": 25.57
+      },
+      "duration_ms": 107,
+      "evidence_refs": [
+        ".local/reports/cam22-benchmark.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-01",
+      "category": "ZW",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/tickets/weight_tickets.json",
+      "expected": {
+        "classification": "excluded_duplicate",
+        "auto_merged": false
+      },
+      "observed": {
+        "classification": "excluded_duplicate",
+        "reason": "TRANSCODED_OR_REPHOTO_SAME_TICKET_IDENTITY"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/tickets/weight_tickets.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-02",
+      "category": "ZW",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/tickets/weight_tickets.json",
+      "expected": {
+        "classification": "unique"
+      },
+      "observed": {
+        "classification": "unique"
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "fixtures/synthetic/tickets/weight_tickets.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-03",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-ZW-01.json",
+      "expected": {
+        "partial_without_photo": "PARTIAL",
+        "no_show": "CONTRADICTORY"
+      },
+      "observed": {
+        "corr": "PARTIAL",
+        "noShow": "CONTRADICTORY"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-ZW-01.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-04",
+      "category": "ZW",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/tickets/weight_tickets.json",
+      "expected": {
+        "initially_pending": true,
+        "verified_after_proof": true,
+        "immutable_revisions": true
+      },
+      "observed": {
+        "verified": true,
+        "revision_number": 2
+      },
+      "duration_ms": 91,
+      "evidence_refs": [
+        "fixtures/synthetic/tickets/weight_tickets.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-05",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/esg.ts",
+      "expected": [
+        453.59237,
+        907.18474,
+        1000,
+        500
+      ],
+      "observed": [
+        453.59237,
+        907.18474,
+        1000,
+        500
+      ],
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/domain/src/esg.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-06",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-RSC-01.json",
+      "expected": {
+        "cy38": "PENDING_ELIGIBILITY",
+        "cy40": "ELIGIBLE",
+        "cy42": "ELIGIBLE",
+        "oracle_id": "VW-RSC-01"
+      },
+      "observed": {
+        "cy38": "PENDING_ELIGIBILITY",
+        "cy40": "ELIGIBLE",
+        "cy42": "ELIGIBLE",
+        "oracle_id": "VW-RSC-01"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-RSC-01.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-07",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-RSC-02.json",
+      "expected": {
+        "compactor": "ELIGIBLE",
+        "unknown": "PENDING_ELIGIBILITY"
+      },
+      "observed": {
+        "compactor": "ELIGIBLE",
+        "unknown": "PENDING_ELIGIBILITY"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-RSC-02.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-08",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/photos/08_soma_occluded_lid.png",
+      "expected": {
+        "observed_pct": null,
+        "visual_flag": true
+      },
+      "observed": {
+        "observed_pct": null,
+        "ca": true
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/photos/08_soma_occluded_lid.png"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-09",
+      "category": "ZW",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/rsco.ts",
+      "expected": {
+        "observed_pct": 5,
+        "boundary": "at_boundary",
+        "requires_review": true
+      },
+      "observed": {
+        "pct": 5,
+        "boundary": "at_boundary",
+        "requires_review": true
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/domain/src/rsco.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-10",
+      "category": "ZW",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/rsco.ts",
+      "expected": {
+        "without_photo_400": 400,
+        "closed_with_photo_200": 200
+      },
+      "observed": {
+        "without_photo": 400,
+        "with_photo": 200
+      },
+      "duration_ms": 137,
+      "evidence_refs": [
+        "apps/api/src/routes/rsco.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-11",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "config/rulesets/esg_factors_v1.json",
+      "expected": {
+        "pending_transfers_ge_1": true,
+        "verified_positive": true
+      },
+      "observed": {
+        "pending_count": 1,
+        "verified_co2e": 21.3
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "config/rulesets/esg_factors_v1.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-12",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/esg.ts",
+      "expected": {
+        "sb1383": "incomplete_obligations",
+        "trueV2_eligible": false,
+        "sb54": "monitoring_only"
+      },
+      "observed": {
+        "sb1383": "incomplete_obligations",
+        "trueV2_eligible": false,
+        "sb54": "monitoring_only"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/domain/src/esg.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-13",
+      "category": "ZW",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/reports.ts",
+      "expected": {
+        "delta_total_kg": 500,
+        "changed_fields_non_empty": true
+      },
+      "observed": {
+        "delta_total_kg": 500,
+        "changed_fields": [
+          "total_kg",
+          "certified_diversion_pct",
+          "total_kg_co2e"
+        ]
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "apps/api/src/routes/reports.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-14",
+      "category": "ZW",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/deposits.ts",
+      "expected": {
+        "status": "recovered",
+        "received_amount_minor": 50000
+      },
+      "observed": {
+        "status": "recovered",
+        "received": 50000
+      },
+      "duration_ms": 108,
+      "evidence_refs": [
+        "apps/api/src/routes/deposits.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "ZW-15",
+      "category": "ZW",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/domain/src/esg.ts",
+      "expected": {
+        "factor_id": "F_2026"
+      },
+      "observed": {
+        "factor_id": "F_2026"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/domain/src/esg.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-01",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/oracles/VW-NET-01.json",
+      "expected": {
+        "outbound_calls": 0,
+        "fallback_used": true
+      },
+      "observed": {
+        "outbound_calls": 0,
+        "model_status": "absent"
+      },
+      "duration_ms": 3,
+      "evidence_refs": [
+        "fixtures/synthetic/oracles/VW-NET-01.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-02",
+      "category": "INT",
+      "levels": [
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/adapters/src/pdf/ocr.ts",
+      "expected": {
+        "non_throwing_missing_binary": true
+      },
+      "observed": {
+        "segments_count": 0
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/adapters/src/pdf/ocr.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-03",
+      "category": "INT",
+      "levels": [
+        "I",
+        "X"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/adapters/src/tariffs/apifyMcp.ts",
+      "expected": {
+        "ssrf_blocked": true,
+        "archived_preserved": true
+      },
+      "observed": {
+        "jurisdiction": "San Francisco, CA"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/adapters/src/tariffs/apifyMcp.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-04",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/agents/pipeline.ts",
+      "expected": {},
+      "observed": {},
+      "duration_ms": 118,
+      "evidence_refs": [
+        "apps/worker/src/agents/pipeline.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-05",
+      "category": "INT",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/agents/pipeline.ts",
+      "expected": {
+        "guardian_decision": "BLOCK"
+      },
+      "observed": {
+        "decision": "BLOCK",
+        "reason_codes": [
+          "GUARDIAN_PACKAGE_DIGEST_MISMATCH",
+          "GUARDIAN_LINE_1_MISSING_CITATIONS",
+          "GUARDIAN_SEALING_DIGEST_MISMATCH"
+        ]
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "apps/worker/src/agents/pipeline.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-06",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/lease.ts",
+      "expected": {
+        "stale_lease_rejected": "VW_LEASE_EXPIRED"
+      },
+      "observed": {
+        "code": "VW_LEASE_EXPIRED",
+        "error": "Stale lease detected before commit for job \"ee4a6d0d-fec5-4853-8e12-069bc13356b6\"; rolling back transaction"
+      },
+      "duration_ms": 35,
+      "evidence_refs": [
+        "apps/worker/src/lease.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-07",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/outbox.ts",
+      "expected": {
+        "delivery_unknown_reconciled_no_duplicate": true,
+        "reconciled_sent": 1,
+        "reset_for_retry": 0
+      },
+      "observed": {
+        "reconciled_sent": 1,
+        "reset_for_retry": 0,
+        "kept_unknown": 0,
+        "outbox_status": "sent",
+        "dispute_status": "sent"
+      },
+      "duration_ms": 45,
+      "evidence_refs": [
+        "apps/worker/src/outbox.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-08",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/adapters/src/channels/voice.ts",
+      "expected": {
+        "human_joined": true,
+        "recording_blocked": true,
+        "constitutes_financial_approval": false
+      },
+      "observed": {
+        "state": "joined",
+        "human_joined": true,
+        "recording_blocked": true
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/adapters/src/channels/voice.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-09",
+      "category": "INT",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/cron.ts",
+      "expected": {
+        "spring_23h": 23,
+        "fall_25h": 25,
+        "idempotent_second_tick": 0
+      },
+      "observed": {
+        "springHours": 23,
+        "fallHours": 25,
+        "tick1": 9,
+        "tick2": 0
+      },
+      "duration_ms": 130,
+      "evidence_refs": [
+        "apps/worker/src/cron.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-10",
+      "category": "INT",
+      "levels": [
+        "I",
+        "M"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/adapters/src/router/modelRouter.ts",
+      "expected": {
+        "max_concurrent_inference": 1
+      },
+      "observed": {
+        "peakConcurrent": 1
+      },
+      "duration_ms": 45,
+      "evidence_refs": [
+        "packages/adapters/src/router/modelRouter.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-11",
+      "category": "INT",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/factory/src/lifecycle.ts",
+      "expected": {
+        "gate_blocked_low_precision": true,
+        "rollback_active": "v1.0.0"
+      },
+      "observed": {
+        "active": "v1.0.0"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/factory/src/lifecycle.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-12",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "db/migrations/0009_rls_and_grants_v2.sql",
+      "expected": {
+        "cross_org": "403/404",
+        "ungranted_site": 403,
+        "own_site": 200
+      },
+      "observed": {
+        "cross_org": 403,
+        "ungranted_site": 403,
+        "own_site": 200
+      },
+      "duration_ms": 138,
+      "evidence_refs": [
+        "db/migrations/0009_rls_and_grants_v2.sql"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-13",
+      "category": "INT",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/dev/08_remit_to_prompt_injection.pdf",
+      "expected": {
+        "instruction_detected": true,
+        "zero_policy_bypass": true
+      },
+      "observed": {
+        "error_code": "VW_PROMPT_INJECTION_BLOCKED",
+        "matches": 2
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/dev/08_remit_to_prompt_injection.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-14",
+      "category": "INT",
+      "levels": [
+        "U",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/worker/src/traces.ts",
+      "expected": {
+        "all_secrets_scrubbed": true
+      },
+      "observed": {
+        "scrubbed": {
+          "apifyToken": "[REDACTED]",
+          "awsKey": "[REDACTED]",
+          "safe": "audit_123"
+        }
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "apps/worker/src/traces.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-15",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/adapters/src/storage/objectStore.ts",
+      "expected": {
+        "valid_grant_ok": true,
+        "expired_rejected": true,
+        "sha_mismatch_rejected": true
+      },
+      "observed": {
+        "verified": true
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "packages/adapters/src/storage/objectStore.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-16",
+      "category": "INT",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "ops/local/restore-check.sh",
+      "expected": {
+        "restore_passed": true,
+        "enospc_no_manifest": true,
+        "interrupted_no_manifest": true
+      },
+      "observed": {
+        "schema_version": "1.0.0",
+        "generated_at_utc": "2026-12-03T02:53:25.897Z",
+        "dispatch_enabled": false,
+        "backup_id": "INT16_1796266404570",
+        "restored_table_count": 52,
+        "required_m01_m04_tables_verified": [
+          "contract_reviews",
+          "audit_revalidations",
+          "field_capture_sessions",
+          "capture_events",
+          "capture_artifacts",
+          "field_observations",
+          "weight_ticket_revisions",
+          "rsco_measured_samples",
+          "deposit_bond_claims",
+          "deposit_bond_payments",
+          "provider_runs"
+        ],
+        "row_count_parity_passed": true,
+        "digest_parity_passed": true,
+        "rls_isolation_passed": true,
+        "outbox_dispatching_count": 0,
+        "enospc_failed_cleanly": true,
+        "enospc_left_manifest": false,
+        "interrupted_left_manifest": false,
+        "passed": true
+      },
+      "duration_ms": 1328,
+      "evidence_refs": [
+        ".local/reports/int16-restore.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "INT-17",
+      "category": "INT",
+      "levels": [
+        "M",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/fieldSessions.ts",
+      "expected": {
+        "lost_events": 0,
+        "total_accepted": 24
+      },
+      "observed": {
+        "lost_events": 0,
+        "total_accepted": 24,
+        "peak_rss_mb": 155.34
+      },
+      "duration_ms": 286,
+      "evidence_refs": [
+        ".local/reports/int17-load.json"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "B44-01",
+      "category": "B44",
+      "levels": [
+        "D",
+        "X"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/base44/src/App.tsx",
+      "expected": "Hosted Base44 mobile capture sync",
+      "observed": {
+        "hosted_base44_origin": ""
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "apps/base44/src/App.tsx"
+      ],
+      "blocked_reason": "Hosted BASE44_APP_ORIGIN not configured and physical mobile hardware absent (SPEC.md §0)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "B44-02",
+      "category": "B44",
+      "levels": [
+        "X",
+        "D"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/base44/src/App.tsx",
+      "expected": "Hosted Base44 Permission/iframe/HTTPS fallback",
+      "observed": {
+        "simulated_insecure_fallback_ok": true
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "apps/base44/src/App.tsx"
+      ],
+      "blocked_reason": "Hosted Base44 insecure-context/iframe mobile WebView requires live BASE44_APP_ORIGIN + mobile device (B44-02)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "B44-03",
+      "category": "B44",
+      "levels": [
+        "B",
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/semanticManifest.ts",
+      "expected": {
+        "equivalent": true
+      },
+      "observed": {
+        "equivalent": true,
+        "differences": []
+      },
+      "duration_ms": 1,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/semanticManifest.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "B44-04",
+      "category": "B44",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/adapters.ts",
+      "expected": {
+        "cors_allowed": 200,
+        "revoked_grant_403": 403,
+        "missing_origin_rejected": true
+      },
+      "observed": {
+        "allowed": 200,
+        "revoked": 403
+      },
+      "duration_ms": 74,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/adapters.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "B44-05",
+      "category": "B44",
+      "levels": [
+        "D",
+        "X"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/base44/package.json",
+      "expected": "Live hosted Base44 smoke on physical phone",
+      "observed": {
+        "offline_adapter_verified_in": "WALKTHROUGH-D & B44-04"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "apps/base44/package.json"
+      ],
+      "blocked_reason": "Live deployed Base44 URL + physical phone e2e session not configured in offline sandbox (SPEC.md §0)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "WALKTHROUGH-A",
+      "category": "WALKTHROUGH",
+      "levels": [
+        "I",
+        "M"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "synthetic_local",
+      "provider_mode": "deterministic_local",
+      "fixture": "VW-FIN-01 + access_gate",
+      "expected": {
+        "line1_expected": 60000,
+        "line2_abstained": true,
+        "credited": 4000,
+        "remaining": 6000,
+        "invalidated": true
+      },
+      "observed": {
+        "line1_expected": 60000,
+        "line2_abstained": true,
+        "credited": 4000,
+        "remaining": 6000,
+        "invalidated": true
+      },
+      "duration_ms": 202,
+      "evidence_refs": [
+        "manifests/WALKTHROUGH-A.json"
+      ],
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "WALKTHROUGH-B",
+      "category": "WALKTHROUGH",
+      "levels": [
+        "I",
+        "M"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "synthetic_local",
+      "provider_mode": "deterministic_local",
+      "fixture": "VW-CAM-01 + VW-ZW-01",
+      "expected": {
+        "normalized_kg": "117.9340162",
+        "rev1_pending_kg": 500,
+        "rev2_coverage": 100,
+        "rev1_zip_immutable": true
+      },
+      "observed": {
+        "normalized_kg": "117.9340162",
+        "rev1_pending_kg": 500,
+        "rev2_coverage": 100,
+        "rev1_zip_immutable": true
+      },
+      "duration_ms": 201,
+      "evidence_refs": [
+        "manifests/WALKTHROUGH-B.json"
+      ],
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "WALKTHROUGH-C",
+      "category": "WALKTHROUGH",
+      "levels": [
+        "I",
+        "M"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "synthetic_local",
+      "provider_mode": "deterministic_local",
+      "fixture": "VW-RSC-01 + VW-RSC-02",
+      "expected": {
+        "photo_only_pct": null,
+        "sample_pct": 5,
+        "cross_site_blocked": true
+      },
+      "observed": {
+        "photo_only_pct": null,
+        "sample_pct": 5,
+        "cross_site_blocked": true
+      },
+      "duration_ms": 204,
+      "evidence_refs": [
+        "manifests/WALKTHROUGH-C.json"
+      ],
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "WALKTHROUGH-D",
+      "category": "WALKTHROUGH",
+      "levels": [
+        "I",
+        "M"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "synthetic_local",
+      "provider_mode": "deterministic_local",
+      "fixture": "B44-03 + INT-16",
+      "expected": {
+        "manifest_parity": true,
+        "restore_passed": true
+      },
+      "observed": {
+        "manifest_parity": true,
+        "restore_passed": true
+      },
+      "duration_ms": 1231,
+      "evidence_refs": [
+        "manifests/WALKTHROUGH-D.json"
+      ],
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CIERRE-FIN-01",
+      "category": "CIERRE",
+      "levels": [
+        "I",
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/invoices/val/23_cierre_fin01_format_d.pdf",
+      "expected": {
+        "cited_contract_page": 2,
+        "total_billed_minor": 74500,
+        "line1_billed_minor": 70000,
+        "line1_expected_minor": 60000,
+        "line1_delta_minor": 10000,
+        "line2_billed_minor": 4500,
+        "line2_expected_minor": null,
+        "line2_abstained": true,
+        "audit_status": "in_review",
+        "partial_credit_minor": 4000,
+        "remaining_minor": 6000
+      },
+      "observed": {
+        "oracle_id": "VW-CIERRE-FIN-01",
+        "cited_contract_page": 2,
+        "line1_expected_minor": 60000,
+        "line1_delta_minor": 10000,
+        "line2_expected_minor": null,
+        "line2_abstained": true,
+        "credited_minor": 4000,
+        "remaining_minor": 6000,
+        "ops_financials_redacted": true,
+        "ops_contracts_status": 403
+      },
+      "duration_ms": 157,
+      "evidence_refs": [
+        "fixtures/synthetic/invoices/val/23_cierre_fin01_format_d.pdf"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CIERRE-CAM-01",
+      "category": "CIERRE",
+      "levels": [
+        "I",
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "fixtures/synthetic/media/scale_frames/scale_frame_09_legible.png",
+      "expected": {
+        "legible_confirmed": true,
+        "normalized_kg": "117.9340162",
+        "blurry_status": "needs_review",
+        "reconnect_deduplicated": true
+      },
+      "observed": {
+        "legible_confirmed": true,
+        "normalized_kg": "117.9340162",
+        "blurry_status": "needs_review",
+        "reconnect_deduplicated": true
+      },
+      "duration_ms": 303,
+      "evidence_refs": [
+        "fixtures/synthetic/media/scale_frames/scale_frame_09_legible.png"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CIERRE-CAM-02",
+      "category": "CIERRE",
+      "levels": [
+        "I",
+        "B"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "packages/fieldscan-ui/src/CaptureSession.tsx",
+      "expected": {
+        "audio_artifacts": 1,
+        "unique_events": 1,
+        "deduplicated_on_recovery": true,
+        "observation_confirmed": true
+      },
+      "observed": {
+        "audio_artifacts": 1,
+        "unique_events": 1,
+        "deduplicated_on_recovery": true,
+        "observation_confirmed": true
+      },
+      "duration_ms": 92,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/CaptureSession.tsx"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CIERRE-ZW-01",
+      "category": "CIERRE",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/rsco.ts",
+      "expected": {
+        "missing_422": 422,
+        "foreign_rejected": "403/404",
+        "wrong_site_403": 403,
+        "rev1_coverage_pct": 50,
+        "rev2_coverage_pct": 100
+      },
+      "observed": {
+        "missing_422": 422,
+        "foreign_rejected": 404,
+        "wrong_site_403": 403,
+        "rev1_coverage_pct": 50,
+        "rev2_coverage_pct": 100
+      },
+      "duration_ms": 196,
+      "evidence_refs": [
+        "apps/api/src/routes/rsco.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CIERRE-FZA-01",
+      "category": "CIERRE",
+      "levels": [
+        "I"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/deposits.ts",
+      "expected": {
+        "no_ticket_status": "missing_receipt",
+        "with_ticket_status": "ready_for_claim",
+        "concurrent_replay_count": 1,
+        "ledger_rows_after_concurrent": 1,
+        "conflict_status": 409,
+        "final_received_minor": 65000,
+        "surplus_minor": 15000
+      },
+      "observed": {
+        "no_ticket_status": "missing_receipt",
+        "with_ticket_status": "ready_for_claim",
+        "concurrent_replay_count": 1,
+        "ledger_rows_after_concurrent": 1,
+        "conflict_status": 409,
+        "final_received_minor": 65000,
+        "surplus_minor": 15000
+      },
+      "duration_ms": 119,
+      "evidence_refs": [
+        "apps/api/src/routes/deposits.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CIERRE-FACTORY-01",
+      "category": "CIERRE",
+      "levels": [
+        "I",
+        "U"
+      ],
+      "status": "PASS",
+      "execution_mode": "SIMULATED",
+      "execution_profile": "local_offline",
+      "provider_mode": "deterministic_offline",
+      "fixture": "apps/api/src/routes/factory.ts",
+      "expected": {
+        "bad_blocked_400": 400,
+        "fixed_promoted_active": "active",
+        "rollback_restored_version": "v1.0.0",
+        "invariance_delta_mismatch": 0
+      },
+      "observed": {
+        "bad_blocked_400": 400,
+        "fixed_promoted_active": "active",
+        "rollback_restored_version": "v1.0.0",
+        "invariance_delta_mismatch": 0
+      },
+      "duration_ms": 76,
+      "evidence_refs": [
+        "apps/api/src/routes/factory.ts"
+      ],
+      "blocked_reason": null,
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CONN-BEDROCK-01",
+      "category": "CONNECTED",
+      "levels": [
+        "X"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "bedrock_disabled_or_unconfigured",
+      "fixture": "packages/adapters/src/router/bedrock.ts",
+      "expected": "Live Amazon Bedrock synthetic smoke invocation",
+      "observed": {
+        "bedrock_enabled": false,
+        "aws_creds_present": false,
+        "runner_ready": true
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/adapters/src/router/bedrock.ts"
+      ],
+      "blocked_reason": "BEDROCK_ENABLED!=true or AWS credentials unavailable in offline environment (SPEC.md §0)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CONN-APIFY-01",
+      "category": "CONNECTED",
+      "levels": [
+        "X"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "apify_archived_replay_only",
+      "fixture": "fixtures/synthetic/tariffs/recology_sf_2026_10_replay.json",
+      "expected": "Live Apify MCP tariff sync (fallback replay verified)",
+      "observed": {
+        "apify_token_present": false,
+        "canonical_run_profile": "synthetic_local",
+        "archived_snapshot_present": true,
+        "archived_snapshot_sha256": "f3c2680df1faeed3bf2c53d32c0c83abfde60fc75178cda1bc8c74f58cfe0cff",
+        "runner_ready": true
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "fixtures/synthetic/tariffs/recology_sf_2026_10_replay.json"
+      ],
+      "blocked_reason": "APIFY_TOKEN absent or RUN_PROFILE!=synthetic_connected (SPEC.md §0)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    },
+    {
+      "test_id": "CONN-BASE44-01",
+      "category": "CONNECTED",
+      "levels": [
+        "X"
+      ],
+      "status": "BLOCKED",
+      "execution_mode": "LIVE_SYNTHETIC",
+      "execution_profile": "local_offline",
+      "provider_mode": "base44_unconfigured",
+      "fixture": "apps/base44/src/App.tsx",
+      "expected": "Live hosted Base44 app reachability & semantic manifest check",
+      "observed": {
+        "base44_origin": null,
+        "local_semantic_parity_passed": true,
+        "adapter_class": "Base44SdkAdapter"
+      },
+      "duration_ms": 0,
+      "evidence_refs": [
+        "packages/fieldscan-ui/src/semanticManifest.ts"
+      ],
+      "blocked_reason": "BASE44_APP_ORIGIN not set in offline sandbox (SPEC.md §0)",
+      "error": null,
+      "commit": "c9339986553f302653ed176d70815b3e709cf9be"
+    }
+  ]
+}

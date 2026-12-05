@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-RSC-02",
+  "category": "rsco",
+  "derivation": "5 L / 100 L = 5% in compost (threshold=5%); boundary_comparison=at_boundary; unresolved equality routes to requires_review=true",
+  "expected": {
+    "observed_contamination_pct": 5,
+    "measurement_source": "measured_sample",
+    "threshold_pct": 5,
+    "boundary_comparison": "at_boundary",
+    "requires_review": true
+  }
+}

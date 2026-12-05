@@ -1,0 +1,1279 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  apiClient,
+  isBase44Mode,
+  type AskSpeechResult,
+  type LiveVoiceSessionResult,
+} from '../api/client';
+import type { Locale } from '../i18n/translations';
+import {
+  attachRemoteWebRtcAudio,
+  cancelLiveAudio,
+  detachRemoteWebRtcAudio,
+  prepareAudioSessionForListening,
+  replayLastBlockedAudio,
+  routeAudioToLoudspeaker,
+  setAudioSessionMode,
+  setRemoteAudioMuted,
+  speakAssistantText,
+  stripForSpeech,
+  unlockLiveAudio,
+  waitForAudioRouteSwitch,
+} from './liveAudioPlayer';
+
+export { stripForSpeech };
+
+export type LiveVoicePhase = 'off' | 'listening' | 'thinking' | 'speaking' | 'error';
+export type LiveVoiceTransport = 'off' | 'webrtc' | 'fallback';
+
+export type RealtimeParsedEvent =
+  | { kind: 'user_speech_started' }
+  | { kind: 'user_speech_stopped' }
+  | { kind: 'user_transcript_delta'; delta: string }
+  | { kind: 'user_transcript'; text: string }
+  | { kind: 'assistant_speaking_started' }
+  | { kind: 'assistant_speaking_stopped' }
+  | { kind: 'assistant_transcript_delta'; responseId: string; delta: string }
+  | { kind: 'assistant_transcript_done'; responseId: string; text: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'ignored' };
+
+export function parseRealtimeServerEvent(raw: string): RealtimeParsedEvent {
+  try {
+    const evt = JSON.parse(raw) as Record<string, unknown>;
+    const type = typeof evt.type === 'string' ? evt.type : '';
+    const responseId =
+      typeof evt.response_id === 'string' && evt.response_id
+        ? evt.response_id
+        : typeof evt.item_id === 'string' && evt.item_id
+        ? evt.item_id
+        : 'live';
+
+    switch (type) {
+      case 'input_audio_buffer.speech_started':
+        return { kind: 'user_speech_started' };
+      case 'input_audio_buffer.speech_stopped':
+        return { kind: 'user_speech_stopped' };
+      case 'session.input_transcript.delta': {
+        const delta = typeof evt.delta === 'string' ? evt.delta : '';
+        return delta.length > 0 ? { kind: 'user_transcript_delta', delta } : { kind: 'ignored' };
+      }
+      case 'session.input_transcript.done':
+      case 'session.input_transcript.completed':
+      case 'conversation.item.input_audio_transcription.completed': {
+        const text = typeof evt.transcript === 'string' ? evt.transcript.trim() : '';
+        return text ? { kind: 'user_transcript', text } : { kind: 'ignored' };
+      }
+      case 'session.output_transcript.delta': {
+        const delta = typeof evt.delta === 'string' ? evt.delta : '';
+        const oaliveId = responseId !== 'live' ? responseId : 'oalive';
+        return delta.length > 0
+          ? { kind: 'assistant_transcript_delta', responseId: oaliveId, delta }
+          : { kind: 'ignored' };
+      }
+      case 'session.output_transcript.done':
+      case 'session.output_transcript.completed': {
+        const text = typeof evt.transcript === 'string' ? evt.transcript.trim() : '';
+        const oaliveId = responseId !== 'live' ? responseId : 'oalive';
+        return text
+          ? { kind: 'assistant_transcript_done', responseId: oaliveId, text }
+          : { kind: 'ignored' };
+      }
+      case 'response.audio_transcript.delta':
+      case 'response.output_audio_transcript.delta': {
+        const delta = typeof evt.delta === 'string' ? evt.delta : '';
+        return delta.length > 0
+          ? { kind: 'assistant_transcript_delta', responseId, delta }
+          : { kind: 'ignored' };
+      }
+      case 'response.audio_transcript.done':
+      case 'response.output_audio_transcript.done': {
+        const text = typeof evt.transcript === 'string' ? evt.transcript.trim() : '';
+        return text ? { kind: 'assistant_transcript_done', responseId, text } : { kind: 'ignored' };
+      }
+      case 'output_audio_buffer.started':
+      case 'response.audio.delta':
+      case 'response.output_audio.delta':
+        return { kind: 'assistant_speaking_started' };
+      case 'output_audio_buffer.stopped':
+      case 'response.done':
+        return { kind: 'assistant_speaking_stopped' };
+      case 'info':
+      case 'session.usage.updated':
+        return { kind: 'ignored' };
+      case 'error': {
+        const errObj =
+          evt.error && typeof evt.error === 'object'
+            ? (evt.error as Record<string, unknown>)
+            : null;
+        const code = typeof errObj?.code === 'string' ? errObj.code : '';
+        const param = typeof errObj?.param === 'string' ? errObj.param : '';
+        const msg =
+          typeof errObj?.message === 'string'
+            ? errObj.message
+            : typeof evt.message === 'string'
+            ? evt.message
+            : 'Realtime session error';
+        if (
+          code === 'responses_validation_failed' ||
+          param === 'session.delegation.responses' ||
+          code === 'event_not_allowed' ||
+          (/mcp server/i.test(msg) && /\b424\b/.test(msg))
+        ) {
+          return { kind: 'ignored' };
+        }
+        return { kind: 'error', message: msg };
+      }
+      default:
+        return { kind: 'ignored' };
+    }
+  } catch {
+    return { kind: 'ignored' };
+  }
+}
+
+interface SpeechAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechResultLike {
+  0?: SpeechAlternativeLike;
+  isFinal?: boolean;
+}
+
+interface SpeechEventLike {
+  results: ArrayLike<SpeechResultLike>;
+  resultIndex?: number;
+}
+
+interface SpeechRecLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((ev: SpeechEventLike) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+
+type SpeechRecCtorLike = new () => SpeechRecLike;
+
+interface WindowLiveVoice extends Window {
+  SpeechRecognition?: SpeechRecCtorLike;
+  webkitSpeechRecognition?: SpeechRecCtorLike;
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+}
+
+function getSpeechCtor(): SpeechRecCtorLike | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as WindowLiveVoice;
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export interface UseLiveVoiceOptions {
+  locale: Locale;
+  onFinalTranscript: (text: string) => Promise<string | null>;
+  synthesizeSpeech?: (text: string, locale: Locale) => Promise<AskSpeechResult | null>;
+  selectedSiteId?: string;
+  selectedAuditId?: string | null;
+  getRecentHistory?: () => Array<{ role: 'user' | 'assistant'; text: string }>;
+  createWebRtcSession?: (params: {
+    sdp: string;
+    selectedSiteId?: string;
+    selectedAuditId?: string | null;
+    history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }) => Promise<LiveVoiceSessionResult | null>;
+  endWebRtcSession?: (sessionId: string) => Promise<void>;
+  onUserLiveTranscript?: (text: string) => void;
+  onUserLiveDelta?: (turnId: string, delta: string) => void;
+  onUserLiveDone?: (turnId: string, fullText: string) => void;
+  onAssistantLiveDelta?: (responseId: string, delta: string) => void;
+  onAssistantLiveDone?: (responseId: string, fullText: string) => void;
+}
+
+export interface UseLiveVoiceResult {
+  sttSupported: boolean;
+  ttsSupported: boolean;
+  phase: LiveVoicePhase;
+  transport: LiveVoiceTransport;
+  active: boolean;
+  muted: boolean;
+  micMuted: boolean;
+  micLevel: number;
+  interimTranscript: string;
+  voiceEngineLabel: string | null;
+  audioBlockedText: string | null;
+  error: string | null;
+  startLive: () => void;
+  stopLive: () => void;
+  interruptAndListen: () => void;
+  toggleMute: () => void;
+  toggleMicMute: () => void;
+  replayBlockedAudio: () => void;
+  speakText: (rawText: string) => Promise<void>;
+  sendLiveText: (text: string) => boolean;
+}
+
+async function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 600): Promise<void> {
+  if (pc.iceGatheringState === 'complete') {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      pc.removeEventListener?.('icegatheringstatechange', onChange);
+      resolve();
+    };
+    const onChange = () => {
+      if (pc.iceGatheringState === 'complete') {
+        done();
+      }
+    };
+    const timer = window.setTimeout(done, timeoutMs);
+    pc.addEventListener?.('icegatheringstatechange', onChange);
+  });
+}
+
+/**
+ * Hands-free two-way LIVE voice loop:
+ * - Primary path (Base44 Cloud): True full-duplex WebRTC session via
+ *   `base44.asServiceRole.voice.createSession` (`gpt_live_1` + `gpt_6_luna` + `oai-events`),
+ *   enabling zero-turn-delay audio and genuine barge-in interruption.
+ * - Fallback path (local preview / unsupported WebRTC): Turn-based SpeechRecognition -> AI -> audio.
+ */
+export function useLiveVoiceConversation({
+  locale,
+  onFinalTranscript,
+  synthesizeSpeech,
+  selectedSiteId,
+  selectedAuditId,
+  getRecentHistory,
+  createWebRtcSession,
+  endWebRtcSession,
+  onUserLiveTranscript,
+  onUserLiveDelta,
+  onUserLiveDone,
+  onAssistantLiveDelta,
+  onAssistantLiveDone,
+}: UseLiveVoiceOptions): UseLiveVoiceResult {
+  const [sttSupported, setSttSupported] = useState(false);
+  const [ttsSupported, setTtsSupported] = useState(false);
+  const [phase, setPhase] = useState<LiveVoicePhase>('off');
+  const [transport, setTransport] = useState<LiveVoiceTransport>('off');
+  const [muted, setMuted] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [voiceEngineLabel, setVoiceEngineLabel] = useState<string | null>(null);
+  const [audioBlockedText, setAudioBlockedText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const activeRef = useRef(false);
+  const phaseRef = useRef<LiveVoicePhase>('off');
+  const transportRef = useRef<LiveVoiceTransport>('off');
+  const mutedRef = useRef(false);
+  const micMutedRef = useRef(false);
+
+  // Fallback SpeechRecognition refs
+  const recRef = useRef<SpeechRecLike | null>(null);
+  const meterTimerRef = useRef<number | null>(null);
+  const speechPulseUntilRef = useRef(0);
+  const pulseTickRef = useRef(0);
+  const restartTimerRef = useRef<number | null>(null);
+  const consecutiveErrRef = useRef(0);
+
+  // WebRTC Full-Duplex refs
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const dcRef = useRef<RTCDataChannel | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const analyserCtxRef = useRef<AudioContext | null>(null);
+  const analyserTimerRef = useRef<number | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
+  const liveSubtitleRef = useRef<{ responseId: string; text: string }>({
+    responseId: '',
+    text: '',
+  });
+  const turnSeqRef = useRef(0);
+  const liveUserTurnRef = useRef<{ turnId: string; text: string }>({ turnId: '', text: '' });
+  const liveAssistantTurnRef = useRef<{ responseId: string; text: string }>({
+    responseId: '',
+    text: '',
+  });
+  const userTurnTimerRef = useRef<number | null>(null);
+  const userTurnTimerShortRef = useRef(false);
+  const assistantTurnTimerRef = useRef<number | null>(null);
+
+  const onFinalRef = useRef(onFinalTranscript);
+  onFinalRef.current = onFinalTranscript;
+  const synthRef = useRef(
+    synthesizeSpeech ?? ((text: string, loc: Locale) => apiClient.synthesizeAskSpeech(text, loc))
+  );
+  synthRef.current =
+    synthesizeSpeech ?? ((text: string, loc: Locale) => apiClient.synthesizeAskSpeech(text, loc));
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+
+  const siteIdRef = useRef(selectedSiteId);
+  siteIdRef.current = selectedSiteId;
+  const auditIdRef = useRef(selectedAuditId);
+  auditIdRef.current = selectedAuditId;
+  const historyRef = useRef(getRecentHistory);
+  historyRef.current = getRecentHistory;
+
+  const createWebRtcRef = useRef(
+    createWebRtcSession ??
+      ((p: Parameters<typeof apiClient.createLiveVoiceSession>[0]) =>
+        apiClient.createLiveVoiceSession(p))
+  );
+  createWebRtcRef.current =
+    createWebRtcSession ??
+    ((p: Parameters<typeof apiClient.createLiveVoiceSession>[0]) =>
+      apiClient.createLiveVoiceSession(p));
+  const hasCustomWebRtcRef = useRef(Boolean(createWebRtcSession));
+  hasCustomWebRtcRef.current = Boolean(createWebRtcSession);
+
+  const endWebRtcRef = useRef(
+    endWebRtcSession ?? ((sid: string) => apiClient.endLiveVoiceSession(sid))
+  );
+  endWebRtcRef.current = endWebRtcSession ?? ((sid: string) => apiClient.endLiveVoiceSession(sid));
+
+  const onUserLiveRef = useRef(onUserLiveTranscript);
+  onUserLiveRef.current = onUserLiveTranscript;
+  const onUserDeltaRef = useRef(onUserLiveDelta);
+  onUserDeltaRef.current = onUserLiveDelta;
+  const onUserDoneRef = useRef(onUserLiveDone);
+  onUserDoneRef.current = onUserLiveDone;
+  const onAssistantDeltaRef = useRef(onAssistantLiveDelta);
+  onAssistantDeltaRef.current = onAssistantLiveDelta;
+  const onAssistantDoneRef = useRef(onAssistantLiveDone);
+  onAssistantDoneRef.current = onAssistantLiveDone;
+
+  const setPhaseSync = useCallback((next: LiveVoicePhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
+
+  const setTransportSync = useCallback((next: LiveVoiceTransport) => {
+    transportRef.current = next;
+    setTransport(next);
+  }, []);
+
+  useEffect(() => {
+    const hasWebRtc =
+      typeof window !== 'undefined' &&
+      typeof RTCPeerConnection !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getUserMedia);
+    setSttSupported(hasWebRtc || getSpeechCtor() !== null);
+    const hasAudio = typeof window !== 'undefined' && typeof window.Audio !== 'undefined';
+    const hasSpeechSynth =
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      typeof window.SpeechSynthesisUtterance !== 'undefined';
+    setTtsSupported(hasWebRtc || hasAudio || hasSpeechSynth);
+  }, []);
+
+  const stopVisualActivityPulse = useCallback(() => {
+    if (meterTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearInterval(meterTimerRef.current);
+      meterTimerRef.current = null;
+    }
+    speechPulseUntilRef.current = 0;
+    setMicLevel(0);
+  }, []);
+
+  const startVisualActivityPulse = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (meterTimerRef.current !== null) return;
+    meterTimerRef.current = window.setInterval(() => {
+      if (!activeRef.current || phaseRef.current !== 'listening') {
+        setMicLevel(0);
+        return;
+      }
+      pulseTickRef.current = (pulseTickRef.current + 1) % 6;
+      const now = Date.now();
+      if (now < speechPulseUntilRef.current) {
+        const highPattern = [68, 84, 72, 88, 66, 78];
+        setMicLevel(highPattern[pulseTickRef.current]!);
+      } else {
+        const idlePattern = [16, 22, 28, 24, 18, 26];
+        setMicLevel(idlePattern[pulseTickRef.current]!);
+      }
+    }, 110);
+  }, []);
+
+  const stopWebRtcAnalyser = useCallback(() => {
+    if (analyserTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearInterval(analyserTimerRef.current);
+      analyserTimerRef.current = null;
+    }
+    if (analyserCtxRef.current) {
+      try {
+        void analyserCtxRef.current.close();
+      } catch {
+        // ignore
+      }
+      analyserCtxRef.current = null;
+    }
+    setMicLevel(0);
+  }, []);
+
+  const startWebRtcAnalyser = useCallback((stream: MediaStream) => {
+    if (typeof window === 'undefined') return;
+    const w = window as WindowLiveVoice;
+    const Ctx = w.AudioContext ?? w.webkitAudioContext;
+    if (!Ctx) return;
+    try {
+      const ctx = new Ctx();
+      analyserCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      analyserTimerRef.current = window.setInterval(() => {
+        if (!activeRef.current || micMutedRef.current) {
+          setMicLevel(0);
+          return;
+        }
+        analyser.getByteTimeDomainData(buf);
+        let sumSq = 0;
+        for (let i = 0; i < buf.length; i += 1) {
+          const norm = (buf[i]! - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / buf.length);
+        setMicLevel(Math.min(100, Math.round(rms * 280)));
+      }, 85);
+    } catch {
+      // Optional meter
+    }
+  }, []);
+
+  const flushUserTurn = useCallback(() => {
+    if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(userTurnTimerRef.current);
+      userTurnTimerRef.current = null;
+    }
+    userTurnTimerShortRef.current = false;
+    const { turnId, text } = liveUserTurnRef.current;
+    liveUserTurnRef.current = { turnId: '', text: '' };
+    const clean = text.trim();
+    if (!clean) return;
+    if (onUserDoneRef.current) {
+      onUserDoneRef.current(turnId || `u-${++turnSeqRef.current}`, clean);
+    } else if (!onUserDeltaRef.current) {
+      onUserLiveRef.current?.(clean);
+    }
+  }, []);
+
+  const scheduleUserTurnTrailingFlush = useCallback(() => {
+    if (typeof window === 'undefined' || !liveUserTurnRef.current.text.trim()) {
+      return;
+    }
+    if (userTurnTimerShortRef.current && userTurnTimerRef.current !== null) {
+      return;
+    }
+    if (userTurnTimerRef.current !== null) {
+      window.clearTimeout(userTurnTimerRef.current);
+      userTurnTimerRef.current = null;
+    }
+    userTurnTimerShortRef.current = true;
+    userTurnTimerRef.current = window.setTimeout(() => {
+      flushUserTurn();
+    }, 650);
+  }, [flushUserTurn]);
+
+  const flushAssistantTurn = useCallback(() => {
+    if (assistantTurnTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(assistantTurnTimerRef.current);
+      assistantTurnTimerRef.current = null;
+    }
+    const { responseId, text } = liveAssistantTurnRef.current;
+    liveAssistantTurnRef.current = { responseId: '', text: '' };
+    liveSubtitleRef.current = { responseId: '', text: '' };
+    const clean = text.trim();
+    if (clean && responseId) {
+      onAssistantDoneRef.current?.(responseId, clean);
+    }
+    if (activeRef.current && transportRef.current === 'webrtc') {
+      setInterimTranscript('');
+      if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
+        setPhaseSync('listening');
+      }
+    }
+  }, [setPhaseSync]);
+
+  const cleanupWebRtc = useCallback(() => {
+    if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(userTurnTimerRef.current);
+      userTurnTimerRef.current = null;
+    }
+    if (assistantTurnTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(assistantTurnTimerRef.current);
+      assistantTurnTimerRef.current = null;
+    }
+    stopWebRtcAnalyser();
+
+    const dc = dcRef.current;
+    dcRef.current = null;
+    if (dc) {
+      try {
+        dc.onmessage = null;
+        dc.onopen = null;
+        dc.onclose = null;
+        dc.close();
+      } catch {
+        // ignore
+      }
+    }
+
+    const pc = pcRef.current;
+    pcRef.current = null;
+    if (pc) {
+      try {
+        pc.ontrack = null;
+        pc.onconnectionstatechange = null;
+        pc.close();
+      } catch {
+        // ignore
+      }
+    }
+
+    const localStream = localStreamRef.current;
+    localStreamRef.current = null;
+    if (localStream) {
+      for (const tr of localStream.getTracks()) {
+        try {
+          tr.stop();
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    remoteStreamRef.current = null;
+    detachRemoteWebRtcAudio();
+
+    const sid = sessionIdRef.current;
+    sessionIdRef.current = null;
+    if (sid) {
+      void endWebRtcRef.current(sid).catch(() => {});
+    }
+
+    liveSubtitleRef.current = { responseId: '', text: '' };
+    liveUserTurnRef.current = { turnId: '', text: '' };
+    liveAssistantTurnRef.current = { responseId: '', text: '' };
+    micMutedRef.current = false;
+    setMicMuted(false);
+  }, [stopWebRtcAnalyser]);
+
+  const clearTimersAndRec = useCallback(() => {
+    if (restartTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    if (recRef.current) {
+      try {
+        recRef.current.onresult = null;
+        recRef.current.onerror = null;
+        recRef.current.onend = null;
+        recRef.current.stop();
+      } catch {
+        try {
+          recRef.current.abort?.();
+        } catch {
+          // ignore
+        }
+      }
+      recRef.current = null;
+    }
+  }, []);
+
+  const stopRecAndWaitForRelease = useCallback((maxWaitMs = 180): Promise<void> => {
+    if (restartTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    const rec = recRef.current;
+    if (!rec) {
+      return Promise.resolve();
+    }
+    recRef.current = null;
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        if (typeof window !== 'undefined') {
+          window.clearTimeout(timer);
+        }
+        resolve();
+      };
+      const timer = typeof window !== 'undefined' ? window.setTimeout(done, maxWaitMs) : 0;
+      try {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = done;
+        rec.stop();
+      } catch {
+        try {
+          rec.abort?.();
+        } catch {
+          // ignore
+        }
+        done();
+      }
+    });
+  }, []);
+
+  const stopLive = useCallback(() => {
+    activeRef.current = false;
+    clearTimersAndRec();
+    cleanupWebRtc();
+    cancelLiveAudio();
+    routeAudioToLoudspeaker();
+    stopVisualActivityPulse();
+    setInterimTranscript('');
+    setAudioBlockedText(null);
+    setTransportSync('off');
+    setPhaseSync('off');
+  }, [cleanupWebRtc, clearTimersAndRec, setPhaseSync, setTransportSync, stopVisualActivityPulse]);
+
+  const startListeningTurnRef = useRef<() => void>(() => {});
+
+  const speakAndContinue = useCallback(
+    async (rawText: string) => {
+      if (!activeRef.current || transportRef.current === 'webrtc') return;
+      const spoken = stripForSpeech(rawText);
+      stopVisualActivityPulse();
+      await stopRecAndWaitForRelease(180);
+      routeAudioToLoudspeaker();
+      await waitForAudioRouteSwitch(60);
+
+      if (!activeRef.current) return;
+
+      if (mutedRef.current || !spoken) {
+        setPhaseSync('listening');
+        restartTimerRef.current = window.setTimeout(() => {
+          if (activeRef.current) startListeningTurnRef.current();
+        }, 180);
+        return;
+      }
+
+      setAudioBlockedText(null);
+      setError(null);
+      setPhaseSync('speaking');
+
+      const outcome = await speakAssistantText(rawText, {
+        locale: localeRef.current,
+        synthesizeSpeech: synthRef.current,
+      });
+
+      if (!activeRef.current || phaseRef.current !== 'speaking') {
+        return;
+      }
+
+      if (outcome.modelLabel) {
+        setVoiceEngineLabel(outcome.modelLabel);
+      }
+
+      if (outcome.blockedByAutoplay) {
+        setAudioBlockedText(rawText);
+        setError('Browser blocked autoplay audio. Tap "Play reply" to enable audio.');
+        activeRef.current = false;
+        setPhaseSync('error');
+        return;
+      }
+
+      if (!outcome.played) {
+        setError('Could not play audio automatically on this device; tap "Listen" on the message.');
+      }
+
+      setPhaseSync('listening');
+      restartTimerRef.current = window.setTimeout(() => {
+        if (activeRef.current) startListeningTurnRef.current();
+      }, 220);
+    },
+    [setPhaseSync, stopRecAndWaitForRelease, stopVisualActivityPulse]
+  );
+
+  const startListeningTurn = useCallback(() => {
+    if (!activeRef.current) return;
+    const Ctor = getSpeechCtor();
+    if (!Ctor) {
+      setError('Browser speech recognition is unavailable here; please use text chat.');
+      activeRef.current = false;
+      setTransportSync('off');
+      setPhaseSync('error');
+      return;
+    }
+
+    clearTimersAndRec();
+    setTransportSync('fallback');
+    prepareAudioSessionForListening();
+    setPhaseSync('listening');
+    setInterimTranscript('');
+    startVisualActivityPulse();
+
+    try {
+      const rec = new Ctor();
+      rec.lang = localeRef.current === 'es' ? 'es-ES' : 'en-US';
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      let handledFinal = false;
+
+      rec.onresult = (ev) => {
+        if (!activeRef.current || handledFinal) return;
+        let interimText = '';
+        let finalText = '';
+        const len = ev.results?.length ?? 0;
+        for (let i = 0; i < len; i += 1) {
+          const res = ev.results[i];
+          const txt = res?.[0]?.transcript ?? '';
+          if (res?.isFinal === true) {
+            finalText += txt;
+          } else if (res?.isFinal === false) {
+            interimText += txt;
+          } else {
+            finalText += txt;
+          }
+        }
+
+        if (interimText.trim()) {
+          speechPulseUntilRef.current = Date.now() + 380;
+          setInterimTranscript(interimText.trim());
+        }
+
+        const cleanFinal = finalText.trim();
+        if (cleanFinal) {
+          handledFinal = true;
+          consecutiveErrRef.current = 0;
+          setInterimTranscript(cleanFinal);
+          stopVisualActivityPulse();
+          void stopRecAndWaitForRelease(160);
+          routeAudioToLoudspeaker();
+          setPhaseSync('thinking');
+
+          void onFinalRef
+            .current(cleanFinal)
+            .then((replyText) => {
+              if (!activeRef.current) return;
+              setInterimTranscript('');
+              if (replyText) {
+                void speakAndContinue(replyText);
+              } else {
+                startListeningTurnRef.current();
+              }
+            })
+            .catch(() => {
+              if (!activeRef.current) return;
+              setInterimTranscript('');
+              startListeningTurnRef.current();
+            });
+        }
+      };
+
+      rec.onerror = (ev) => {
+        if (!activeRef.current) return;
+        const code = ev?.error ?? 'error';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          setError('Microphone permission denied. Enable microphone access to use LIVE.');
+          stopLive();
+          setPhaseSync('error');
+          return;
+        }
+        if (code === 'no-speech' || code === 'aborted') {
+          return;
+        }
+        consecutiveErrRef.current += 1;
+        if (consecutiveErrRef.current >= 3) {
+          setError(`Continuous listening interrupted (${code}). Use text input or restart LIVE.`);
+          stopLive();
+          setPhaseSync('error');
+        }
+      };
+
+      rec.onend = () => {
+        if (!activeRef.current || handledFinal) return;
+        if (phaseRef.current === 'listening' && transportRef.current === 'fallback') {
+          restartTimerRef.current = window.setTimeout(() => {
+            if (activeRef.current && phaseRef.current === 'listening') {
+              startListeningTurnRef.current();
+            }
+          }, 240);
+        }
+      };
+
+      recRef.current = rec;
+      rec.start();
+    } catch {
+      setError('Failed to start LIVE speech recognition.');
+      stopLive();
+      setPhaseSync('error');
+    }
+  }, [
+    clearTimersAndRec,
+    setPhaseSync,
+    setTransportSync,
+    speakAndContinue,
+    startVisualActivityPulse,
+    stopLive,
+    stopRecAndWaitForRelease,
+    stopVisualActivityPulse,
+  ]);
+
+  startListeningTurnRef.current = startListeningTurn;
+
+  const startWebRtcLive = useCallback(async () => {
+    setVoiceEngineLabel('Connecting LIVE…');
+    setPhaseSync('thinking');
+
+    // iOS 16.4+ WebKit sequence: auto -> getUserMedia -> play-and-record
+    setAudioSessionMode('auto');
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError('Microphone permission denied. Enable microphone access to use LIVE.');
+        activeRef.current = false;
+        setTransportSync('off');
+        setPhaseSync('error');
+        return;
+      }
+      if (getSpeechCtor()) {
+        startListeningTurn();
+        return;
+      }
+      setError('Unable to access microphone for LIVE voice.');
+      activeRef.current = false;
+      setPhaseSync('error');
+      return;
+    }
+
+    if (!activeRef.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+
+    setAudioSessionMode('play-and-record');
+    localStreamRef.current = stream;
+
+    let pc: RTCPeerConnection;
+    let dc: RTCDataChannel;
+    try {
+      pc = new RTCPeerConnection();
+      pcRef.current = pc;
+
+      for (const track of stream.getTracks()) {
+        pc.addTrack(track, stream);
+      }
+
+      dc = pc.createDataChannel('oai-events');
+      dcRef.current = dc;
+
+      pc.ontrack = (ev) => {
+        const remoteStream = ev.streams?.[0] ?? new MediaStream([ev.track]);
+        remoteStreamRef.current = remoteStream;
+        void attachRemoteWebRtcAudio(remoteStream).then((res) => {
+          setRemoteAudioMuted(mutedRef.current);
+          if (res.blockedByAutoplay && activeRef.current) {
+            setAudioBlockedText('live-stream');
+            setError('Tap "Enable Audio" to unmute live voice output.');
+          }
+        });
+      };
+
+      pc.onconnectionstatechange = () => {
+        const st = pc.connectionState;
+        if (st === 'failed' || st === 'closed') {
+          if (activeRef.current && transportRef.current === 'webrtc') {
+            setError('Live WebRTC audio connection closed.');
+            stopLive();
+            setPhaseSync('error');
+          }
+        }
+      };
+
+      dc.onmessage = (ev) => {
+        if (!activeRef.current || typeof ev.data !== 'string') return;
+        const parsed = parseRealtimeServerEvent(ev.data);
+        switch (parsed.kind) {
+          case 'user_speech_started':
+            if (liveAssistantTurnRef.current.text) {
+              flushAssistantTurn();
+            }
+            liveSubtitleRef.current = { responseId: '', text: '' };
+            setInterimTranscript('');
+            setPhaseSync('listening');
+            break;
+          case 'user_speech_stopped':
+            if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
+              window.clearTimeout(userTurnTimerRef.current);
+              userTurnTimerRef.current = null;
+            }
+            userTurnTimerShortRef.current = false;
+            if (liveUserTurnRef.current.text.trim() && typeof window !== 'undefined') {
+              userTurnTimerRef.current = window.setTimeout(() => {
+                flushUserTurn();
+              }, 900);
+            }
+            setPhaseSync('thinking');
+            break;
+          case 'user_transcript_delta': {
+            if (liveAssistantTurnRef.current.text) {
+              flushAssistantTurn();
+            }
+            if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
+              window.clearTimeout(userTurnTimerRef.current);
+              userTurnTimerRef.current = null;
+            }
+            userTurnTimerShortRef.current = false;
+            if (!liveUserTurnRef.current.turnId) {
+              liveUserTurnRef.current.turnId = `u-${++turnSeqRef.current}`;
+            }
+            const turnId = liveUserTurnRef.current.turnId;
+            liveUserTurnRef.current.text += parsed.delta;
+            onUserDeltaRef.current?.(turnId, parsed.delta);
+            setInterimTranscript(liveUserTurnRef.current.text.trim().slice(-140));
+            setPhaseSync('listening');
+            if (typeof window !== 'undefined') {
+              userTurnTimerRef.current = window.setTimeout(() => {
+                flushUserTurn();
+                if (activeRef.current && phaseRef.current === 'listening') {
+                  setPhaseSync('thinking');
+                }
+              }, 1600);
+            }
+            break;
+          }
+          case 'user_transcript': {
+            if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
+              window.clearTimeout(userTurnTimerRef.current);
+              userTurnTimerRef.current = null;
+            }
+            userTurnTimerShortRef.current = false;
+            const resolvedTurnId = liveUserTurnRef.current.turnId || `u-${++turnSeqRef.current}`;
+            liveUserTurnRef.current = { turnId: '', text: '' };
+            if (onUserDoneRef.current) {
+              onUserDoneRef.current(resolvedTurnId, parsed.text);
+            } else {
+              onUserLiveRef.current?.(parsed.text);
+            }
+            break;
+          }
+          case 'assistant_speaking_started':
+            scheduleUserTurnTrailingFlush();
+            setPhaseSync('speaking');
+            break;
+          case 'assistant_transcript_delta': {
+            if (liveUserTurnRef.current.text) {
+              scheduleUserTurnTrailingFlush();
+            }
+            if (assistantTurnTimerRef.current !== null && typeof window !== 'undefined') {
+              window.clearTimeout(assistantTurnTimerRef.current);
+              assistantTurnTimerRef.current = null;
+            }
+            const activeRespId =
+              parsed.responseId === 'oalive'
+                ? liveAssistantTurnRef.current.responseId || `a-${++turnSeqRef.current}`
+                : parsed.responseId;
+            if (liveAssistantTurnRef.current.responseId !== activeRespId) {
+              liveAssistantTurnRef.current = { responseId: activeRespId, text: '' };
+            }
+            liveAssistantTurnRef.current.text += parsed.delta;
+            liveSubtitleRef.current = {
+              responseId: activeRespId,
+              text: liveAssistantTurnRef.current.text,
+            };
+            setPhaseSync('speaking');
+            setInterimTranscript(liveAssistantTurnRef.current.text.trim().slice(-140));
+            onAssistantDeltaRef.current?.(activeRespId, parsed.delta);
+            if (typeof window !== 'undefined') {
+              assistantTurnTimerRef.current = window.setTimeout(() => {
+                flushAssistantTurn();
+              }, 1800);
+            }
+            break;
+          }
+          case 'assistant_transcript_done': {
+            if (assistantTurnTimerRef.current !== null && typeof window !== 'undefined') {
+              window.clearTimeout(assistantTurnTimerRef.current);
+              assistantTurnTimerRef.current = null;
+            }
+            const doneId =
+              parsed.responseId === 'oalive'
+                ? liveAssistantTurnRef.current.responseId || `a-${++turnSeqRef.current}`
+                : parsed.responseId;
+            liveAssistantTurnRef.current = { responseId: '', text: '' };
+            onAssistantDoneRef.current?.(doneId, parsed.text);
+            break;
+          }
+          case 'assistant_speaking_stopped':
+            flushAssistantTurn();
+            break;
+          case 'error':
+            setError(parsed.message);
+            break;
+          case 'ignored':
+            break;
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await waitForIceGathering(pc, 600);
+
+      if (!activeRef.current) {
+        cleanupWebRtc();
+        return;
+      }
+
+      const localSdp = pc.localDescription?.sdp ?? offer.sdp ?? '';
+      const sessionRes = await createWebRtcRef.current({
+        sdp: localSdp,
+        selectedSiteId: siteIdRef.current,
+        selectedAuditId: auditIdRef.current,
+        history: historyRef.current?.().slice(-6),
+      });
+
+      if (!activeRef.current) {
+        if (sessionRes?.sessionId) {
+          void endWebRtcRef.current(sessionRes.sessionId).catch(() => {});
+        }
+        cleanupWebRtc();
+        return;
+      }
+
+      if (!sessionRes) {
+        // Fallback cleanly (e.g. non-Base44 local preview)
+        cleanupWebRtc();
+        startListeningTurn();
+        return;
+      }
+
+      sessionIdRef.current = sessionRes.sessionId;
+      await pc.setRemoteDescription({ type: 'answer', sdp: sessionRes.sdp });
+
+      if (!activeRef.current) {
+        cleanupWebRtc();
+        return;
+      }
+
+      startWebRtcAnalyser(stream);
+      setTransportSync('webrtc');
+      setVoiceEngineLabel(`WebRTC Live · ${sessionRes.voiceModel} (${sessionRes.voice})`);
+      setPhaseSync('listening');
+    } catch (err) {
+      cleanupWebRtc();
+      if (getSpeechCtor()) {
+        startListeningTurn();
+        return;
+      }
+      setError(
+        err instanceof Error ? `WebRTC Live failed: ${err.message}` : 'WebRTC Live failed.'
+      );
+      activeRef.current = false;
+      setTransportSync('off');
+      setPhaseSync('error');
+    }
+  }, [
+    cleanupWebRtc,
+    flushAssistantTurn,
+    flushUserTurn,
+    scheduleUserTurnTrailingFlush,
+    setPhaseSync,
+    setTransportSync,
+    startListeningTurn,
+    startWebRtcAnalyser,
+    stopLive,
+  ]);
+
+  const startLive = useCallback(() => {
+    setError(null);
+    setAudioBlockedText(null);
+    consecutiveErrRef.current = 0;
+    if (activeRef.current) return;
+
+    const canWebRtc =
+      typeof window !== 'undefined' &&
+      typeof RTCPeerConnection !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      (hasCustomWebRtcRef.current || isBase44Mode());
+
+    if (!canWebRtc && !getSpeechCtor()) {
+      setError('Browser speech recognition is unavailable; please use text chat.');
+      setPhaseSync('error');
+      return;
+    }
+
+    cancelLiveAudio();
+    unlockLiveAudio();
+    activeRef.current = true;
+
+    if (canWebRtc) {
+      void startWebRtcLive();
+    } else {
+      startListeningTurn();
+    }
+  }, [setPhaseSync, startListeningTurn, startWebRtcLive]);
+
+  const interruptAndListen = useCallback(() => {
+    if (!activeRef.current) return;
+    if (transportRef.current === 'webrtc') {
+      // OAlive supports natural audio-track voice barge-in; frontend DataChannel rejects response.cancel.
+      flushAssistantTurn();
+      if (micMutedRef.current && localStreamRef.current) {
+        micMutedRef.current = false;
+        setMicMuted(false);
+        for (const tr of localStreamRef.current.getAudioTracks()) {
+          tr.enabled = true;
+        }
+      }
+      setInterimTranscript('');
+      setPhaseSync('listening');
+      return;
+    }
+    cancelLiveAudio();
+    unlockLiveAudio();
+    clearTimersAndRec();
+    startListeningTurn();
+  }, [clearTimersAndRec, flushAssistantTurn, setPhaseSync, startListeningTurn]);
+
+  const toggleMute = useCallback(() => {
+    unlockLiveAudio();
+    setMuted((prev) => {
+      const next = !prev;
+      mutedRef.current = next;
+      if (transportRef.current === 'webrtc') {
+        setRemoteAudioMuted(next);
+        return next;
+      }
+      if (next && phaseRef.current === 'speaking') {
+        cancelLiveAudio();
+        clearTimersAndRec();
+        if (activeRef.current) {
+          startListeningTurn();
+        }
+      }
+      return next;
+    });
+  }, [clearTimersAndRec, startListeningTurn]);
+
+  const toggleMicMute = useCallback(() => {
+    setMicMuted((prev) => {
+      const next = !prev;
+      micMutedRef.current = next;
+      const stream = localStreamRef.current;
+      if (stream) {
+        for (const tr of stream.getAudioTracks()) {
+          tr.enabled = !next;
+        }
+      }
+      if (next) {
+        setMicLevel(0);
+      }
+      return next;
+    });
+  }, []);
+
+  const replayBlockedAudio = useCallback(() => {
+    unlockLiveAudio();
+    const pendingText = audioBlockedText;
+    setAudioBlockedText(null);
+    setError(null);
+    activeRef.current = true;
+    mutedRef.current = false;
+    setMuted(false);
+
+    if (transportRef.current === 'webrtc' && remoteStreamRef.current) {
+      void attachRemoteWebRtcAudio(remoteStreamRef.current);
+      setPhaseSync('listening');
+      return;
+    }
+
+    setPhaseSync('speaking');
+    void replayLastBlockedAudio().then((outcome) => {
+      if (!activeRef.current) return;
+      if (!outcome.played && pendingText) {
+        void speakAndContinue(pendingText);
+        return;
+      }
+      if (outcome.modelLabel) {
+        setVoiceEngineLabel(outcome.modelLabel);
+      }
+      setPhaseSync('listening');
+      restartTimerRef.current = window.setTimeout(() => {
+        if (activeRef.current) startListeningTurnRef.current();
+      }, 220);
+    });
+  }, [audioBlockedText, setPhaseSync, speakAndContinue]);
+
+  const speakText = useCallback(
+    async (rawText: string) => {
+      if (!activeRef.current || transportRef.current === 'webrtc') return;
+      await speakAndContinue(rawText);
+    },
+    [speakAndContinue]
+  );
+
+  const sendLiveText = useCallback((_text: string): boolean => {
+    // OAlive's frontend DataChannel restricts client-sent item/response events (event_not_allowed);
+    // return false so typed queries route cleanly through Ask VeriWaste backend/determinism.
+    return false;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      activeRef.current = false;
+      clearTimersAndRec();
+      cleanupWebRtc();
+      cancelLiveAudio();
+      routeAudioToLoudspeaker();
+      stopVisualActivityPulse();
+    };
+  }, [cleanupWebRtc, clearTimersAndRec, stopVisualActivityPulse]);
+
+  return {
+    sttSupported,
+    ttsSupported,
+    phase,
+    transport,
+    active: phase === 'listening' || phase === 'thinking' || phase === 'speaking',
+    muted,
+    micMuted,
+    micLevel,
+    interimTranscript,
+    voiceEngineLabel,
+    audioBlockedText,
+    error,
+    startLive,
+    stopLive,
+    interruptAndListen,
+    toggleMute,
+    toggleMicMute,
+    replayBlockedAudio,
+    speakText,
+    sendLiveText,
+  };
+}

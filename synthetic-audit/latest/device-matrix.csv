@@ -1,0 +1,8 @@
+test_id,device,execution_mode,status,reason
+CAM-03,iPhone_Safari_iOS17,LIVE_SYNTHETIC,BLOCKED,Physical iPhone/iPad Safari & Android Chrome hardware + Playwright/Chromium unavailable in headless Mac mini sandbox (SPEC.md §0)
+CAM-03,Android_Chrome_Mobile,LIVE_SYNTHETIC,BLOCKED,Physical iPhone/iPad Safari & Android Chrome hardware + Playwright/Chromium unavailable in headless Mac mini sandbox (SPEC.md §0)
+CAM-03,MacBook_Webcam_Desktop,SIMULATED,PASS,SIMULATED MP4 probe: video/mp4
+CAM-22,Physical_iOS_Safari,LIVE_SYNTHETIC,BLOCKED,Physical iPhone/Android hardware unavailable; ran deterministic AB/BA simulation
+CAM-22,Physical_Android_Chrome,LIVE_SYNTHETIC,BLOCKED,Physical iPhone/Android hardware unavailable; ran deterministic AB/BA simulation
+CAM-22,Desktop_Simulated_AB_BA,SIMULATED,PASS,reduction_pct=88.66%
+B44-01,Hosted_Base44_Mobile,LIVE_SYNTHETIC,BLOCKED,Hosted BASE44_APP_ORIGIN not configured and physical mobile hardware absent (SPEC.md §0)

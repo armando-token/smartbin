@@ -1,0 +1,79 @@
+{
+  "name": "CronRun",
+  "description": "Idempotent scheduled job execution log keyed by job_name, org_id, site_id, and civil local_date.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical cron run UUID"
+    },
+    "job_name": {
+      "type": "string",
+      "description": "Scheduled job name"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional organization UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional site UUID"
+    },
+    "local_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Civil local date YYYY-MM-DD"
+    },
+    "timezone": {
+      "type": "string",
+      "description": "IANA timezone"
+    },
+    "status": {
+      "type": "string",
+      "description": "Execution status"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Start timestamp"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Finish timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "job_name",
+    "local_date",
+    "timezone",
+    "status",
+    "started_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

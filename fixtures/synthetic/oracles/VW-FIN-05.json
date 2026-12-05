@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "pinned_clock_utc": "2026-10-15T17:00:00.000Z",
+  "oracle_id": "VW-FIN-05",
+  "category": "financial",
+  "derivation": "claim=10000; credit1=4000 => credited=4000, remaining=6000; credit2=8000 => credited=10000, surplus=2000, remaining=0, status=credited_full; voucher replay idempotent",
+  "expected": {
+    "claimed_minor": 10000,
+    "credited_minor": 10000,
+    "surplus_minor": 2000,
+    "remaining_minor": 0,
+    "status": "credited_full"
+  }
+}

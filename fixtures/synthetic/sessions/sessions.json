@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0.0",
+  "origin": "synthetic",
+  "total_sessions": 10,
+  "splits": {
+    "dev": 4,
+    "val": 4,
+    "holdout": 2
+  },
+  "sessions": [
+    {
+      "id": "sess_01",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "financial_golden_capture",
+      "needs": [
+        "billing"
+      ],
+      "device_failures": [],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_02",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "scale_260lb_gross_tare_net",
+      "needs": [
+        "zero_waste"
+      ],
+      "device_failures": [],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_03",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "rsco_glass_in_compost_action",
+      "needs": [
+        "source_separation"
+      ],
+      "device_failures": [],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_04",
+      "split": "dev",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "scenario": "bayview_compactor_2t_sb253",
+      "needs": [
+        "billing",
+        "zero_waste"
+      ],
+      "device_failures": [],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_05",
+      "split": "val",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "offline_out_of_order_vw_net_01",
+      "needs": [
+        "zero_waste"
+      ],
+      "device_failures": [
+        "network_drop_mid_upload",
+        "worker_restart"
+      ],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_06",
+      "split": "val",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "screen_lock_interruption_resume",
+      "needs": [
+        "source_separation"
+      ],
+      "device_failures": [
+        "visibility_hidden_interruption"
+      ],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_07",
+      "split": "val",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000202",
+      "scenario": "camera_denied_manual_fallback",
+      "needs": [
+        "zero_waste"
+      ],
+      "device_failures": [
+        "camera_permission_denied"
+      ],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_08",
+      "split": "val",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "concurrent_duplicate_identical_weights",
+      "needs": [
+        "zero_waste"
+      ],
+      "device_failures": [],
+      "concurrent_dup": true
+    },
+    {
+      "id": "sess_09",
+      "split": "holdout",
+      "org_id": "00000000-0000-4000-8000-000000000102",
+      "site_id": "00000000-0000-4000-8000-000000000203",
+      "scenario": "holdout_voice_contradiction_vw_cam_02",
+      "needs": [
+        "zero_waste"
+      ],
+      "device_failures": [
+        "audio_contradiction"
+      ],
+      "concurrent_dup": false
+    },
+    {
+      "id": "sess_10",
+      "split": "holdout",
+      "org_id": "00000000-0000-4000-8000-000000000101",
+      "site_id": "00000000-0000-4000-8000-000000000201",
+      "scenario": "holdout_quota_exhaustion_and_grant_revoke",
+      "needs": [
+        "billing",
+        "source_separation"
+      ],
+      "device_failures": [
+        "idb_quota_exceeded",
+        "grant_revoked"
+      ],
+      "concurrent_dup": false
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "name": "VoiceCallEvent",
+  "description": "Simulated voice call event log (recording blocked, never grants financial approval).",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical voice call event UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "dispute_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "DisputeAction UUID"
+    },
+    "call_sid": {
+      "type": "string",
+      "description": "Simulated call SID"
+    },
+    "state": {
+      "type": "string",
+      "description": "Call state",
+      "enum": [
+        "ringing",
+        "joined",
+        "transferred",
+        "ended",
+        "no_answer"
+      ]
+    },
+    "dtmf_digit": {
+      "type": "string",
+      "description": "DTMF digit pressed"
+    },
+    "human_joined": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether human joined call"
+    },
+    "recording_blocked": {
+      "type": "boolean",
+      "default": true,
+      "description": "Recording blocked invariant"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "call_sid",
+    "state"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
