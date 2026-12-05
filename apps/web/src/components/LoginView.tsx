@@ -16,12 +16,9 @@ interface LoginViewProps {
 }
 
 const DEMO_ACCOUNT_HINTS = [
-  { email: 'soma.admin@veriwaste.local', role: 'admin_smartwaste', org: 'SoMa Food Court' },
-  { email: 'soma.cfo@veriwaste.local', role: 'client_cfo', org: 'SoMa Food Court' },
-  { email: 'soma.ops@veriwaste.local', role: 'site_ops', org: 'SoMa Food Court' },
-  { email: 'soma.zwf@veriwaste.local', role: 'zwf_partner', org: 'SoMa Food Court' },
-  { email: 'bayview.cfo@veriwaste.local', role: 'client_cfo', org: 'BayView Tech Campus' },
-  { email: 'bayview.ops@veriwaste.local', role: 'site_ops', org: 'BayView Tech Campus' },
+  { email: 'worker@smartbin.local', role: 'site_ops', org: 'SmartBin SF Pilot' },
+  { email: 'supervisor@smartbin.local', role: 'zwf_partner', org: 'SmartBin SF Pilot' },
+  { email: 'silvaguizado_arman01@student.smc.edu', role: 'admin_smartwaste', org: 'SmartBin SF Pilot' },
 ] as const;
 
 export function LoginView({
@@ -34,7 +31,7 @@ export function LoginView({
 }: LoginViewProps) {
   const t = TRANSLATIONS[locale];
   const base44Enabled = isBase44Mode();
-  const [email, setEmail] = useState('soma.admin@veriwaste.local');
+  const [email, setEmail] = useState('worker@smartbin.local');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
@@ -73,7 +70,7 @@ export function LoginView({
       <div className="vw-login-card">
         <div className="vw-login-header">
           <div className="vw-brand-lockup">
-            <span className="vw-brand-mark">VW</span>
+            <span className="vw-brand-mark">SB</span>
             <div>
               <div className="vw-login-title">{t.loginTitle}</div>
               <div className="vw-login-sub">{t.loginSubtitle}</div>
@@ -110,7 +107,7 @@ export function LoginView({
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="soma.admin@veriwaste.local"
+              placeholder="worker@smartbin.local"
             />
           </label>
 

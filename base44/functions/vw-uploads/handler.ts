@@ -215,7 +215,7 @@ export async function handleUploadsRequest(
         throw new VeriWasteError('VW_NOT_FOUND', `Site "${body.site_id}" not found`);
       }
 
-      if (body.session_id) {
+      if (body.session_id && client.asServiceRole.entities.FieldCaptureSession) {
         const sess = await findOneByVwId(
           client.asServiceRole.entities.FieldCaptureSession,
           body.session_id,

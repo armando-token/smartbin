@@ -1,19 +1,15 @@
 import {
-  Bell,
   Camera,
-  FileSearch,
-  Home,
-  LayoutGrid,
-  MessageSquare,
+  ClipboardCheck,
+  LogOut,
   Moon,
   Sun,
 } from 'lucide-react';
 import type { AuthMeResponse, HealthReadyResponse, Site } from '@veriwaste/contracts';
-import type { LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { TRANSLATIONS, type Locale } from '../i18n/translations';
 import type { UiTheme } from '../utils/theme';
 
-export type PrimaryTabId = 'home' | 'capture' | 'cases' | 'more';
+export type PrimaryTabId = 'capture' | 'review';
 export type PortalViewId = PrimaryTabId;
 export type DemoPersonaMode = 'worker' | 'supervisor';
 
@@ -25,22 +21,17 @@ interface TopBarProps {
   selectedSiteId: string;
   onRequestSiteChange: (siteId: string) => void;
   locale: Locale;
-  onToggleLocale?: (next: Locale) => void;
   theme: UiTheme;
   onToggleTheme: () => void;
   healthReady: HealthReadyResponse | null;
   healthError: string | null;
   browserOnline: boolean;
   pendingQueueCount: number;
-  unreadActivityCount: number;
-  openWatchdogAlertCount?: number;
-  onOpenActivity: () => void;
-  askOpen?: boolean;
-  livePhase?: LiveVoicePhase;
-  onToggleAsk?: () => void;
+  openTaskCount?: number | null;
   demoPresenterEnabled?: boolean;
   demoPersona?: DemoPersonaMode | null;
   onSelectDemoPersona?: (persona: DemoPersonaMode) => void;
+  onLogout: () => void;
 }
 
 export function TopBar({
@@ -57,15 +48,11 @@ export function TopBar({
   healthError,
   browserOnline,
   pendingQueueCount,
-  unreadActivityCount,
-  openWatchdogAlertCount = 0,
-  onOpenActivity,
-  askOpen = false,
-  livePhase = 'off',
-  onToggleAsk,
+  openTaskCount = 0,
   demoPresenterEnabled = false,
   demoPersona = null,
   onSelectDemoPersona,
+  onLogout,
 }: TopBarProps) {
   const t = TRANSLATIONS[locale];
   const stateTagClass = !browserOnline || healthError || healthReady?.status === 'not_ready'
@@ -77,9 +64,7 @@ export function TopBar({
   const statusText = !browserOnline
     ? 'OFFLINE'
     : healthError
-    ? locale === 'es'
-      ? 'SIN CONEXIÓN'
-      : 'UNREACHABLE'
+    ? 'UNREACHABLE'
     : session.org.is_synthetic
     ? `DEMO · ${(healthReady?.status ?? 'ready').toUpperCase()}`
     : (healthReady?.status ?? 'ready').toUpperCase();
@@ -98,18 +83,8 @@ export function TopBar({
         </span>
       </div>
 
-      {/* Desktop primary navigation (text + icon, hidden on <=820px where BottomNav takes over) */}
-      <nav className="vw-desktop-nav" aria-label={locale === 'es' ? 'Navegación principal' : 'Primary navigation'}>
-        <button
-          type="button"
-          className={`vw-desktop-tab ${activeTab === 'home' ? 'active' : ''}`}
-          onClick={() => onSelectTab('home')}
-          data-testid="desktop-tab-home"
-        >
-          <Home size={14} aria-hidden="true" />
-          <span>{locale === 'es' ? 'Inicio' : 'Home'}</span>
-        </button>
-
+      {/* Desktop 2-tab navigation */}
+      <nav className="vw-desktop-nav" aria-label="Primary navigation">
         <button
           type="button"
           className={`vw-desktop-tab ${activeTab === 'capture' ? 'active' : ''}`}
@@ -117,28 +92,23 @@ export function TopBar({
           data-testid="desktop-tab-capture"
         >
           <Camera size={14} aria-hidden="true" />
-          <span>{locale === 'es' ? 'Capturar' : 'Capture'}</span>
+          <span>{locale === 'es' ? 'Guía y captura' : 'Sort & Capture'}</span>
           {pendingQueueCount > 0 && <span className="vw-tb-dot" aria-hidden="true" />}
         </button>
 
         <button
           type="button"
-          className={`vw-desktop-tab ${activeTab === 'cases' ? 'active' : ''}`}
-          onClick={() => onSelectTab('cases')}
-          data-testid="desktop-tab-cases"
+          className={`vw-desktop-tab ${activeTab === 'review' ? 'active' : ''}`}
+          onClick={() => onSelectTab('review')}
+          data-testid="desktop-tab-review"
         >
-          <FileSearch size={14} aria-hidden="true" />
-          <span>{locale === 'es' ? 'Casos' : 'Cases'}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`vw-desktop-tab ${activeTab === 'more' ? 'active' : ''}`}
-          onClick={() => onSelectTab('more')}
-          data-testid="desktop-tab-more"
-        >
-          <LayoutGrid size={14} aria-hidden="true" />
-          <span>{locale === 'es' ? 'Más' : 'More'}</span>
+          <ClipboardCheck size={14} aria-hidden="true" />
+          <span>{locale === 'es' ? 'Revisión Supervisor' : 'Supervisor Review'}</span>
+          {(openTaskCount ?? 0) > 0 && (
+            <span className="vw-bell-badge" data-testid="desktop-review-open-badge">
+              {openTaskCount}
+            </span>
+          )}
         </button>
       </nav>
 
@@ -188,43 +158,6 @@ export function TopBar({
           </select>
         )}
 
-        {onToggleAsk && (
-          <button
-            type="button"
-            className={`vw-desktop-tab vw-topbar-ask-btn ${askOpen ? 'active' : ''}`}
-            onClick={onToggleAsk}
-            aria-expanded={askOpen}
-            title={locale === 'es' ? 'Preguntar a VeriWaste' : 'Ask VeriWaste'}
-            aria-label={locale === 'es' ? 'Preguntar a VeriWaste' : 'Ask VeriWaste'}
-            data-testid="open-ask-panel-btn"
-          >
-            <MessageSquare size={14} aria-hidden="true" />
-            <span className="vw-ask-btn-label">{locale === 'es' ? 'Preguntar' : 'Ask'}</span>
-            {(livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking') && (
-              <span className="vw-live-dot" aria-hidden="true" />
-            )}
-          </button>
-        )}
-
-        <button
-          type="button"
-          id="btnOpenChat"
-          className="tb-btn vw-tb-btn"
-          onClick={onOpenActivity}
-          title={locale === 'es' ? 'Actividad reciente' : 'Recent Activity'}
-          aria-label={locale === 'es' ? 'Actividad reciente' : 'Recent Activity'}
-          data-testid="open-activity-drawer-btn"
-        >
-          <Bell aria-hidden="true" />
-          {openWatchdogAlertCount > 0 ? (
-            <span className="vw-bell-badge" data-testid="topbar-watchdog-alert-badge">
-              {openWatchdogAlertCount}
-            </span>
-          ) : unreadActivityCount > 0 ? (
-            <span className="vw-tb-dot" aria-hidden="true" />
-          ) : null}
-        </button>
-
         <button
           type="button"
           id="themeToggle"
@@ -239,6 +172,17 @@ export function TopBar({
           ) : (
             <Sun className="ico-light" aria-hidden="true" />
           )}
+        </button>
+
+        <button
+          type="button"
+          className="tb-btn vw-tb-btn"
+          onClick={onLogout}
+          title={t.logout}
+          aria-label={t.logout}
+          data-testid="topbar-logout-btn"
+        >
+          <LogOut size={14} aria-hidden="true" />
         </button>
       </div>
     </header>

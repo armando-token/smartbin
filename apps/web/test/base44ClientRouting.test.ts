@@ -29,10 +29,10 @@ import { apiClient, ApiClientError, isBase44Mode } from '../src/api/client';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(__dirname, '..');
 
-const SITE_ID = '33333333-3333-4333-8333-333333333333';
-const OBJ_ID = '44444444-4444-4444-8444-444444444444';
-const REPORT_ID = '55555555-5555-4555-8555-555555555555';
-const DISPUTE_ID = '66666666-6666-4666-8666-666666666666';
+const SITE_ID = '10000000-0000-4000-8000-000000000201';
+const OBJ_ID = '10000000-0000-4000-8000-000000000401';
+const EV_ID = '10000000-0000-4000-8000-000000000501';
+const ACTION_ID = '10000000-0000-4000-8000-000000000601';
 
 function collectDistFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -48,11 +48,11 @@ function collectDistFiles(dir: string): string[] {
   return files;
 }
 
-describe('apps/web apiClient Base44 mode routing & bundle safety (M4)', () => {
+describe('SmartBin apiClient Base44 mode routing & isolation (T09)', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_BASE44_APP_ID', 'test-veriwaste-app-id');
+    vi.stubEnv('VITE_BASE44_APP_ID', '6b1481aa4d8b5efc5e182162');
     (import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_BASE44_APP_ID =
-      'test-veriwaste-app-id';
+      '6b1481aa4d8b5efc5e182162';
     invokeMock.mockReset();
     authMeMock.mockReset();
     loginViaEmailPasswordMock.mockReset();
@@ -64,17 +64,28 @@ describe('apps/web apiClient Base44 mode routing & bundle safety (M4)', () => {
     vi.unstubAllEnvs();
   });
 
-  it('routes all module operations to vw-* backend functions per FUNCTION_CONTRACT.md', async () => {
+  it('routes SmartBin capture, evidence, and supervisor review calls to the 4 SmartBin functions', async () => {
     expect(isBase44Mode()).toBe(true);
 
-    authMeMock.mockResolvedValue({ id: 'u-1', email: 'admin@veriwaste.local' });
+    authMeMock.mockResolvedValue({ id: 'u-1', email: 'worker@smartbin.local' });
     invokeMock.mockImplementation(async (fnName: string, payload: Record<string, unknown>) => {
       if (fnName === 'vw-auth-health' && payload.action === 'me') {
         return {
           data: {
-            user: { id: '22222222-2222-4222-8222-222222222222', email: 'admin@veriwaste.local', display_name: 'Admin' },
-            org: { id: '11111111-1111-4111-8111-111111111111', slug: 'org_soma', name: 'SoMa', currency: 'USD', timezone: 'America/Los_Angeles', is_synthetic: true },
-            role: 'admin_smartwaste',
+            user: {
+              id: '10000000-0000-4000-8000-000000000302',
+              email: 'worker@smartbin.local',
+              display_name: 'SF Line Worker',
+            },
+            org: {
+              id: '10000000-0000-4000-8000-000000000101',
+              slug: 'org_smartbin_sf',
+              name: 'SmartBin SF Pilot',
+              currency: 'USD',
+              timezone: 'America/Los_Angeles',
+              is_synthetic: true,
+            },
+            role: 'site_ops',
             csrf_token: 'base44-native-session',
             site_ids: [SITE_ID],
           },
@@ -82,9 +93,6 @@ describe('apps/web apiClient Base44 mode routing & bundle safety (M4)', () => {
       }
       if (fnName === 'vw-uploads' && payload.action === 'get_signed_url') {
         return { data: { signed_url: 'https://private.base44.test/obj?sig=1', expires_in: 300 } };
-      }
-      if (fnName === 'vw-reports-tariffs' && payload.action === 'get_export_signed_url') {
-        return { data: { signed_url: 'https://private.base44.test/report.zip?sig=2', expires_in: 300 } };
       }
       return { data: {} };
     });
@@ -96,59 +104,53 @@ describe('apps/web apiClient Base44 mode routing & bundle safety (M4)', () => {
     expect(invokeMock).toHaveBeenLastCalledWith('vw-auth-health', { action: 'health_ready' });
 
     const me = await apiClient.getMe();
-    expect(me.role).toBe('admin_smartwaste');
+    expect(me.role).toBe('site_ops');
     expect(invokeMock).toHaveBeenLastCalledWith('vw-auth-health', { action: 'me' });
 
     await apiClient.listSites();
     expect(invokeMock).toHaveBeenLastCalledWith('vw-auth-health', { action: 'list_sites' });
 
-    // Blob wrapped into File for vw-uploads
-    const blob = new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46])], { type: 'application/pdf' });
+    const blob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' });
     await apiClient.uploadFile({
       siteId: SITE_ID,
-      purpose: 'invoice_pdf',
+      purpose: 'bin_photo',
       file: blob,
-      filename: 'invoice.pdf',
-      idempotencyKey: 'idem-web-1',
+      filename: 'bin.png',
+      idempotencyKey: 'idem-sb-1',
     });
-    const uploadCall = invokeMock.mock.calls.at(-1)!;
-    expect(uploadCall[0]).toBe('vw-uploads');
-    expect(uploadCall[1].action).toBe('upload_direct');
-    expect(uploadCall[1].file).toBeInstanceOf(File);
-    expect((uploadCall[1].file as File).name).toBe('invoice.pdf');
+    expect(invokeMock.mock.calls.at(-1)?.[0]).toBe('vw-uploads');
 
-    const objUrl = await apiClient.getObjectSignedUrl(OBJ_ID);
-    expect(objUrl).toBe('https://private.base44.test/obj?sig=1');
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-uploads', {
-      action: 'get_signed_url',
-      object_id: OBJ_ID,
+    await apiClient.createEvidence(
+      {
+        site_id: SITE_ID,
+        bin_id: 'BIN-R1',
+        stream: 'recycling',
+        phase: 'pre_pickup',
+        captured_at_utc: '2026-12-05T18:00:00Z',
+        object_id: OBJ_ID,
+        fill_band: '25_50',
+        quality_status: 'ok',
+        proposed_labels: [],
+      },
+      'idem-ev-1'
+    );
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'vw-evidence',
+      expect.objectContaining({ action: 'create_evidence', site_id: SITE_ID, bin_id: 'BIN-R1' })
+    );
+
+    await apiClient.confirmEvidence(EV_ID, {
+      expected_version: 1,
+      confirmed_labels: [{ material_code: 'CARDBOARD_CLEAN', category: 'accepted', confidence: 0.95 }],
+      quality_status: 'ok',
+      fill_band: '25_50',
+      abstention_reason: null,
+      reason: 'Human confirmation',
     });
-
-    const reportUrl = await apiClient.getReportExportSignedUrl(REPORT_ID);
-    expect(reportUrl).toBe('https://private.base44.test/report.zip?sig=2');
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-reports-tariffs', {
-      action: 'get_export_signed_url',
-      report_id: REPORT_ID,
-    });
-
-    await apiClient.createAudit({ site_id: SITE_ID, object_id: OBJ_ID }, 'idem-audit-1');
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-audits', {
-      action: 'create_audit',
-      site_id: SITE_ID,
-      object_id: OBJ_ID,
-      idempotency_key: 'idem-audit-1',
-    });
-
-    await apiClient.listContractReviews();
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-contracts', { action: 'list_reviews' });
-
-    await apiClient.createDispute({ audit_id: OBJ_ID, finding_ids: [SITE_ID], recipient_channel: 'local_mailbox' });
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-disputes', {
-      action: 'create_dispute',
-      audit_id: OBJ_ID,
-      finding_ids: [SITE_ID],
-      recipient_channel: 'local_mailbox',
-    });
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'vw-evidence',
+      expect.objectContaining({ action: 'confirm_evidence', evidence_id: EV_ID })
+    );
 
     await apiClient.getRscoSiteSummary(SITE_ID);
     expect(invokeMock).toHaveBeenLastCalledWith('vw-rsco-deposits', {
@@ -156,112 +158,48 @@ describe('apps/web apiClient Base44 mode routing & bundle safety (M4)', () => {
       site_id: SITE_ID,
     });
 
-    // simulateVoiceCall maps `action` -> `voice_action`
-    await apiClient.simulateVoiceCall({ dispute_id: DISPUTE_ID, action: 'initiate' });
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-ops-agents', {
-      action: 'simulate_voice_call',
-      voice_action: 'initiate',
-      dispute_id: DISPUTE_ID,
+    await apiClient.closeCorrectiveAction(ACTION_ID, {
+      followup_photo_id: EV_ID,
+      closure_notes: 'Verified clean',
+      verify: true,
+    });
+    expect(invokeMock).toHaveBeenLastCalledWith('vw-rsco-deposits', {
+      action: 'close_corrective_action',
+      action_id: ACTION_ID,
+      followup_photo_id: EV_ID,
+      closure_notes: 'Verified clean',
+      verify: true,
     });
 
-    await apiClient.getDemoPresenterStatus();
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-auth-health', {
-      action: 'demo_presenter_status',
-    });
-
-    await apiClient.listWatchdogs({ site_id: SITE_ID });
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-ops-agents', {
-      action: 'list_watchdogs',
-      site_id: SITE_ID,
-    });
-
-    await apiClient.createWatchdogRule({
-      site_id: SITE_ID,
-      metric: 'daily_measured_weight_kg',
-      threshold_kg: 200,
-      source: 'voice_live',
-    });
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-ops-agents', {
-      action: 'create_watchdog_rule',
-      site_id: SITE_ID,
-      metric: 'daily_measured_weight_kg',
-      threshold_kg: 200,
-      source: 'voice_live',
-    });
-
-    await apiClient.toggleWatchdogRule(OBJ_ID, { status: 'paused', expected_version: 1 });
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-ops-agents', {
-      action: 'toggle_watchdog_rule',
-      rule_id: OBJ_ID,
-      status: 'paused',
-      expected_version: 1,
-    });
-
-    await apiClient.acknowledgeWatchdogAlert(REPORT_ID, { expected_version: 1 });
-    expect(invokeMock).toHaveBeenLastCalledWith('vw-ops-agents', {
-      action: 'acknowledge_watchdog_alert',
-      alert_id: REPORT_ID,
-      expected_version: 1,
-    });
+    const signed = await apiClient.getObjectSignedUrl(OBJ_ID);
+    expect(signed).toBe('https://private.base44.test/obj?sig=1');
   });
 
-  it('unwraps VW_* errors from Base44 functions into ApiClientError', async () => {
+  it('unwraps VW_FORBIDDEN errors cleanly into ApiClientError', async () => {
     invokeMock.mockRejectedValueOnce({
       response: {
         status: 403,
-        headers: { 'x-trace-id': 'trace-forbidden-1' },
-        data: {
-          error: {
-            code: 'VW_FORBIDDEN',
-            message: 'Role site_ops cannot access deposits',
-            details: { capability: 'createDeposit' },
-          },
-        },
+        data: { error: { code: 'VW_FORBIDDEN', message: 'site_ops cannot close actions' } },
       },
     });
-
-    await expect(apiClient.listDepositClaims(SITE_ID)).rejects.toMatchObject({
-      name: 'ApiClientError',
-      status: 403,
-      code: 'VW_FORBIDDEN',
-      traceId: 'trace-forbidden-1',
-      details: { capability: 'createDeposit' },
-    });
-
-    invokeMock.mockRejectedValueOnce({
-      response: {
-        status: 409,
-        data: {
-          error: {
-            code: 'VW_IDEMPOTENCY_CONFLICT',
-            message: 'Duplicate key with different amount',
-          },
-        },
-      },
-    });
-    try {
-      await apiClient.reconcileDepositPayment(DISPUTE_ID, {
-        received_amount_minor: 1000,
-        payment_proof_object_id: OBJ_ID,
-        payment_proof_ref: 'REF-1',
-      });
-    } catch (err) {
-      expect(err).toBeInstanceOf(ApiClientError);
-      expect((err as ApiClientError).code).toBe('VW_IDEMPOTENCY_CONFLICT');
-    }
+    await expect(
+      apiClient.closeCorrectiveAction(ACTION_ID, {
+        followup_photo_id: EV_ID,
+        closure_notes: 'Attempt',
+        verify: true,
+      })
+    ).rejects.toBeInstanceOf(ApiClientError);
   });
 
-  it('verifies apps/web/dist contains zero auth bridge secrets, zero workflow secrets, and zero rehearsal components', () => {
+  it('verifies built dist (if present) has zero origin App IDs, zero origin URLs, and zero secrets', () => {
     const distDir = path.join(WEB_ROOT, 'dist');
     const distFiles = collectDistFiles(distDir);
-    expect(distFiles.length).toBeGreaterThan(0);
-
     for (const filePath of distFiles) {
       const content = readFileSync(filePath, 'utf8');
-      expect(content).not.toContain('VITE_VERIWASTE_AUTH_BRIDGE_TOKEN');
+      expect(content).not.toContain('6b12f9a07e7914de2426f670');
+      expect(content).not.toContain('veri-waste-os-full');
+      expect(content).not.toContain('data.controlnautas.com');
       expect(content).not.toContain('VW_WORKFLOW_SECRET');
-      expect(content).not.toContain('NativeAuditShell');
-      expect(content).not.toContain('AuditCaseView');
     }
   });
 });

@@ -1,12 +1,11 @@
 import { X } from 'lucide-react';
 import type { Locale } from '../i18n/translations';
-import type { MoreSubViewId } from '../views/MoreHubView';
 import type { PrimaryTabId } from './TopBar';
 
 export interface ActivityCitation {
   label: string;
-  view?: PrimaryTabId;
-  subView?: MoreSubViewId;
+  view?: string;
+  subView?: string;
   auditId?: string;
   traceId?: string;
 }

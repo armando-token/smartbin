@@ -7,13 +7,15 @@ import type {
 } from '@veriwaste/contracts';
 import {
   AuthRevokedSyncError,
+  BrowserIndexedDBAdapter,
   ChunkedOfflineQueue,
-  createDefaultIDBAdapter,
+  MemoryIDBAdapter,
   type QueueEntryRecord,
   type QueueStatusSnapshot,
 } from '@veriwaste/fieldscan-ui';
 import { apiClient, ApiClientError } from '../api/client';
 
+export const SMARTBIN_IDB_DATABASE_NAME = 'smartbin_capture_idb_v1';
 const DEFAULT_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
 
 export interface OfflinePendingCapture {
@@ -42,7 +44,10 @@ export interface OfflinePendingCapture {
 }
 
 const sharedIdbQueue = new ChunkedOfflineQueue({
-  adapter: createDefaultIDBAdapter(),
+  adapter:
+    typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined'
+      ? new BrowserIndexedDBAdapter(SMARTBIN_IDB_DATABASE_NAME)
+      : new MemoryIDBAdapter(),
 });
 
 export function getSharedFieldScanQueue(): ChunkedOfflineQueue {
@@ -167,7 +172,7 @@ export interface SyncQueueSummary {
 }
 
 /**
- * Syncs pending captures from IndexedDB (`veriwaste_fieldscan_idb_v1`) idempotently
+ * Syncs pending captures from IndexedDB (`smartbin_capture_idb_v1`) idempotently
  * using `Idempotency-Key = client_uuid`. Deletes local chunks ONLY after server ACK.
  */
 export async function syncPendingCaptures(

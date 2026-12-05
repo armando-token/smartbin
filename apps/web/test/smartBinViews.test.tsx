@@ -1,0 +1,309 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { AuthMeResponse, Site } from '@veriwaste/contracts';
+import type { ExtendedRscoSummary } from '../src/api/client';
+import { BottomActionBar } from '../src/components/BottomActionBar';
+import { LoginView } from '../src/components/LoginView';
+import { TopBar } from '../src/components/TopBar';
+import { SmartBinCaptureView } from '../src/views/SmartBinCaptureView';
+import { SupervisorEvidenceView } from '../src/views/SupervisorEvidenceView';
+
+const ORG_ID = '10000000-0000-4000-8000-000000000101';
+const USER_ID = '10000000-0000-4000-8000-000000000300';
+const SF_SITE_ID = '10000000-0000-4000-8000-000000000201';
+const OAK_SITE_ID = '10000000-0000-4000-8000-000000000203';
+
+const ADMIN_SESSION: AuthMeResponse = {
+  user: { id: USER_ID, email: 'admin@smartbin.local', display_name: 'SmartBin Admin' },
+  org: {
+    id: ORG_ID,
+    slug: 'org_smartbin_sf',
+    name: 'SmartBin SF Pilot',
+    currency: 'USD',
+    timezone: 'America/Los_Angeles',
+    is_synthetic: true,
+  },
+  role: 'admin_smartwaste',
+  csrf_token: 'csrf-sb',
+  site_ids: [SF_SITE_ID, OAK_SITE_ID],
+};
+
+const CFO_SESSION: AuthMeResponse = {
+  ...ADMIN_SESSION,
+  role: 'client_cfo',
+  site_ids: [SF_SITE_ID],
+};
+
+const SF_SITE: Site = {
+  id: SF_SITE_ID,
+  org_id: ORG_ID,
+  vendor_account_number: 'SB-SF-001',
+  vendor_name: 'Recology SF',
+  name: 'Bayfront Cafe · SF',
+  address_line1: '450 Howard St',
+  city: 'San Francisco',
+  state: 'CA',
+  postal_code: '94105',
+  customer_class: 'commercial',
+  has_compactor: false,
+  bins_config: [
+    {
+      bin_id: 'BIN-C1',
+      stream: 'compost',
+      bin_count: 2,
+      bin_capacity_cy: 3,
+      pickups_per_week: 3,
+      has_compactor: false,
+      location_type: 'exterior',
+      distance_ft: 60,
+      elevation_ft: 0,
+    },
+    {
+      bin_id: 'BIN-R1',
+      stream: 'recycling',
+      bin_count: 2,
+      bin_capacity_cy: 3,
+      pickups_per_week: 3,
+      has_compactor: false,
+      location_type: 'exterior',
+      distance_ft: 60,
+      elevation_ft: 0,
+    },
+  ],
+  service_config: {
+    weekend_service: false,
+    excess_cardboard_basis: 'ceil_8cuft',
+    service_days: ['Mon', 'Wed', 'Fri'],
+    evergreen_notice_days: 60,
+    renewal_effective_date: '2027-01-01',
+    credit_window_days: 30,
+    proration_weight: 0.7,
+  },
+  effective_from: '2026-01-01',
+  effective_to: null,
+};
+
+const OAK_SITE: Site = {
+  ...SF_SITE,
+  id: OAK_SITE_ID,
+  name: 'Oakland Depot · Non-SF',
+  city: 'Oakland',
+  postal_code: '94612',
+};
+
+describe('SmartBin P0 UI views & RBAC rendering', () => {
+  it('renders SmartBinCaptureView with empty item selection by default (no auto-comparison against binStream)', () => {
+    const html = renderToStaticMarkup(
+      createElement(SmartBinCaptureView, {
+        session: ADMIN_SESSION,
+        locale: 'en',
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        onSelectSiteId: () => {},
+        browserOnline: true,
+        onQueueCountChange: () => {},
+      })
+    );
+
+    expect(html).toContain('Which bin?');
+    expect(html).toContain('San Francisco, CA');
+    expect(html).toContain('Empty glass bottle');
+    expect(html).toContain('Greasy pizza box');
+    expect(html).toContain('Select an item above to check which San Francisco bin applies.');
+    // Ensure comparison message does not fire before explicit user selection
+    expect(html).not.toContain('Move this item from');
+    expect(html).not.toContain('Correct bin —');
+    // Ensure no invoice/contract strings leaked into SmartBinCaptureView
+    expect(html).not.toContain('invoice_pdf');
+    expect(html).not.toContain('Trigger Deterministic Audit');
+  });
+
+  it('shows unsupported site guidance when active site is outside San Francisco', () => {
+    const html = renderToStaticMarkup(
+      createElement(SmartBinCaptureView, {
+        session: ADMIN_SESSION,
+        locale: 'en',
+        sites: [OAK_SITE],
+        selectedSiteId: OAK_SITE_ID,
+        onSelectSiteId: () => {},
+        browserOnline: true,
+        onQueueCountChange: () => {},
+      })
+    );
+
+    expect(html).toContain('No verified guidance for this site');
+    expect(html).not.toContain('Use the blue recycling bin');
+  });
+
+  it('renders SupervisorEvidenceView with site evidence and enforces read-only corrective actions for client_cfo (canEditRsco=false)', () => {
+    const evId = '10000000-0000-4000-8000-000000000501';
+    const caId = '10000000-0000-4000-8000-000000000601';
+    const summary: ExtendedRscoSummary = {
+      assessment: {
+        site_id: SF_SITE_ID,
+        has_compactor: false,
+        has_roll_off_compactor: false,
+        uncompacted_weekly_cy: 12,
+        service_data_complete: true,
+        rsco_applicable: true,
+        rsco_status: 'non_compliant',
+        reason_codes: [],
+        audit_level: 'observation',
+        observations: [],
+        corrective_actions_required: true,
+        rscop_required: false,
+        sb1383_triggered: false,
+        sb54_applicable: false,
+        summary: 'Observation recorded',
+      },
+      evidence: [
+        {
+          id: evId,
+          org_id: ORG_ID,
+          site_id: SF_SITE_ID,
+          bin_id: 'BIN-C1',
+          stream: 'compost',
+          phase: 'pre_pickup',
+          captured_at_utc: '2026-12-05T18:00:00.000Z',
+          captured_local_date: '2026-12-05',
+          object_id: '10000000-0000-4000-8000-000000000401',
+          sanitized_object_id: null,
+          image_sha256: 'a'.repeat(64),
+          quality_status: 'ok',
+          fill_band: '50_75',
+          proposed_labels: [],
+          confirmed_labels: [
+            { material_code: 'CONTAM_GLASS_IN_COMPOST', category: 'prohibited', confidence: 0.95 },
+          ],
+          abstention_reason: null,
+          confirmation_status: 'confirmed',
+          confirmed_by: USER_ID,
+          confirmed_at: '2026-12-05T18:01:00.000Z',
+          expected_version: 2,
+          created_at: '2026-12-05T18:00:00.000Z',
+        },
+      ],
+      corrective_actions: [
+        {
+          id: caId,
+          org_id: ORG_ID,
+          site_id: SF_SITE_ID,
+          shift: 'AM',
+          stream: 'compost',
+          issue_type: 'contamination',
+          material_code: 'CONTAM_GLASS_IN_COMPOST',
+          assigned_to: 'Shift Lead',
+          instruction: 'Contamination confirmed on bin BIN-C1',
+          due_date: '2026-12-06',
+          status: 'open',
+          source_evidence_id: evId,
+          followup_photo_id: null,
+          closed_by: null,
+          closed_at: null,
+          verified_by: null,
+          verified_at: null,
+          closure_notes: null,
+          created_at: '2026-12-05T18:01:00.000Z',
+          updated_at: '2026-12-05T18:01:00.000Z',
+        },
+      ],
+      rscop_plans: [],
+      weight_tickets: [],
+      reports: [],
+      measured_samples: [],
+    };
+
+    const cfoHtml = renderToStaticMarkup(
+      createElement(SupervisorEvidenceView, {
+        session: CFO_SESSION,
+        locale: 'en',
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        initialSummary: summary,
+        onSelectSiteId: () => {},
+      })
+    );
+    expect(cfoHtml).toContain('BIN-C1');
+    expect(cfoHtml).toContain('CONTAM_GLASS_IN_COMPOST');
+    expect(cfoHtml).toContain('Read-only (client_cfo)');
+    expect(cfoHtml).not.toContain('Close &amp; Verify');
+
+    const adminHtml = renderToStaticMarkup(
+      createElement(SupervisorEvidenceView, {
+        session: ADMIN_SESSION,
+        locale: 'en',
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        initialSummary: summary,
+        onSelectSiteId: () => {},
+      })
+    );
+    expect(adminHtml).toContain('Close &amp; Verify');
+    expect(adminHtml).toContain('Follow-Up Photo (same site)');
+  });
+
+  it('renders TopBar, BottomActionBar, and LoginView with SmartBin identity and 2-tab shell', () => {
+    const topHtml = renderToStaticMarkup(
+      createElement(TopBar, {
+        session: ADMIN_SESSION,
+        activeTab: 'capture',
+        onSelectTab: () => {},
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        onRequestSiteChange: () => {},
+        locale: 'en',
+        theme: 'light',
+        onToggleTheme: () => {},
+        healthReady: {
+          status: 'ready',
+          db_ok: true,
+          object_store_ok: true,
+          worker_heartbeat_ok: true,
+          tariff_last_fetched_at: null,
+          apify_status: 'disabled',
+          model_status: 'replay_only',
+          run_profile: 'synthetic_local',
+          canonical_run_profile: 'synthetic_local',
+        },
+        healthError: null,
+        browserOnline: true,
+        pendingQueueCount: 1,
+        openTaskCount: 2,
+        demoPresenterEnabled: true,
+        demoPersona: 'worker',
+        onSelectDemoPersona: () => {},
+        onLogout: () => {},
+      })
+    );
+    expect(topHtml).toContain('SmartBin');
+    expect(topHtml).toContain('Sort &amp; Capture');
+    expect(topHtml).toContain('Supervisor Review');
+    expect(topHtml).toContain('Worker');
+    expect(topHtml).toContain('Supervisor');
+
+    const navHtml = renderToStaticMarkup(
+      createElement(BottomActionBar, {
+        activeTab: 'capture',
+        locale: 'en',
+        pendingQueueCount: 1,
+        openTaskCount: 2,
+        onSelectTab: () => {},
+      })
+    );
+    expect(navHtml).toContain('Sort &amp; Capture');
+    expect(navHtml).toContain('Supervisor Review');
+
+    const loginHtml = renderToStaticMarkup(
+      createElement(LoginView, {
+        locale: 'en',
+        theme: 'light',
+        onToggleTheme: () => {},
+        onAuthenticated: () => {},
+        healthReady: null,
+      })
+    );
+    expect(loginHtml).toContain('SmartBin Sign In');
+    expect(loginHtml).toContain('worker@smartbin.local');
+  });
+});

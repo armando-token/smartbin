@@ -1,0 +1,385 @@
+import { describe, expect, it } from 'vitest';
+import { createMockBase44Client, makeJsonReq } from './mockBase44Client';
+import { handleAuthHealthRequest } from '../functions/vw-auth-health/handler';
+import { handleUploadsRequest } from '../functions/vw-uploads/handler';
+import { handleEvidenceRequest } from '../functions/vw-evidence/handler';
+import { handleRscoDepositsRequest } from '../functions/vw-rsco-deposits/handler';
+
+const ORG_ID = '10000000-0000-4000-8000-000000000101';
+const SITE_SF_1 = '10000000-0000-4000-8000-000000000201';
+const SITE_SF_2 = '10000000-0000-4000-8000-000000000202';
+const ADMIN_ID = '10000000-0000-4000-8000-000000000300';
+const WORKER_ID = '10000000-0000-4000-8000-000000000302';
+const SUP_ID = '10000000-0000-4000-8000-000000000303';
+const CFO_ID = '10000000-0000-4000-8000-000000000304';
+
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+  0xde, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
+  0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+
+function setupSmartBinMock() {
+  const mock = createMockBase44Client({
+    id: ADMIN_ID,
+    email: 'admin@smartbin.local',
+    full_name: 'Admin',
+    role: 'admin',
+  });
+
+  mock.store('Organization').seed([
+    {
+      vw_id: ORG_ID,
+      slug: 'org_smartbin_sf',
+      name: 'SmartBin SF Pilot',
+      currency: 'USD',
+      timezone: 'America/Los_Angeles',
+      is_synthetic: true,
+    },
+  ]);
+
+  mock.store('Site').seed([
+    {
+      vw_id: SITE_SF_1,
+      org_id: ORG_ID,
+      vendor_account_number: 'SB-SF-001',
+      vendor_name: 'Recology SF',
+      name: 'Bayfront Cafe · SF',
+      address_line1: '450 Howard St',
+      city: 'San Francisco',
+      state: 'CA',
+      postal_code: '94105',
+      customer_class: 'commercial',
+      has_compactor: false,
+      bins_config: [
+        { bin_id: 'BIN-C1', stream: 'compost', bin_count: 2, bin_capacity_cy: 3, pickups_per_week: 3, has_compactor: false },
+        { bin_id: 'BIN-R1', stream: 'recycling', bin_count: 2, bin_capacity_cy: 3, pickups_per_week: 3, has_compactor: false },
+      ],
+      service_config: { weekend_service: false, excess_cardboard_basis: 'ceil_8cuft', service_days: ['Mon'] },
+      effective_from: '2026-01-01',
+    },
+    {
+      vw_id: SITE_SF_2,
+      org_id: ORG_ID,
+      vendor_account_number: 'SB-SF-002',
+      vendor_name: 'Recology SF',
+      name: 'SoMa Test Kitchen · SF',
+      address_line1: '780 Valencia St',
+      city: 'San Francisco',
+      state: 'CA',
+      postal_code: '94110',
+      customer_class: 'commercial',
+      has_compactor: false,
+      bins_config: [
+        { bin_id: 'BIN-K-C1', stream: 'compost', bin_count: 1, bin_capacity_cy: 2, pickups_per_week: 3, has_compactor: false },
+      ],
+      service_config: { weekend_service: false, excess_cardboard_basis: 'ceil_8cuft', service_days: ['Tue'] },
+      effective_from: '2026-01-01',
+    },
+  ]);
+
+  mock.store('UserAccessProfile').seed([
+    {
+      vw_id: ADMIN_ID,
+      vw_user_id: ADMIN_ID,
+      email: 'admin@smartbin.local',
+      display_name: 'SmartBin Admin',
+      org_id: ORG_ID,
+      org_slug: 'org_smartbin_sf',
+      org_name: 'SmartBin SF Pilot',
+      veriwaste_role: 'admin_smartwaste',
+      site_ids: [SITE_SF_1, SITE_SF_2],
+      active: true,
+    },
+    {
+      vw_id: WORKER_ID,
+      vw_user_id: WORKER_ID,
+      email: 'worker@smartbin.local',
+      display_name: 'SF Worker',
+      org_id: ORG_ID,
+      org_slug: 'org_smartbin_sf',
+      org_name: 'SmartBin SF Pilot',
+      veriwaste_role: 'site_ops',
+      site_ids: [SITE_SF_1],
+      active: true,
+    },
+    {
+      vw_id: SUP_ID,
+      vw_user_id: SUP_ID,
+      email: 'supervisor@smartbin.local',
+      display_name: 'SF Supervisor',
+      org_id: ORG_ID,
+      org_slug: 'org_smartbin_sf',
+      org_name: 'SmartBin SF Pilot',
+      veriwaste_role: 'zwf_partner',
+      site_ids: [SITE_SF_1, SITE_SF_2],
+      active: true,
+    },
+    {
+      vw_id: CFO_ID,
+      vw_user_id: CFO_ID,
+      email: 'cfo@smartbin.local',
+      display_name: 'SF CFO',
+      org_id: ORG_ID,
+      org_slug: 'org_smartbin_sf',
+      org_name: 'SmartBin SF Pilot',
+      veriwaste_role: 'client_cfo',
+      site_ids: [SITE_SF_1],
+      active: true,
+    },
+  ]);
+
+  return mock;
+}
+
+async function uploadBinPhoto(
+  client: ReturnType<typeof setupSmartBinMock>['client'],
+  siteId: string,
+  idemKey: string
+): Promise<string> {
+  const form = new FormData();
+  form.set('action', 'upload_direct');
+  form.set('site_id', siteId);
+  form.set('purpose', 'bin_photo');
+  form.set('idempotency_key', idemKey);
+  form.set('file', new File([PNG_BYTES], `${idemKey}.png`, { type: 'image/png' }));
+
+  const req = new Request('https://smartbin.test/vw-uploads', {
+    method: 'POST',
+    body: form,
+  });
+  const res = await handleUploadsRequest(req, client);
+  expect(res.status).toBe(201);
+  const body = await res.json();
+  return body.object_id as string;
+}
+
+describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
+  it('returns ready health without deleted VeriWaste entities and validates demo presenter org', async () => {
+    const mock = setupSmartBinMock();
+
+    const readyRes = await handleAuthHealthRequest(
+      makeJsonReq({ action: 'health_ready' }),
+      mock.client
+    );
+    expect(readyRes.status).toBe(200);
+    const ready = await readyRes.json();
+    expect(ready.status).toBe('ready');
+    expect(ready.db_ok).toBe(true);
+    expect(ready.object_store_ok).toBe(true);
+    expect(ready.worker_heartbeat_ok).toBe(true);
+
+    const demoRes = await handleAuthHealthRequest(
+      makeJsonReq({ action: 'demo_presenter_status' }),
+      mock.client
+    );
+    expect(demoRes.status).toBe(200);
+    const demo = await demoRes.json();
+    expect(demo.enabled).toBe(true);
+    expect(demo.org_verified).toBe(true);
+  });
+
+  it('executes upload -> createEvidence -> confirmEvidence -> auto CorrectiveAction -> Supervisor follow-up closure with strict guards', async () => {
+    const mock = setupSmartBinMock();
+
+    // Worker uploads & confirms contamination at SITE_SF_1
+    mock.setCurrentUser({ id: WORKER_ID, email: 'worker@smartbin.local', role: 'user' });
+    const obj1 = await uploadBinPhoto(mock.client, SITE_SF_1, 'idem-contam-1');
+
+    const evCreateRes = await handleEvidenceRequest(
+      makeJsonReq({
+        action: 'create_evidence',
+        site_id: SITE_SF_1,
+        bin_id: 'BIN-C1',
+        stream: 'compost',
+        phase: 'pre_pickup',
+        captured_at_utc: '2026-12-05T18:00:00Z',
+        object_id: obj1,
+        fill_band: '50_75',
+        quality_status: 'ok',
+        proposed_labels: [],
+      }),
+      mock.client
+    );
+    expect(evCreateRes.status).toBe(201);
+    const ev1 = await evCreateRes.json();
+
+    const evConfirmRes = await handleEvidenceRequest(
+      makeJsonReq({
+        action: 'confirm_evidence',
+        evidence_id: ev1.id,
+        expected_version: ev1.expected_version,
+        confirmed_labels: [
+          { material_code: 'CONTAM_GLASS_IN_COMPOST', category: 'prohibited', confidence: 0.95 },
+        ],
+        quality_status: 'ok',
+        fill_band: '50_75',
+        reason: 'Glass bottle observed in compost',
+      }),
+      mock.client
+    );
+    expect(evConfirmRes.status).toBe(200);
+
+    // Supervisor sees evidence and auto-created open corrective action
+    mock.setCurrentUser({ id: SUP_ID, email: 'supervisor@smartbin.local', role: 'user' });
+    const summaryRes = await handleRscoDepositsRequest(
+      makeJsonReq({ action: 'get_rsco_summary', site_id: SITE_SF_1 }),
+      mock.client
+    );
+    expect(summaryRes.status).toBe(200);
+    const summary = await summaryRes.json();
+    expect(summary.evidence).toHaveLength(1);
+    expect(summary.corrective_actions).toHaveLength(1);
+    const caId = summary.corrective_actions[0].id as string;
+
+    // Guard 1: client_cfo (canEditRsco=false) cannot close corrective action -> 403
+    mock.setCurrentUser({ id: CFO_ID, email: 'cfo@smartbin.local', role: 'user' });
+    const cfoCloseRes = await handleRscoDepositsRequest(
+      makeJsonReq({
+        action: 'close_corrective_action',
+        action_id: caId,
+        followup_photo_id: ev1.id,
+        closure_notes: 'CFO attempt',
+        verify: true,
+      }),
+      mock.client
+    );
+    expect(cfoCloseRes.status).toBe(403);
+
+    // Guard 1b: site_ops cannot access unauthorized SITE_SF_2 -> 403
+    mock.setCurrentUser({ id: WORKER_ID, email: 'worker@smartbin.local', role: 'user' });
+    const workerOutOfScope = await handleRscoDepositsRequest(
+      makeJsonReq({
+        action: 'get_rsco_summary',
+        site_id: SITE_SF_2,
+      }),
+      mock.client
+    );
+    expect(workerOutOfScope.status).toBe(403);
+
+    // Guard 2: reusing source evidence as followup_photo_id -> rejected
+    mock.setCurrentUser({ id: SUP_ID, email: 'supervisor@smartbin.local', role: 'user' });
+    const reuseRes = await handleRscoDepositsRequest(
+      makeJsonReq({
+        action: 'close_corrective_action',
+        action_id: caId,
+        followup_photo_id: ev1.id,
+        closure_notes: 'Reuse source photo',
+      }),
+      mock.client
+    );
+    expect(reuseRes.status).toBe(400);
+
+    // Guard 3: cross-site follow-up photo rejected -> 403
+    const objSite2 = await uploadBinPhoto(mock.client, SITE_SF_2, 'idem-site2-photo');
+    const ev2CreateRes = await handleEvidenceRequest(
+      makeJsonReq({
+        action: 'create_evidence',
+        site_id: SITE_SF_2,
+        bin_id: 'BIN-K-C1',
+        stream: 'compost',
+        phase: 'post_pickup',
+        captured_at_utc: '2026-12-05T18:05:00Z',
+        object_id: objSite2,
+        fill_band: '0_25',
+        quality_status: 'ok',
+        proposed_labels: [],
+      }),
+      mock.client
+    );
+    expect(ev2CreateRes.status).toBe(201);
+    const evSite2 = await ev2CreateRes.json();
+    const ev2ConfirmRes = await handleEvidenceRequest(
+      makeJsonReq({
+        action: 'confirm_evidence',
+        evidence_id: evSite2.id,
+        expected_version: evSite2.expected_version,
+        confirmed_labels: [{ material_code: 'COMPOST_FOOD_SCRAPS', category: 'accepted', confidence: 0.95 }],
+        quality_status: 'ok',
+        fill_band: '0_25',
+      }),
+      mock.client
+    );
+    expect(ev2ConfirmRes.status).toBe(200);
+    const crossSiteCloseRes = await handleRscoDepositsRequest(
+      makeJsonReq({
+        action: 'close_corrective_action',
+        action_id: caId,
+        followup_photo_id: evSite2.id,
+        closure_notes: 'Cross-site photo attempt',
+      }),
+      mock.client
+    );
+    expect(crossSiteCloseRes.status).toBe(403);
+
+    // Guard 4: unconfirmed follow-up photo on same site rejected -> 400
+    const objUnconfirmed = await uploadBinPhoto(mock.client, SITE_SF_1, 'idem-unconf');
+    const evUnconfRes = await handleEvidenceRequest(
+      makeJsonReq({
+        action: 'create_evidence',
+        site_id: SITE_SF_1,
+        bin_id: 'BIN-C1',
+        stream: 'compost',
+        phase: 'audit_sample',
+        captured_at_utc: '2026-12-05T18:08:00Z',
+        object_id: objUnconfirmed,
+        fill_band: '25_50',
+        quality_status: 'ok',
+        proposed_labels: [],
+      }),
+      mock.client
+    );
+    expect(evUnconfRes.status).toBe(201);
+    const evUnconf = await evUnconfRes.json();
+    const unconfCloseRes = await handleRscoDepositsRequest(
+      makeJsonReq({
+        action: 'close_corrective_action',
+        action_id: caId,
+        followup_photo_id: evUnconf.id,
+        closure_notes: 'Unconfirmed photo attempt',
+      }),
+      mock.client
+    );
+    expect(unconfCloseRes.status).toBe(400);
+
+    // Valid follow-up: confirm same-site follow-up photo and close corrective action -> verified!
+    const confirmFollowupRes = await handleEvidenceRequest(
+      makeJsonReq({
+        action: 'confirm_evidence',
+        evidence_id: evUnconf.id,
+        expected_version: evUnconf.expected_version,
+        confirmed_labels: [{ material_code: 'COMPOST_FOOD_SCRAPS', category: 'accepted', confidence: 0.95 }],
+        quality_status: 'ok',
+        fill_band: '25_50',
+        reason: 'Glass removed from compost bin',
+      }),
+      mock.client
+    );
+    expect(confirmFollowupRes.status).toBe(200);
+    const validCloseRes = await handleRscoDepositsRequest(
+      makeJsonReq({
+        action: 'close_corrective_action',
+        action_id: caId,
+        followup_photo_id: evUnconf.id,
+        closure_notes: 'Glass removed and bin re-checked',
+      }),
+      mock.client
+    );
+    expect(validCloseRes.status).toBe(200);
+    const closed = await validCloseRes.json();
+    expect(closed.status).toBe('verified');
+    expect(closed.followup_photo_id).toBe(evUnconf.id);
+
+    // Signed URL works for authorized supervisor
+    const signedRes = await handleUploadsRequest(
+      makeJsonReq({ action: 'get_signed_url', object_id: obj1 }),
+      mock.client
+    );
+    expect(signedRes.status).toBe(200);
+    const signedJson = await signedRes.json();
+    expect(signedJson.signed_url).toMatch(/^https:\/\//);
+  });
+});
