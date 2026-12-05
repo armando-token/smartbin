@@ -186,6 +186,44 @@ export interface LiveVoiceSessionResult {
   voice: string;
 }
 
+export interface DetectedLocationContext {
+  source: 'gps' | 'manual';
+  latitude: number;
+  longitude: number;
+  city: string;
+  state: string;
+  country: string;
+  is_san_francisco: boolean;
+  nearest_site_id: string | null;
+  nearest_site_name: string | null;
+  distance_km: number | null;
+  auto_matched_site: boolean;
+  jurisdiction_label: string;
+  detected_at: string;
+}
+
+export interface CameraVisionResult {
+  detected_item: string;
+  matched_sf_rule_id: 'empty_glass_bottle' | 'greasy_pizza_box' | null;
+  visible_bin_stream: 'recycling' | 'compost' | 'trash' | 'mixed' | 'none' | 'unclear';
+  recommended_bin: 'recycling' | 'compost' | 'trash' | 'abstain';
+  matched_bin_id: string | null;
+  is_wrong_bin: boolean;
+  confidence: number;
+  fill_band: '0_25' | '25_50' | '50_75' | '75_100' | 'overflow';
+  quality_status: 'ok' | 'blurry' | 'dark' | 'occluded' | 'unreadable';
+  material_codes: string[];
+  headline: string;
+  action_instruction: string;
+  spoken_feedback: string;
+  source_url: string | null;
+  source_label: string | null;
+  abstained: boolean;
+  abstain_reason: string | null;
+  model: string;
+  analyzed_at: string;
+}
+
 export interface Base44WebClient {
   auth: {
     me(): Promise<{ id: string; email: string } | null>;
@@ -1410,11 +1448,55 @@ export const apiClient = {
     }
   },
 
+  async resolveLocationContext(params: {
+    latitude: number;
+    longitude: number;
+  }): Promise<DetectedLocationContext> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'Location detection requires an active SmartBin connection.');
+    }
+    return invokeBase44<DetectedLocationContext>(
+      'vw-ops-agents',
+      {
+        action: 'resolve_location_context',
+        latitude: params.latitude,
+        longitude: params.longitude,
+      },
+      'Location detection failed'
+    );
+  },
+
+  async analyzeCameraFrame(params: {
+    imageBase64: string;
+    mimeType?: string;
+    siteId: string;
+    locale?: 'en' | 'es';
+    detectedLocation?: DetectedLocationContext | null;
+  }): Promise<CameraVisionResult> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'AI Camera Vision requires an active SmartBin connection.');
+    }
+    return invokeBase44<CameraVisionResult>(
+      'vw-ops-agents',
+      {
+        action: 'analyze_camera_frame',
+        image_base64: params.imageBase64,
+        mime_type: params.mimeType ?? 'image/jpeg',
+        site_id: params.siteId,
+        locale: params.locale ?? 'en',
+        ...(params.detectedLocation ? { detected_location: params.detectedLocation } : {}),
+      },
+      'Camera AI vision analysis failed'
+    );
+  },
+
   async createLiveVoiceSession(params: {
     sdp: string;
     selectedSiteId?: string;
     selectedAuditId?: string | null;
     history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+    cameraVision?: CameraVisionResult | null;
+    detectedLocation?: DetectedLocationContext | null;
   }): Promise<LiveVoiceSessionResult | null> {
     if (!isBase44Mode()) {
       return null;
@@ -1436,6 +1518,8 @@ export const apiClient = {
           ...(params.selectedSiteId ? { selected_site_id: params.selectedSiteId } : {}),
           ...(params.selectedAuditId ? { selected_audit_id: params.selectedAuditId } : {}),
           ...(params.history ? { history: params.history } : {}),
+          ...(params.cameraVision ? { camera_vision: params.cameraVision } : {}),
+          ...(params.detectedLocation ? { detected_location: params.detectedLocation } : {}),
         },
         'Create live voice session failed'
       );

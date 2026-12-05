@@ -1,12 +1,18 @@
+import { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  LocateFixed,
   LogOut,
+  MapPin,
   MessageSquare,
   Moon,
   Radio,
+  RefreshCw,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import type { AuthMeResponse, HealthReadyResponse, Site } from '@veriwaste/contracts';
+import type { DetectedLocationContext } from '../api/client';
 import type { LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { TRANSLATIONS, type Locale } from '../i18n/translations';
 import { normalizeJurisdiction } from '../utils/sortGuidance';
@@ -24,6 +30,11 @@ interface TopBarProps {
   sites: Site[];
   selectedSiteId: string;
   onRequestSiteChange: (siteId: string) => void;
+  detectedLocation?: DetectedLocationContext | null;
+  locationMode?: 'auto' | 'manual';
+  locatingGps?: boolean;
+  locationError?: string | null;
+  onRefreshGps?: () => void;
   locale: Locale;
   theme: UiTheme;
   onToggleTheme: () => void;
@@ -48,6 +59,11 @@ export function TopBar({
   sites,
   selectedSiteId,
   onRequestSiteChange,
+  detectedLocation = null,
+  locationMode = 'auto',
+  locatingGps = false,
+  locationError = null,
+  onRefreshGps,
   locale,
   theme,
   onToggleTheme,
@@ -64,8 +80,14 @@ export function TopBar({
   onLogout,
 }: TopBarProps) {
   const t = TRANSLATIONS[locale];
+  const [locMenuOpen, setLocMenuOpen] = useState(false);
+  const locWrapRef = useRef<HTMLDivElement | null>(null);
+
   const activeSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null;
-  const jurisdiction = normalizeJurisdiction(activeSite);
+  const effectiveIsSf =
+    locationMode === 'auto' && detectedLocation
+      ? detectedLocation.is_san_francisco
+      : normalizeJurisdiction(activeSite) === 'us-ca-san-francisco';
 
   const healthDotClass =
     !browserOnline || healthError || healthReady?.status === 'not_ready'
@@ -79,6 +101,32 @@ export function TopBar({
 
   const viewTitle = activeTab === 'capture' ? 'Sort & Capture' : 'Supervisor Review';
 
+  useEffect(() => {
+    if (!locMenuOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (locWrapRef.current && !locWrapRef.current.contains(ev.target as Node)) {
+        setLocMenuOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setLocMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [locMenuOpen]);
+
+  const locationPillText = locatingGps
+    ? 'Locating GPS…'
+    : locationMode === 'auto' && detectedLocation
+    ? detectedLocation.auto_matched_site && activeSite
+      ? activeSite.name
+      : `${detectedLocation.city}${detectedLocation.state ? `, ${detectedLocation.state}` : ''}`
+    : activeSite?.name ?? 'Detecting area';
+
   return (
     <header className="topbar sb-calm-topbar">
       <div className="sb-topbar-left">
@@ -88,34 +136,109 @@ export function TopBar({
           title={session.org.is_synthetic ? t.syntheticDemoTooltip : 'System ready'}
         />
 
-        {sites.length > 0 && (
-          <select
-            className="sb-site-select-inline"
-            aria-label={t.siteSelectLabel}
-            data-testid="global-site-select"
-            value={selectedSiteId}
-            onChange={(e) => onRequestSiteChange(e.target.value)}
+        <div className="sb-menu-wrap" ref={locWrapRef}>
+          <button
+            type="button"
+            className="sb-location-pill"
+            data-testid="auto-location-pill"
+            aria-expanded={locMenuOpen}
+            aria-haspopup="dialog"
+            onClick={() => setLocMenuOpen((v) => !v)}
+            title="Auto-detected working area"
           >
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        )}
+            {locationMode === 'auto' && detectedLocation ? (
+              <LocateFixed size={13} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            ) : (
+              <MapPin size={13} aria-hidden="true" />
+            )}
+            <span className="sb-location-pill-label">{locationPillText}</span>
+            {locationMode === 'auto' && detectedLocation && (
+              <span className="sb-gps-tag">GPS</span>
+            )}
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
+
+          {locMenuOpen && (
+            <div
+              className="sb-location-popover"
+              role="dialog"
+              aria-label="Working Location"
+              data-testid="location-popover"
+            >
+              <div className="sb-location-status-block">
+                <div className="sb-location-status-title">
+                  {locatingGps
+                    ? 'Detecting your GPS location…'
+                    : locationMode === 'auto' && detectedLocation
+                    ? `GPS · ${detectedLocation.city}${
+                        detectedLocation.state ? `, ${detectedLocation.state}` : ''
+                      }`
+                    : `Manual area: ${activeSite?.name ?? '—'}`}
+                </div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  {detectedLocation && locationMode === 'auto'
+                    ? detectedLocation.auto_matched_site && detectedLocation.nearest_site_name
+                      ? `Matched nearest site: ${detectedLocation.nearest_site_name}${
+                          detectedLocation.distance_km !== null
+                            ? ` (${detectedLocation.distance_km} km away)`
+                            : ''
+                        }`
+                      : detectedLocation.jurisdiction_label
+                    : locationError ?? 'Tap Use my GPS location to lock onto your real area automatically.'}
+                </div>
+              </div>
+
+              {onRefreshGps && (
+                <button
+                  type="button"
+                  className="vw-btn vw-btn-primary vw-btn-sm"
+                  data-testid="refresh-gps-btn"
+                  disabled={locatingGps}
+                  onClick={() => {
+                    onRefreshGps();
+                    setLocMenuOpen(false);
+                  }}
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                  <span>{locatingGps ? 'Detecting GPS…' : 'Use my GPS location'}</span>
+                </button>
+              )}
+
+              {sites.length > 0 && (
+                <label className="vw-field" style={{ marginTop: 4 }}>
+                  <span style={{ fontSize: 11.5 }}>Manual area override (demo/testing)</span>
+                  <select
+                    className="vw-select"
+                    aria-label={t.siteSelectLabel}
+                    data-testid="global-site-select"
+                    value={selectedSiteId}
+                    onChange={(e) => {
+                      onRequestSiteChange(e.target.value);
+                      setLocMenuOpen(false);
+                    }}
+                  >
+                    {sites.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+        </div>
 
         <span className="sb-topbar-divider" aria-hidden="true">
           /
         </span>
         <h1 className="sb-topbar-view-name">{viewTitle}</h1>
 
-        {activeSite && (
+        {(activeSite || detectedLocation) && (
           <span
-            className={`sb-desktop-only ${
-              jurisdiction === 'us-ca-san-francisco' ? 'badge-success' : 'badge-warn'
-            }`}
+            className={`sb-desktop-only ${effectiveIsSf ? 'badge-success' : 'badge-warn'}`}
           >
-            {jurisdiction === 'us-ca-san-francisco' ? 'SF Rules' : 'Non-SF'}
+            {effectiveIsSf ? 'SF Rules' : 'Non-SF'}
           </span>
         )}
       </div>

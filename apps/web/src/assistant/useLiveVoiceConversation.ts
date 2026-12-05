@@ -3,6 +3,8 @@ import {
   apiClient,
   isBase44Mode,
   type AskSpeechResult,
+  type CameraVisionResult,
+  type DetectedLocationContext,
   type LiveVoiceSessionResult,
 } from '../api/client';
 import type { Locale } from '../i18n/translations';
@@ -181,11 +183,15 @@ export interface UseLiveVoiceOptions {
   selectedSiteId?: string;
   selectedAuditId?: string | null;
   getRecentHistory?: () => Array<{ role: 'user' | 'assistant'; text: string }>;
+  getCameraVision?: () => CameraVisionResult | null;
+  getDetectedLocation?: () => DetectedLocationContext | null;
   createWebRtcSession?: (params: {
     sdp: string;
     selectedSiteId?: string;
     selectedAuditId?: string | null;
     history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+    cameraVision?: CameraVisionResult | null;
+    detectedLocation?: DetectedLocationContext | null;
   }) => Promise<LiveVoiceSessionResult | null>;
   endWebRtcSession?: (sessionId: string) => Promise<void>;
   onUserLiveTranscript?: (text: string) => void;
@@ -216,6 +222,7 @@ export interface UseLiveVoiceResult {
   replayBlockedAudio: () => void;
   speakText: (rawText: string) => Promise<void>;
   sendLiveText: (text: string) => boolean;
+  restartLiveWithFreshContext: () => void;
 }
 
 async function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 600): Promise<void> {
@@ -255,6 +262,8 @@ export function useLiveVoiceConversation({
   selectedSiteId,
   selectedAuditId,
   getRecentHistory,
+  getCameraVision,
+  getDetectedLocation,
   createWebRtcSession,
   endWebRtcSession,
   onUserLiveTranscript,
@@ -329,6 +338,10 @@ export function useLiveVoiceConversation({
   auditIdRef.current = selectedAuditId;
   const historyRef = useRef(getRecentHistory);
   historyRef.current = getRecentHistory;
+  const cameraVisionRef = useRef(getCameraVision);
+  cameraVisionRef.current = getCameraVision;
+  const detectedLocationRef = useRef(getDetectedLocation);
+  detectedLocationRef.current = getDetectedLocation;
 
   const createWebRtcRef = useRef(
     createWebRtcSession ??
@@ -1118,6 +1131,8 @@ export function useLiveVoiceConversation({
         selectedSiteId: siteIdRef.current,
         selectedAuditId: auditIdRef.current,
         history: historyRef.current?.().slice(-6),
+        cameraVision: cameraVisionRef.current?.() ?? null,
+        detectedLocation: detectedLocationRef.current?.() ?? null,
       });
 
       if (!activeRef.current) {
@@ -1335,6 +1350,16 @@ export function useLiveVoiceConversation({
     return false;
   }, []);
 
+  const restartLiveWithFreshContext = useCallback(() => {
+    if (!activeRef.current || transportRef.current !== 'webrtc') return;
+    cleanupWebRtc();
+    clearTimersAndRec();
+    setInterimTranscript('');
+    setVoiceEngineLabel('Updating camera context…');
+    setPhaseSync('thinking');
+    void startWebRtcLive();
+  }, [cleanupWebRtc, clearTimersAndRec, setPhaseSync, startWebRtcLive]);
+
   useEffect(() => {
     return () => {
       activeRef.current = false;
@@ -1367,5 +1392,6 @@ export function useLiveVoiceConversation({
     replayBlockedAudio,
     speakText,
     sendLiveText,
+    restartLiveWithFreshContext,
   };
 }

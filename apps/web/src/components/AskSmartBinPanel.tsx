@@ -17,11 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthMeResponse, Site, WasteStream } from '@veriwaste/contracts';
-import { apiClient } from '../api/client';
+import { apiClient, type CameraVisionResult, type DetectedLocationContext } from '../api/client';
 import { cancelLiveAudio, speakAssistantText, unlockLiveAudio } from '../assistant/liveAudioPlayer';
 import { useLiveVoiceConversation, type LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { useSpeechDictation } from '../assistant/useSpeechDictation';
 import type { Locale } from '../i18n/translations';
+import { extractLiveCaptureAutoFill, type LiveAutoFillCommand } from '../utils/liveAutoFill';
 import {
   findMatchingSiteBins,
   formatSortingComparisonCopy,
@@ -58,12 +59,16 @@ interface AskSmartBinPanelProps {
   sites: Site[];
   selectedSiteId: string;
   autoStartLiveNonce?: number;
+  latestVision?: CameraVisionResult | null;
+  detectedLocation?: DetectedLocationContext | null;
+  cameraLiveActive?: boolean;
+  onRequestCameraScan?: () => void;
+  onLiveAutoFill?: (cmd: Omit<LiveAutoFillCommand, 'nonce'>) => void;
   onLivePhaseChange?: (phase: LiveVoicePhase) => void;
   onOpen?: () => void;
   onClose: () => void;
   onSelectSiteId: (siteId: string) => void;
   onSelectTab: (tab: PrimaryTabId) => void;
-  onOpenOfflineQueue?: () => void;
 }
 
 function nowTimeLabel(): string {
@@ -279,12 +284,16 @@ export function AskSmartBinPanel({
   sites,
   selectedSiteId,
   autoStartLiveNonce = 0,
+  latestVision = null,
+  detectedLocation = null,
+  cameraLiveActive = false,
+  onRequestCameraScan,
+  onLiveAutoFill,
   onLivePhaseChange,
   onOpen,
   onClose,
   onSelectSiteId,
   onSelectTab,
-  onOpenOfflineQueue,
 }: AskSmartBinPanelProps) {
   const [entries, setEntries] = useState<AskSmartBinEntry[]>(() => [
     {
@@ -305,6 +314,11 @@ export function AskSmartBinPanel({
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const entriesRef = useRef<AskSmartBinEntry[]>(entries);
   entriesRef.current = entries;
+  const latestVisionRef = useRef<CameraVisionResult | null>(latestVision);
+  latestVisionRef.current = latestVision;
+  const detectedLocationRef = useRef<DetectedLocationContext | null>(detectedLocation);
+  detectedLocationRef.current = detectedLocation;
+  const lastVisionAnalyzedAtRef = useRef<string | null>(latestVision?.analyzed_at ?? null);
 
   const activeSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null;
 
@@ -319,10 +333,12 @@ export function AskSmartBinPanel({
       onSelectSiteId(mentionedSite.id);
     }
     const nav = detectNavigationTarget(norm);
-    if (nav.openQueue && onOpenOfflineQueue) {
-      onOpenOfflineQueue();
-    } else if (nav.tab && nav.pureNav) {
+    if (nav.tab && nav.pureNav) {
       onSelectTab(nav.tab);
+    }
+    const autoFill = extractLiveCaptureAutoFill(rawText, activeSite);
+    if (autoFill) {
+      onLiveAutoFill?.(autoFill);
     }
   }
 
@@ -351,9 +367,7 @@ export function AskSmartBinPanel({
     }
 
     if (evaluated.handled && evaluated.text) {
-      if (evaluated.openQueue && onOpenOfflineQueue) {
-        onOpenOfflineQueue();
-      } else if (evaluated.navigateTab) {
+      if (evaluated.navigateTab) {
         onSelectTab(evaluated.navigateTab);
       }
       appendEntry({
@@ -489,6 +503,8 @@ export function AskSmartBinPanel({
     selectedAuditId: null,
     getRecentHistory: () =>
       entriesRef.current.slice(-6).map((e) => ({ role: e.role, text: e.text })),
+    getCameraVision: () => latestVisionRef.current,
+    getDetectedLocation: () => detectedLocationRef.current,
     createWebRtcSession: (params) => apiClient.createLiveVoiceSession(params),
     endWebRtcSession: (sessionId) => apiClient.endLiveVoiceSession(sessionId),
     synthesizeSpeech: (text, loc) => apiClient.synthesizeAskSpeech(text, loc),
@@ -506,6 +522,23 @@ export function AskSmartBinPanel({
     onAssistantLiveDone: (responseId, fullText) =>
       upsertStreamEntry(`live-${responseId}`, 'assistant', fullText, true),
   });
+
+  useEffect(() => {
+    if (!latestVision || latestVision.analyzed_at === lastVisionAnalyzedAtRef.current) return;
+    lastVisionAnalyzedAtRef.current = latestVision.analyzed_at;
+    if (live.active && live.transport === 'webrtc') {
+      appendEntry({
+        id: `vision-${Date.now()}`,
+        role: 'assistant',
+        text: `Camera sees: ${latestVision.detected_item} (${latestVision.visible_bin_stream} bin) -> ${latestVision.action_instruction}`,
+        time: 'CAMERA',
+        pathLabel: 'AI Vision + LIVE Bridge',
+        sourceUrl: latestVision.source_url ?? undefined,
+        sourceLabel: latestVision.source_label ?? undefined,
+      });
+      live.restartLiveWithFreshContext();
+    }
+  }, [latestVision, live]);
 
   useEffect(() => {
     onLivePhaseChange?.(live.phase);
@@ -808,7 +841,25 @@ export function AskSmartBinPanel({
 
             {live.error && <div className="vw-alert-warn">{live.error}</div>}
 
+            {latestVision && (
+              <div className="vw-ask-path" data-testid="ask-live-camera-context">
+                <span>
+                  Camera sees: {latestVision.detected_item} → {latestVision.recommended_bin}
+                </span>
+              </div>
+            )}
+
             <div className="vw-live-controls">
+              {cameraLiveActive && onRequestCameraScan && (
+                <button
+                  type="button"
+                  className="vw-btn vw-btn-xs vw-btn-primary"
+                  onClick={onRequestCameraScan}
+                  data-testid="ask-live-scan-camera-btn"
+                >
+                  Show Camera to LIVE
+                </button>
+              )}
               {live.audioBlockedText && (
                 <button
                   type="button"
@@ -982,8 +1033,7 @@ export function AskSmartBinPanel({
                           type="button"
                           className="vw-btn vw-btn-xs vw-btn-secondary"
                           onClick={() => {
-                            if (act.openQueue && onOpenOfflineQueue) onOpenOfflineQueue();
-                            else if (act.tab) onSelectTab(act.tab);
+                            if (act.tab) onSelectTab(act.tab);
                           }}
                         >
                           {act.label}

@@ -94,8 +94,8 @@ const OAK_SITE: Site = {
   postal_code: '94612',
 };
 
-describe('SmartBin P0 UI views & RBAC rendering', () => {
-  it('renders SmartBinCaptureView with empty item selection by default (no auto-comparison against binStream)', () => {
+describe('SmartBin Camera-First & RBAC rendering', () => {
+  it('renders SmartBinCaptureView with Live Camera AI Scanner Hero FIRST and zero On device clutter', () => {
     const html = renderToStaticMarkup(
       createElement(SmartBinCaptureView, {
         session: ADMIN_SESSION,
@@ -105,23 +105,25 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
         onSelectSiteId: () => {},
         browserOnline: true,
         onQueueCountChange: () => {},
+        onStartLiveWithCamera: () => {},
       })
     );
 
-    expect(html).toContain('Which bin?');
+    expect(html).toContain('smartbin-camera-hero');
+    expect(html).toContain('Live Camera AI Scanner');
+    expect(html).toContain('Start Live Camera');
+    expect(html).toContain('Take / Upload Photo');
+    expect(html).toContain('camera-hero-live-btn');
     expect(html).toContain('San Francisco, CA');
-    expect(html).toContain('Empty glass bottle');
-    expect(html).toContain('Greasy pizza box');
-    expect(html).toContain('Select an item above to check which San Francisco bin applies.');
-    // Ensure comparison message does not fire before explicit user selection
-    expect(html).not.toContain('Move this item from');
-    expect(html).not.toContain('Correct bin —');
+    // Offline clutter must be gone when online with 0 queued captures
+    expect(html).not.toContain('On device (0)');
+    expect(html).not.toContain('Synced');
     // Ensure no invoice/contract strings leaked into SmartBinCaptureView
     expect(html).not.toContain('invoice_pdf');
     expect(html).not.toContain('Trigger Deterministic Audit');
   });
 
-  it('shows unsupported site guidance when active site is outside San Francisco', () => {
+  it('renders Non-SF badge on Oakland site without guessing SF rules', () => {
     const html = renderToStaticMarkup(
       createElement(SmartBinCaptureView, {
         session: ADMIN_SESSION,
@@ -134,7 +136,7 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
       })
     );
 
-    expect(html).toContain('No verified guidance for this site');
+    expect(html).toContain('Oakland, CA · Non-SF');
     expect(html).not.toContain('Use the blue recycling bin');
   });
 
@@ -263,13 +265,12 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
         session: ADMIN_SESSION,
         activeTab: 'capture',
         onSelectTab: () => {},
-        onOpenQueue: () => {},
         theme: 'light',
         onToggleTheme: () => {},
         healthReady: sharedHealth,
         healthError: null,
         browserOnline: true,
-        pendingQueueCount: 1,
+        pendingQueueCount: 0,
         openTaskCount: 2,
         demoPresenterEnabled: true,
         demoPersona: 'worker',
@@ -280,6 +281,7 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
     expect(sidebarHtml).toContain('SmartBin');
     expect(sidebarHtml).toContain('Sort &amp; Capture');
     expect(sidebarHtml).toContain('Supervisor Review');
+    expect(sidebarHtml).not.toContain('On-device queue');
     expect(sidebarHtml).toContain('Worker');
     expect(sidebarHtml).toContain('Supervisor');
 
@@ -291,13 +293,30 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
         sites: [SF_SITE],
         selectedSiteId: SF_SITE_ID,
         onRequestSiteChange: () => {},
+        detectedLocation: {
+          source: 'gps',
+          latitude: 37.7897,
+          longitude: -122.3942,
+          city: 'San Francisco',
+          state: 'CA',
+          country: 'US',
+          is_san_francisco: true,
+          nearest_site_id: SF_SITE_ID,
+          nearest_site_name: 'Bayfront Cafe · SF',
+          distance_km: 0.1,
+          auto_matched_site: true,
+          jurisdiction_label: 'San Francisco, CA · SF Rules Active',
+          detected_at: '2026-12-05T23:00:00Z',
+        },
+        locationMode: 'auto',
+        onRefreshGps: () => {},
         locale: 'en',
         theme: 'light',
         onToggleTheme: () => {},
         healthReady: sharedHealth,
         healthError: null,
         browserOnline: true,
-        pendingQueueCount: 1,
+        pendingQueueCount: 0,
         openTaskCount: 2,
         demoPresenterEnabled: true,
         demoPersona: 'worker',
@@ -309,7 +328,9 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
         onLogout: () => {},
       })
     );
-    expect(topHtml).toContain('global-site-select');
+    expect(topHtml).toContain('auto-location-pill');
+    expect(topHtml).toContain('GPS');
+    expect(topHtml).not.toContain('global-site-select');
     expect(topHtml).toContain('strip-live-btn');
     expect(topHtml).toContain('open-ask-panel-btn');
     expect(topHtml).toContain('SF Rules');

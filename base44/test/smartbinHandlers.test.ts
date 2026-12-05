@@ -9,6 +9,7 @@ import { handleOpsAgentsRequest } from '../functions/vw-ops-agents/handler';
 const ORG_ID = '10000000-0000-4000-8000-000000000101';
 const SITE_SF_1 = '10000000-0000-4000-8000-000000000201';
 const SITE_SF_2 = '10000000-0000-4000-8000-000000000202';
+const SITE_OAK = '10000000-0000-4000-8000-000000000203';
 const ADMIN_ID = '10000000-0000-4000-8000-000000000300';
 const WORKER_ID = '10000000-0000-4000-8000-000000000302';
 const SUP_ID = '10000000-0000-4000-8000-000000000303';
@@ -92,7 +93,7 @@ function setupSmartBinMock() {
       org_slug: 'org_smartbin_sf',
       org_name: 'SmartBin SF Pilot',
       veriwaste_role: 'admin_smartwaste',
-      site_ids: [SITE_SF_1, SITE_SF_2],
+      site_ids: [SITE_SF_1, SITE_SF_2, SITE_OAK],
       active: true,
     },
     {
@@ -116,7 +117,7 @@ function setupSmartBinMock() {
       org_slug: 'org_smartbin_sf',
       org_name: 'SmartBin SF Pilot',
       veriwaste_role: 'zwf_partner',
-      site_ids: [SITE_SF_1, SITE_SF_2],
+      site_ids: [SITE_SF_1, SITE_SF_2, SITE_OAK],
       active: true,
     },
     {
@@ -431,6 +432,16 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
         sdp: 'v=0\r\noffer\r\n',
         mcp_profile_id: '6b12f9a07e7914de2426f670',
         selected_site_id: SITE_SF_1,
+        camera_vision: {
+          detected_item: 'Empty green glass bottle',
+          visible_bin_stream: 'compost',
+          recommended_bin: 'recycling',
+          matched_bin_id: 'BIN-C1',
+          is_wrong_bin: true,
+          fill_band: '25_50',
+          material_codes: ['CONTAM_GLASS_IN_COMPOST'],
+          action_instruction: 'Move glass bottle to blue recycling bin.',
+        },
       }),
       mock.client
     );
@@ -447,25 +458,13 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     const instructions = String(createCalls[0]!.voiceInstructions ?? '');
     const agentInstructions = String(createCalls[0]!.agentInstructions ?? '');
     expect(instructions).toContain('Bayfront Cafe · SF');
+    expect(instructions).toContain('LIVE CAMERA VISION SNAPSHOT');
+    expect(instructions).toContain('Empty green glass bottle');
     expect(instructions).toContain('NEVER delegate');
     expect(instructions).not.toContain('SoMa Test Kitchen · SF');
     expect(agentInstructions).toContain('Do not call tools');
 
-    const endRes = await handleOpsAgentsRequest(
-      makeJsonReq({ action: 'end_live_voice_session', session_id: 'sb-live-sess-1' }),
-      mock.client
-    );
-    expect(endRes.status).toBe(200);
-    expect(endedSessionIds).toContain('sb-live-sess-1');
-
-    const llmRes = await handleOpsAgentsRequest(
-      makeJsonReq({ action: 'ask_assistant_llm', prompt: 'Where does glass go?' }),
-      mock.client
-    );
-    expect(llmRes.status).toBe(200);
-    const llmJson = await llmRes.json();
-    expect(llmJson.text).toContain('blue recycling bin');
-
+    // Camera vision analyzes frame, enforces SF rules, enforces RBAC 403, and abstains outside SF
     const origFetch = globalThis.fetch;
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -475,9 +474,169 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
           headers: { 'Content-Type': 'audio/mpeg' },
         });
       }
+      if (url.startsWith('https://gateway.mock.local/chat/completions')) {
+        return new Response(
+          JSON.stringify({
+            model: 'gemini-3.8-flash',
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    detected_item: 'Empty glass bottle',
+                    matched_sf_rule_id: 'empty_glass_bottle',
+                    visible_bin_stream: 'compost',
+                    recommended_bin: 'recycling',
+                    fill_band: '25_50',
+                    quality_status: 'ok',
+                    material_codes: ['GLASS_BOTTLE_CLEAN'],
+                    confidence: 0.94,
+                    headline: 'Glass bottle in compost',
+                    action_instruction: 'Move to blue recycling.',
+                    spoken_feedback: 'Move glass bottle to blue recycling.',
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
       throw new Error(`Unexpected fetch: ${url}`);
     }) as typeof fetch;
     try {
+      const deniedVisionRes = await handleOpsAgentsRequest(
+        makeJsonReq({
+          action: 'analyze_camera_frame',
+          site_id: SITE_SF_2,
+          image_base64: 'dGVzdA==',
+        }),
+        mock.client
+      );
+      expect(deniedVisionRes.status).toBe(403);
+
+      const sfVisionRes = await handleOpsAgentsRequest(
+        makeJsonReq({
+          action: 'analyze_camera_frame',
+          site_id: SITE_SF_1,
+          image_base64: 'data:image/jpeg;base64,dGVzdA==',
+        }),
+        mock.client
+      );
+      expect(sfVisionRes.status).toBe(200);
+      const sfVision = await sfVisionRes.json();
+      expect(sfVision.recommended_bin).toBe('recycling');
+      expect(sfVision.is_wrong_bin).toBe(true);
+      expect(sfVision.material_codes).toEqual(['CONTAM_GLASS_IN_COMPOST']);
+      expect(sfVision.matched_bin_id).toBe('BIN-C1');
+      expect(sfVision.source_url).toBe('https://www.sfenvironment.org/sfrecycles/item/glass-bottles-empty');
+
+      mock.setCurrentUser({ id: ADMIN_ID, email: 'admin@smartbin.local', role: 'admin' });
+      await mock.client.asServiceRole.entities.Site.create({
+        vw_id: SITE_OAK,
+        org_id: ORG_ID,
+        vendor_account_number: 'SB-OAK-001',
+        vendor_name: 'WM Alameda',
+        name: 'Oakland Depot · Non-SF',
+        address_line1: '1200 Broadway',
+        city: 'Oakland',
+        state: 'CA',
+        postal_code: '94612',
+        customer_class: 'commercial',
+        has_compactor: false,
+        bins_config: [
+          { bin_id: 'BIN-OAK-R1', stream: 'recycling', bin_count: 1, bin_capacity_cy: 4, pickups_per_week: 2, has_compactor: false },
+        ],
+        service_config: { weekend_service: false, excess_cardboard_basis: 'ceil_8cuft', service_days: ['Mon'] },
+        effective_from: '2026-01-01',
+      });
+      const oakVisionRes = await handleOpsAgentsRequest(
+        makeJsonReq({
+          action: 'analyze_camera_frame',
+          site_id: SITE_OAK,
+          image_base64: 'dGVzdA==',
+        }),
+        mock.client
+      );
+      expect(oakVisionRes.status).toBe(200);
+      const oakVision = await oakVisionRes.json();
+      expect(oakVision.recommended_bin).toBe('abstain');
+      expect(oakVision.abstained).toBe(true);
+      expect(oakVision.source_url).toBeNull();
+
+      // When GPS detected_location is outside SF (e.g., Santa Monica), abstain even on SF site
+      const smOverrideVisionRes = await handleOpsAgentsRequest(
+        makeJsonReq({
+          action: 'analyze_camera_frame',
+          site_id: SITE_SF_1,
+          image_base64: 'dGVzdA==',
+          detected_location: {
+            source: 'gps',
+            city: 'Santa Monica',
+            state: 'CA',
+            is_san_francisco: false,
+          },
+        }),
+        mock.client
+      );
+      expect(smOverrideVisionRes.status).toBe(200);
+      const smVision = await smOverrideVisionRes.json();
+      expect(smVision.recommended_bin).toBe('abstain');
+      expect(smVision.abstained).toBe(true);
+      expect(smVision.headline).toContain('Unverified city');
+
+      // Test resolve_location_context (SF auto-match vs Santa Monica out-of-area)
+      const sfGpsRes = await handleOpsAgentsRequest(
+        makeJsonReq({
+          action: 'resolve_location_context',
+          latitude: 37.7897,
+          longitude: -122.3942,
+        }),
+        mock.client
+      );
+      expect(sfGpsRes.status).toBe(200);
+      const sfGps = await sfGpsRes.json();
+      expect(sfGps.is_san_francisco).toBe(true);
+      expect(sfGps.auto_matched_site).toBe(true);
+      expect(sfGps.nearest_site_id).toBe(SITE_SF_1);
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            address: { city: 'Santa Monica', 'ISO3166-2-lvl4': 'US-CA', country_code: 'us' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )) as typeof fetch;
+      const smGpsRes = await handleOpsAgentsRequest(
+        makeJsonReq({
+          action: 'resolve_location_context',
+          latitude: 34.0195,
+          longitude: -118.4912,
+        }),
+        mock.client
+      );
+      expect(smGpsRes.status).toBe(200);
+      const smGps = await smGpsRes.json();
+      expect(smGps.city).toBe('Santa Monica');
+      expect(smGps.state).toBe('CA');
+      expect(smGps.is_san_francisco).toBe(false);
+      expect(smGps.auto_matched_site).toBe(false);
+
+      mock.setCurrentUser({ id: WORKER_ID, email: 'worker@smartbin.local', role: 'user' });
+      const endRes = await handleOpsAgentsRequest(
+        makeJsonReq({ action: 'end_live_voice_session', session_id: 'sb-live-sess-1' }),
+        mock.client
+      );
+      expect(endRes.status).toBe(200);
+      expect(endedSessionIds).toContain('sb-live-sess-1');
+
+      const llmRes = await handleOpsAgentsRequest(
+        makeJsonReq({ action: 'ask_assistant_llm', prompt: 'Where does glass go?' }),
+        mock.client
+      );
+      expect(llmRes.status).toBe(200);
+      const llmJson = await llmRes.json();
+      expect(llmJson.text).toContain('blue recycling bin');
+
       const ttsRes = await handleOpsAgentsRequest(
         makeJsonReq({ action: 'ask_assistant_tts', text: 'Use blue recycling.', locale: 'en' }),
         mock.client

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   canCaptureEvidence,
   canViewFinancials,
@@ -7,9 +7,10 @@ import {
   type HealthReadyResponse,
   type Site,
 } from '@veriwaste/contracts';
-import { apiClient, ApiClientError } from './api/client';
+import { apiClient, ApiClientError, type CameraVisionResult, type DetectedLocationContext } from './api/client';
 import { unlockLiveAudio } from './assistant/liveAudioPlayer';
 import type { LiveVoicePhase } from './assistant/useLiveVoiceConversation';
+import type { LiveAutoFillCommand } from './utils/liveAutoFill';
 import { AiStatusStrip, type AiStripStatus } from './components/AiStatusStrip';
 import { AskSmartBinPanel } from './components/AskSmartBinPanel';
 import { BottomActionBar } from './components/BottomActionBar';
@@ -41,10 +42,10 @@ export function App() {
   const [activeTab, setActiveTab] = useState<PrimaryTabId>('capture');
   const [sites, setSites] = useState<Site[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState<string>('');
-  const [captureNavRequest, setCaptureNavRequest] = useState<{
-    tab: 'capture' | 'queue';
-    nonce: number;
-  } | null>(null);
+  const [detectedLocation, setDetectedLocation] = useState<DetectedLocationContext | null>(null);
+  const [locationMode, setLocationMode] = useState<'auto' | 'manual'>('auto');
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [evidenceRefreshNonce, setEvidenceRefreshNonce] = useState(0);
 
   const [demoPresenterStatus, setDemoPresenterStatus] = useState<DemoPresenterStatus | null>(null);
@@ -67,6 +68,10 @@ export function App() {
   const [askOpen, setAskOpen] = useState(false);
   const [askAutoLiveNonce, setAskAutoLiveNonce] = useState(0);
   const [livePhase, setLivePhase] = useState<LiveVoicePhase>('off');
+  const [latestVision, setLatestVision] = useState<CameraVisionResult | null>(null);
+  const [cameraLiveActive, setCameraLiveActive] = useState(false);
+  const [cameraScanRequestNonce, setCameraScanRequestNonce] = useState(0);
+  const [liveAutoFillCommand, setLiveAutoFillCommand] = useState<LiveAutoFillCommand | null>(null);
 
   const [aiStatus, setAiStatus] = useState<AiStripStatus>({
     state: 'idle',
@@ -203,6 +208,61 @@ export function App() {
     };
   }, [session?.org.id, session?.user.id, session?.role]);
 
+  // Auto-detect working location from browser GPS when authorized sites load
+  const detectLocationFromGps = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('GPS geolocation unavailable on this browser.');
+      return;
+    }
+    setLocatingGps(true);
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        void apiClient
+          .resolveLocationContext({ latitude: lat, longitude: lng })
+          .then((loc) => {
+            setDetectedLocation(loc);
+            setLocationMode('auto');
+            setLocationError(null);
+            if (loc.auto_matched_site && loc.nearest_site_id) {
+              setSelectedSiteId((prev) =>
+                unsavedFlowLabel ? prev : loc.nearest_site_id!
+              );
+            }
+          })
+          .catch((err) => {
+            setLocationError(
+              err instanceof Error ? err.message : 'Unable to resolve GPS area.'
+            );
+          })
+          .finally(() => {
+            setLocatingGps(false);
+          });
+      },
+      (err) => {
+        setLocatingGps(false);
+        setLocationError(
+          err?.message || 'Enable location access to auto-detect your area.'
+        );
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 }
+    );
+  }, [unsavedFlowLabel]);
+
+  const gpsAutoInitRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!session || sites.length === 0) {
+      gpsAutoInitRef.current = null;
+      return;
+    }
+    const key = `${session.user.id}:${sites.length}`;
+    if (gpsAutoInitRef.current === key) return;
+    gpsAutoInitRef.current = key;
+    detectLocationFromGps();
+  }, [session?.user.id, sites.length, detectLocationFromGps]);
+
   // Load site-scoped open corrective actions count
   useEffect(() => {
     if (!session || !selectedSiteId) {
@@ -304,8 +364,16 @@ export function App() {
         titleEn: 'Switch Site',
         confirmEn: 'Switch Site',
       },
-      () => setSelectedSiteId(nextSiteId)
+      () => {
+        setLocationMode('manual');
+        setSelectedSiteId(nextSiteId);
+      }
     );
+  }
+
+  function handleUseAutoLocation() {
+    setLocationMode('auto');
+    detectLocationFromGps();
   }
 
   async function handleLogout() {
@@ -353,6 +421,7 @@ export function App() {
   }
 
   const t = TRANSLATIONS[locale];
+  const activeGpsLocation = locationMode === 'auto' ? detectedLocation : null;
   const demoPresenterEnabled = Boolean(
     demoPresenterStatus?.enabled &&
       canCaptureEvidence(session.role) &&
@@ -365,10 +434,6 @@ export function App() {
         session={session}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        onOpenQueue={() => {
-          setActiveTab('capture');
-          setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
-        }}
         theme={theme}
         onToggleTheme={toggleTheme}
         healthReady={healthReady}
@@ -390,6 +455,11 @@ export function App() {
           sites={sites}
           selectedSiteId={selectedSiteId}
           onRequestSiteChange={handleRequestSiteChange}
+          detectedLocation={activeGpsLocation}
+          locationMode={locationMode}
+          locatingGps={locatingGps}
+          locationError={locationError}
+          onRefreshGps={handleUseAutoLocation}
           locale={locale}
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -440,12 +510,30 @@ export function App() {
                 sites={sites}
                 selectedSiteId={selectedSiteId}
                 onSelectSiteId={handleRequestSiteChange}
+                detectedLocation={activeGpsLocation}
+                locationMode={locationMode}
+                locatingGps={locatingGps}
+                onRefreshGps={handleUseAutoLocation}
                 browserOnline={browserOnline}
-                navigationRequest={captureNavRequest}
                 onQueueCountChange={setPendingQueueCount}
                 onEvidenceConfirmed={() => setEvidenceRefreshNonce((n) => n + 1)}
                 onUnsavedChange={setUnsavedFlowLabel}
                 onAiStatus={reportAiStatus}
+                latestVision={latestVision}
+                onVisionResult={setLatestVision}
+                onCameraLiveActiveChange={setCameraLiveActive}
+                liveActive={
+                  livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking'
+                }
+                liveAutoFillCommand={liveAutoFillCommand}
+                cameraScanRequestNonce={cameraScanRequestNonce}
+                onStartLiveWithCamera={(vision) => {
+                  if (vision !== undefined) setLatestVision(vision);
+                  setAskOpen(true);
+                  if (livePhase === 'off' || livePhase === 'error') {
+                    setAskAutoLiveNonce((n) => n + 1);
+                  }
+                }}
               />
             )}
 
@@ -470,15 +558,25 @@ export function App() {
             sites={sites}
             selectedSiteId={selectedSiteId}
             autoStartLiveNonce={askAutoLiveNonce}
+            latestVision={latestVision}
+            detectedLocation={activeGpsLocation}
+            cameraLiveActive={cameraLiveActive}
+            onRequestCameraScan={() => {
+              setActiveTab('capture');
+              setCameraScanRequestNonce((n) => n + 1);
+            }}
+            onLiveAutoFill={(cmd) => {
+              setActiveTab('capture');
+              setLiveAutoFillCommand((prev) => ({
+                ...cmd,
+                nonce: (prev?.nonce ?? 0) + 1,
+              }));
+            }}
             onLivePhaseChange={setLivePhase}
             onOpen={() => setAskOpen(true)}
             onClose={() => setAskOpen(false)}
             onSelectSiteId={handleRequestSiteChange}
             onSelectTab={handleSelectTab}
-            onOpenOfflineQueue={() => {
-              setActiveTab('capture');
-              setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
-            }}
           />
         </div>
 

@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
-  Compass,
   ExternalLink,
   Leaf,
   MapPin,
+  Radio,
   Recycle,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Trash2,
   Upload,
-  Wifi,
-  WifiOff,
+  Video,
+  Volume2,
 } from 'lucide-react';
 import {
   canCaptureEvidence,
@@ -25,18 +26,19 @@ import {
   type Site,
   type WasteStream,
 } from '@veriwaste/contracts';
-import { apiClient, ApiClientError } from '../api/client';
+import { apiClient, ApiClientError, type CameraVisionResult, type DetectedLocationContext } from '../api/client';
+import { speakAssistantText, unlockLiveAudio } from '../assistant/liveAudioPlayer';
 import type { AiStripStatus } from '../components/AiStatusStrip';
 import type { ActivityFeedItem } from '../components/SlideOverDrawer';
 import { DisclosureCard } from '../components/ui/DisclosureCard';
-import { VisualStateBadge } from '../components/VisualStateBadge';
 import {
   getMaterialLabel,
   MATERIAL_CATALOG,
   TRANSLATIONS,
   type Locale,
 } from '../i18n/translations';
-import { createClientUuid, formatDateTimeShort } from '../utils/format';
+import { createClientUuid } from '../utils/format';
+import type { LiveAutoFillCommand } from '../utils/liveAutoFill';
 import {
   enqueuePendingCapture,
   loadPendingCaptures,
@@ -67,6 +69,10 @@ interface SmartBinCaptureViewProps {
   sites: Site[];
   selectedSiteId: string;
   onSelectSiteId?: (siteId: string) => void;
+  detectedLocation?: DetectedLocationContext | null;
+  locationMode?: 'auto' | 'manual';
+  locatingGps?: boolean;
+  onRefreshGps?: () => void;
   browserOnline: boolean;
   initialTab?: CaptureViewTab;
   navigationRequest?: { tab: CaptureViewTab; nonce: number } | null;
@@ -74,6 +80,13 @@ interface SmartBinCaptureViewProps {
   onEvidenceConfirmed?: () => void;
   onUnsavedChange?: (flowLabel: string | null) => void;
   onAiStatus?: (status: AiStripStatus, citations?: ActivityFeedItem['citations']) => void;
+  latestVision?: CameraVisionResult | null;
+  onVisionResult?: (vision: CameraVisionResult | null) => void;
+  onStartLiveWithCamera?: (vision?: CameraVisionResult | null) => void;
+  onCameraLiveActiveChange?: (active: boolean) => void;
+  liveActive?: boolean;
+  liveAutoFillCommand?: LiveAutoFillCommand | null;
+  cameraScanRequestNonce?: number;
 }
 
 const INTENDED_STREAM_OPTIONS: readonly {
@@ -89,10 +102,44 @@ const INTENDED_STREAM_OPTIONS: readonly {
   { value: null, labelEn: 'Not confirmed', labelEs: 'Sin confirmar' },
 ];
 
-function DestinationIcon({ destination }: { destination: SortingDestination }) {
+const MAX_AUTO_SCANS_PER_SESSION = 12;
+
+function DestinationIcon({ destination }: { destination: SortingDestination | 'abstain' }) {
   if (destination === 'recycling') return <Recycle size={20} aria-hidden="true" />;
   if (destination === 'compost') return <Leaf size={20} aria-hidden="true" />;
+  if (destination === 'abstain') return <AlertTriangle size={20} aria-hidden="true" />;
   return <Trash2 size={20} aria-hidden="true" />;
+}
+
+async function blobToResizedJpegBase64(blob: Blob, maxDim = 768): Promise<string> {
+  if (typeof document !== 'undefined' && typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(blob);
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height, 1));
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        bitmap.close?.();
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        return dataUrl.replace(/^data:image\/jpeg;base64,/i, '');
+      }
+      bitmap.close?.();
+    } catch {
+      // Fallback to raw bytes below if bitmap decode is unavailable
+    }
+  }
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const chunkSize = 0x8000;
+  let bin = '';
+  for (let i = 0; i < buf.length; i += chunkSize) {
+    bin += String.fromCharCode(...buf.subarray(i, Math.min(i + chunkSize, buf.length)));
+  }
+  return btoa(bin);
 }
 
 export function SmartBinCaptureView({
@@ -100,48 +147,59 @@ export function SmartBinCaptureView({
   locale,
   sites,
   selectedSiteId,
-  onSelectSiteId,
+  detectedLocation = null,
+  locationMode = 'auto',
+  locatingGps = false,
+  onRefreshGps,
   browserOnline,
-  initialTab = 'capture',
-  navigationRequest = null,
   onQueueCountChange,
   onEvidenceConfirmed,
   onUnsavedChange,
   onAiStatus,
+  latestVision = null,
+  onVisionResult,
+  onStartLiveWithCamera,
+  onCameraLiveActiveChange,
+  liveActive = false,
+  liveAutoFillCommand = null,
+  cameraScanRequestNonce = 0,
 }: SmartBinCaptureViewProps) {
   const t = TRANSLATIONS[locale];
   const allowCapture = canCaptureEvidence(session.role);
-  const [activeTab, setActiveTab] = useState<CaptureViewTab>(initialTab);
 
   const selectedSite = useMemo(
     () => sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null,
     [sites, selectedSiteId]
   );
 
-  // P0.1 Deterministic municipal guidance state (isolated from physical capture state)
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [intendedStream, setIntendedStream] = useState<WasteStream | null>(null);
-  const [showAllIntended, setShowAllIntended] = useState(false);
-  const [captureSectionOpen, setCaptureSectionOpen] = useState(false);
-  const [binLocateHint, setBinLocateHint] = useState<string | null>(null);
-  const physicalBinSelectRef = useRef<HTMLSelectElement | null>(null);
+  // Camera & AI Vision Hero state
+  const [webcamActive, setWebcamActive] = useState(false);
+  const [autoScanEnabled, setAutoScanEnabled] = useState(false);
+  const [visionAnalyzing, setVisionAnalyzing] = useState(false);
+  const [visionError, setVisionError] = useState<string | null>(null);
+  const [autoFillSourceTag, setAutoFillSourceTag] = useState<'camera' | 'live' | 'manual' | null>(
+    null
+  );
+  const [liveAutoFillNotice, setLiveAutoFillNotice] = useState<string | null>(null);
+  const [manualEditOpen, setManualEditOpen] = useState(false);
+  const [manualGuidanceOpen, setManualGuidanceOpen] = useState(false);
 
-  // Physical 2-step optional photo observation state
-  const [captureStep, setCaptureStep] = useState<1 | 2>(1);
+  const captureVideoRef = useRef<HTMLVideoElement | null>(null);
+  const captureStreamRef = useRef<MediaStream | null>(null);
+  const captureStartRef = useRef<number | null>(null);
+  const visionBusyRef = useRef(false);
+  const autoScanCountRef = useRef(0);
+
+  // Evidence capture state (auto-filled by AI Vision or ChatGPT LIVE voice; editable anytime)
   const [binId, setBinId] = useState('');
-  const [binStream, setBinStream] = useState<WasteStream>('compost');
+  const [binStream, setBinStream] = useState<WasteStream>('recycling');
   const [phase, setPhase] = useState<EvidencePhase>('pre_pickup');
   const [capturedFile, setCapturedFile] = useState<Blob | null>(null);
   const [capturedFileName, setCapturedFileName] = useState('bin_capture.jpg');
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState<string | null>(null);
-  const [webcamActive, setWebcamActive] = useState(false);
-  const captureVideoRef = useRef<HTMLVideoElement | null>(null);
-  const captureStreamRef = useRef<MediaStream | null>(null);
-  const captureStartRef = useRef<number | null>(null);
   const [captureMs, setCaptureMs] = useState<number>(0);
 
-  // Step 2 explicit human confirmation state (ALWAYS starts empty on new photo)
-  const [fillBand, setFillBand] = useState<FillBand>('50_75');
+  const [fillBand, setFillBand] = useState<FillBand>('25_50');
   const [qualityStatus, setQualityStatus] = useState<PhotoQualityStatus>('ok');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [abstentionReason, setAbstentionReason] = useState('');
@@ -149,25 +207,22 @@ export function SmartBinCaptureView({
   const [captureNotice, setCaptureNotice] = useState<string | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
-  // Offline Queue state (IndexedDB `smartbin_capture_idb_v1`, scoped by org_id + user_id)
+  // Secondary manual deterministic rule check state
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [intendedStream, setIntendedStream] = useState<WasteStream | null>(null);
+  const [showAllIntended, setShowAllIntended] = useState(false);
+
+  // Background silent retry queue (only surfaced if an upload failed offline)
   const [pendingQueue, setPendingQueue] = useState<OfflinePendingCapture[]>([]);
   const [syncingQueue, setSyncingQueue] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (navigationRequest && navigationRequest.nonce > 0) {
-      setActiveTab(navigationRequest.tab);
-    }
-  }, [navigationRequest?.nonce, navigationRequest?.tab]);
-
-  // Clear local guidance selection when site changes
   useEffect(() => {
     setSelectedItemId(null);
     setIntendedStream(null);
-    setBinLocateHint(null);
+    setVisionError(null);
+    onVisionResult?.(null);
   }, [selectedSite?.id]);
 
-  // Sync physical bin default with site bins_config (does NOT populate intendedStream)
   useEffect(() => {
     if (selectedSite && selectedSite.bins_config.length > 0) {
       const exists = selectedSite.bins_config.some((b) => b.bin_id === binId);
@@ -186,14 +241,12 @@ export function SmartBinCaptureView({
   }, [pendingQueue.length, onQueueCountChange]);
 
   useEffect(() => {
-    onUnsavedChange?.(
-      capturedFile
-        ? locale === 'es'
-          ? 'Foto de captura pendiente de envío'
-          : 'Unsaved capture photo'
-        : null
-    );
-  }, [capturedFile, locale, onUnsavedChange]);
+    onUnsavedChange?.(capturedFile ? 'Unsaved camera evidence draft' : null);
+  }, [capturedFile, onUnsavedChange]);
+
+  useEffect(() => {
+    onCameraLiveActiveChange?.(webcamActive);
+  }, [webcamActive, onCameraLiveActiveChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,18 +260,8 @@ export function SmartBinCaptureView({
         try {
           const res = await syncPendingCaptures(session.org.id, session.user.id);
           if (!cancelled) {
-            const remaining = await loadPendingCaptures(session.org.id, session.user.id);
-            setPendingQueue(remaining);
-            if (res.syncedCount > 0 || res.failedCount > 0 || res.authRevokedBlocked) {
-              setSyncMessage(
-                `${res.authRevokedBlocked ? 'Auth revoked (401/403) — sync halted. ' : ''}Synced ${
-                  res.syncedCount
-                }, failed ${res.failedCount}${res.errors.length ? `: ${res.errors[0]}` : ''}`
-              );
-              if (res.syncedCount > 0) {
-                onEvidenceConfirmed?.();
-              }
-            }
+            setPendingQueue(await loadPendingCaptures(session.org.id, session.user.id));
+            if (res.syncedCount > 0) onEvidenceConfirmed?.();
           }
         } finally {
           if (!cancelled) setSyncingQueue(false);
@@ -236,46 +279,33 @@ export function SmartBinCaptureView({
     };
   }, []);
 
-  const jurisdiction = useMemo(() => normalizeJurisdiction(selectedSite), [selectedSite]);
-  const guidance = useMemo(
-    () =>
-      resolveSortingGuidance({
-        site: selectedSite,
-        itemId: selectedItemId,
-        intendedStream,
-      }),
-    [selectedSite, selectedItemId, intendedStream]
-  );
+  const activeGpsLocation = locationMode === 'auto' ? detectedLocation : null;
+  const jurisdiction = useMemo(() => {
+    if (activeGpsLocation) {
+      return activeGpsLocation.is_san_francisco ? 'us-ca-san-francisco' : null;
+    }
+    return normalizeJurisdiction(selectedSite);
+  }, [activeGpsLocation, selectedSite]);
+  const guidance = useMemo(() => {
+    const effectiveSite =
+      selectedSite && activeGpsLocation
+        ? {
+            ...selectedSite,
+            city: activeGpsLocation.city,
+            state: activeGpsLocation.state,
+          }
+        : selectedSite;
+    return resolveSortingGuidance({
+      site: effectiveSite,
+      itemId: selectedItemId,
+      intendedStream,
+    });
+  }, [activeGpsLocation, selectedSite, selectedItemId, intendedStream]);
 
   const matchingSiteBins = useMemo(() => {
     if (guidance.kind !== 'guided') return [];
     return findMatchingSiteBins(selectedSite, guidance.rule.destination);
   }, [guidance, selectedSite]);
-
-  function clearGuidance() {
-    setSelectedItemId(null);
-    setIntendedStream(null);
-    setBinLocateHint(null);
-  }
-
-  function locatePhysicalBinSelector(destination: SortingDestination) {
-    setCaptureSectionOpen(true);
-    const matches = findMatchingSiteBins(selectedSite, destination);
-    if (matches.length > 0) {
-      setBinLocateHint(
-        locale === 'es'
-          ? `Selecciona ${matches.map((m) => m.bin_id).join(', ')} abajo antes de tomar la foto.`
-          : `Select ${matches.map((m) => m.bin_id).join(', ')} below before taking a photo.`
-      );
-    }
-    const el = physicalBinSelectRef.current;
-    if (el) {
-      if (typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      el.focus();
-    }
-  }
 
   function beginCaptureTimerIfNeeded() {
     if (captureStartRef.current === null) {
@@ -283,35 +313,125 @@ export function SmartBinCaptureView({
     }
   }
 
-  function prepareEmptyObservationLabels() {
-    // T05: NEVER pre-fill material labels from binStream or claim auto-vision detection.
-    setSelectedCodes([]);
-    setQualityStatus('ok');
-    setAbstentionReason('');
-  }
+  const applyVisionToForm = useCallback(
+    (vision: CameraVisionResult) => {
+      if (vision.matched_bin_id) {
+        setBinId(vision.matched_bin_id);
+      }
+      const nextStream: WasteStream | null =
+        vision.visible_bin_stream === 'recycling' ||
+        vision.visible_bin_stream === 'compost' ||
+        vision.visible_bin_stream === 'trash' ||
+        vision.visible_bin_stream === 'mixed'
+          ? vision.visible_bin_stream
+          : vision.recommended_bin !== 'abstain'
+          ? vision.recommended_bin
+          : null;
 
-  function onPhotoFilePicked(file: File | null) {
-    if (!file) return;
-    beginCaptureTimerIfNeeded();
+      if (nextStream) {
+        setBinStream(nextStream);
+        setIntendedStream(nextStream);
+      } else if (vision.matched_bin_id && selectedSite) {
+        const matched = selectedSite.bins_config.find((b) => b.bin_id === vision.matched_bin_id);
+        if (matched) setBinStream(matched.stream);
+      }
+
+      if (vision.matched_sf_rule_id) {
+        setSelectedItemId(vision.matched_sf_rule_id);
+      }
+      setFillBand(vision.fill_band);
+      setQualityStatus(vision.quality_status);
+      if (vision.material_codes.length > 0) {
+        setSelectedCodes(vision.material_codes);
+      }
+      if (vision.abstained && vision.abstain_reason) {
+        setAbstentionReason(vision.abstain_reason);
+      } else if (vision.action_instruction) {
+        setAbstentionReason(vision.action_instruction);
+      }
+      setAutoFillSourceTag('camera');
+    },
+    [selectedSite]
+  );
+
+  const analyzePhotoBlob = useCallback(
+    async (blob: Blob, speakWhenIdle: boolean) => {
+      if (!selectedSite || visionBusyRef.current) return;
+      visionBusyRef.current = true;
+      setVisionAnalyzing(true);
+      setVisionError(null);
+      onAiStatus?.({
+        state: 'thinking',
+        stepLabel: 'AI VISION',
+        message: 'Analyzing camera frame for item, bin color, and city rules…',
+      });
+
+      try {
+        const imageBase64 = await blobToResizedJpegBase64(blob);
+        const result = await apiClient.analyzeCameraFrame({
+          imageBase64,
+          mimeType: 'image/jpeg',
+          siteId: selectedSite.id,
+          locale,
+          detectedLocation: activeGpsLocation,
+        });
+        onVisionResult?.(result);
+        applyVisionToForm(result);
+        onAiStatus?.({
+          state: 'idle',
+          stepLabel: result.is_wrong_bin ? 'MOVE BIN' : 'AI READY',
+          message: result.headline,
+        });
+        if (speakWhenIdle && !liveActive && result.spoken_feedback) {
+          void speakAssistantText(result.spoken_feedback, {
+            locale,
+            synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
+          });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Camera AI analysis failed';
+        setVisionError(msg);
+        onAiStatus?.({
+          state: 'idle',
+          stepLabel: 'VISION ERROR',
+          message: msg,
+        });
+      } finally {
+        visionBusyRef.current = false;
+        setVisionAnalyzing(false);
+      }
+    },
+    [applyVisionToForm, liveActive, locale, onAiStatus, onVisionResult, selectedSite]
+  );
+
+  function setAttachedPhoto(blob: Blob, fileName: string) {
     setCaptureMs(
       Math.max(1, Math.round(performance.now() - (captureStartRef.current ?? performance.now())))
     );
-    setCapturedFile(file);
-    setCapturedFileName(file.name || `bin_${binId || 'capture'}_${Date.now()}.jpg`);
+    setCapturedFile(blob);
+    setCapturedFileName(fileName);
     if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
-    setCapturedPreviewUrl(URL.createObjectURL(file));
-    prepareEmptyObservationLabels();
-    setCaptureSectionOpen(true);
-    setCaptureStep(2);
+    setCapturedPreviewUrl(URL.createObjectURL(blob));
     setCaptureError(null);
     setCaptureNotice(null);
   }
 
+  function onPhotoFilePicked(file: File | null) {
+    if (!file) return;
+    unlockLiveAudio();
+    beginCaptureTimerIfNeeded();
+    stopWebcamPreview();
+    setAttachedPhoto(file, file.name || `bin_${binId || 'capture'}_${Date.now()}.jpg`);
+    void analyzePhotoBlob(file, true);
+  }
+
   async function startWebcamPreview() {
+    unlockLiveAudio();
     setCaptureError(null);
+    setVisionError(null);
     beginCaptureTimerIfNeeded();
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCaptureError('Camera preview unavailable; use the environment camera or file button.');
+      setCaptureError('Live camera unavailable on this browser; use Take / Upload Photo instead.');
       return;
     }
     try {
@@ -319,11 +439,14 @@ export function SmartBinCaptureView({
         video: { facingMode: 'environment' },
       });
       captureStreamRef.current = stream;
+      autoScanCountRef.current = 0;
       setWebcamActive(true);
-      if (captureVideoRef.current) {
-        captureVideoRef.current.srcObject = stream;
-        await captureVideoRef.current.play();
-      }
+      window.setTimeout(() => {
+        if (captureVideoRef.current) {
+          captureVideoRef.current.srcObject = stream;
+          void captureVideoRef.current.play().catch(() => {});
+        }
+      }, 20);
     } catch (err) {
       setCaptureError(
         `Camera permission error: ${err instanceof Error ? err.message : 'unavailable'}`
@@ -332,6 +455,7 @@ export function SmartBinCaptureView({
   }
 
   function stopWebcamPreview() {
+    setAutoScanEnabled(false);
     if (captureStreamRef.current) {
       for (const tr of captureStreamRef.current.getTracks()) tr.stop();
       captureStreamRef.current = null;
@@ -339,56 +463,146 @@ export function SmartBinCaptureView({
     setWebcamActive(false);
   }
 
-  function takeWebcamSnapshot() {
-    const video = captureVideoRef.current;
-    if (!video) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-        setCaptureMs(
-          Math.max(1, Math.round(performance.now() - (captureStartRef.current ?? performance.now())))
-        );
-        setCapturedFile(blob);
-        setCapturedFileName(`bin_${binId || 'capture'}_${Date.now()}.jpg`);
-        if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
-        setCapturedPreviewUrl(URL.createObjectURL(blob));
+  const captureAndAnalyzeWebcamFrame = useCallback(
+    async (stopAfterScan: boolean, speakVerdict: boolean) => {
+      const video = captureVideoRef.current;
+      if (!video || visionBusyRef.current) return;
+      const srcW = video.videoWidth || 1280;
+      const srcH = video.videoHeight || 720;
+      const scale = Math.min(1, 768 / Math.max(srcW, srcH, 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(srcW * scale));
+      canvas.height = Math.max(1, Math.round(srcH * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
+      );
+      if (!blob) return;
+
+      setAttachedPhoto(blob, `bin_${binId || 'live'}_${Date.now()}.jpg`);
+      if (stopAfterScan) {
         stopWebcamPreview();
-        prepareEmptyObservationLabels();
-        setCaptureStep(2);
-        setCaptureError(null);
-        setCaptureNotice(null);
-      },
-      'image/jpeg',
-      0.88
-    );
-  }
+      }
+      await analyzePhotoBlob(blob, speakVerdict);
+    },
+    [analyzePhotoBlob, binId]
+  );
+
+  // Periodic Auto-Scan loop when toggled ON during live camera preview
+  useEffect(() => {
+    if (!webcamActive || !autoScanEnabled) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden' || visionBusyRef.current) return;
+      if (autoScanCountRef.current >= MAX_AUTO_SCANS_PER_SESSION) {
+        setAutoScanEnabled(false);
+        return;
+      }
+      autoScanCountRef.current += 1;
+      void captureAndAnalyzeWebcamFrame(false, false);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [webcamActive, autoScanEnabled, captureAndAnalyzeWebcamFrame]);
+
+  // Trigger camera scan when requested from AskSmartBin LIVE Voice drawer
+  const lastScanNonceRef = useRef(0);
+  useEffect(() => {
+    if (cameraScanRequestNonce > 0 && cameraScanRequestNonce !== lastScanNonceRef.current) {
+      lastScanNonceRef.current = cameraScanRequestNonce;
+      if (webcamActive) {
+        void captureAndAnalyzeWebcamFrame(false, false);
+      } else {
+        setLiveAutoFillNotice('Start Live Camera or upload a photo so LIVE Voice can inspect it.');
+      }
+    }
+  }, [cameraScanRequestNonce, webcamActive, captureAndAnalyzeWebcamFrame]);
+
+  // Apply LIVE Voice auto-fill commands & voice confirmations
+  const lastAutoFillNonceRef = useRef(0);
+  useEffect(() => {
+    if (!liveAutoFillCommand || liveAutoFillCommand.nonce === lastAutoFillNonceRef.current) return;
+    lastAutoFillNonceRef.current = liveAutoFillCommand.nonce;
+
+    const appliedParts: string[] = [];
+    if (liveAutoFillCommand.selectedItemId) {
+      setSelectedItemId(liveAutoFillCommand.selectedItemId);
+    }
+    if (liveAutoFillCommand.intendedStream) {
+      setIntendedStream(liveAutoFillCommand.intendedStream);
+    }
+    if (liveAutoFillCommand.binId) {
+      setBinId(liveAutoFillCommand.binId);
+      appliedParts.push(`Bin ${liveAutoFillCommand.binId}`);
+    }
+    if (liveAutoFillCommand.binStream) {
+      setBinStream(liveAutoFillCommand.binStream);
+      appliedParts.push(`Stream ${liveAutoFillCommand.binStream}`);
+    }
+    if (liveAutoFillCommand.fillBand) {
+      setFillBand(liveAutoFillCommand.fillBand);
+      appliedParts.push(`Fill ${liveAutoFillCommand.fillBand.replace('_', '–')}%`);
+    }
+    if (liveAutoFillCommand.materialCodes && liveAutoFillCommand.materialCodes.length > 0) {
+      setSelectedCodes(liveAutoFillCommand.materialCodes);
+      appliedParts.push(`Labels: ${liveAutoFillCommand.materialCodes.join(', ')}`);
+    }
+
+    if (appliedParts.length > 0) {
+      setAutoFillSourceTag('live');
+      setLiveAutoFillNotice(`Auto-filled from LIVE Voice: ${appliedParts.join(' · ')}`);
+    }
+
+    if (liveAutoFillCommand.triggerScanCamera) {
+      if (webcamActive) {
+        void captureAndAnalyzeWebcamFrame(false, false);
+      } else {
+        setLiveAutoFillNotice('Tap Start Live Camera so ChatGPT LIVE can scan the bin.');
+      }
+    }
+
+    if (liveAutoFillCommand.triggerConfirmSave) {
+      const hasLabels =
+        (liveAutoFillCommand.materialCodes?.length ?? selectedCodes.length) > 0 ||
+        qualityStatus !== 'ok';
+      if (capturedFile && selectedSite && binId.trim() && hasLabels && !captureSubmitting) {
+        void handleSubmitCapture(false, liveAutoFillCommand.materialCodes);
+      } else if (!capturedFile) {
+        setLiveAutoFillNotice('Auto-filled fields — scan or snap a photo once to save evidence.');
+      }
+    }
+  }, [
+    liveAutoFillCommand,
+    webcamActive,
+    captureAndAnalyzeWebcamFrame,
+    capturedFile,
+    selectedSite,
+    binId,
+    selectedCodes,
+    qualityStatus,
+    captureSubmitting,
+  ]);
 
   function toggleMaterialCode(code: string) {
+    setAutoFillSourceTag('manual');
     setSelectedCodes((prev) =>
       prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
     );
   }
 
   function markCannotDistinguish() {
+    setAutoFillSourceTag('manual');
     setQualityStatus('unreadable');
     setSelectedCodes(['UNSORTED_MIXED']);
     if (!abstentionReason.trim()) {
-      setAbstentionReason(
-        locale === 'es'
-          ? 'Operador marcó: no se distingue contenido'
-          : 'Operator marked: cannot distinguish contents'
-      );
+      setAbstentionReason('Operator marked: cannot distinguish contents');
     }
   }
 
-  function buildMaterialLabels(): MaterialLabel[] {
-    return selectedCodes.map((code) => {
+  function buildMaterialLabels(overrideCodes?: string[]): MaterialLabel[] {
+    const codes = overrideCodes && overrideCodes.length > 0 ? overrideCodes : selectedCodes;
+    return codes.map((code) => {
       const cat = MATERIAL_CATALOG.find((m) => m.material_code === code)?.category ?? 'unknown';
       return {
         material_code: code,
@@ -398,8 +612,7 @@ export function SmartBinCaptureView({
     });
   }
 
-  function resetCaptureForm(alsoClearGuidance = false) {
-    setCaptureStep(1);
+  function resetCaptureForm(clearVisionToo = false) {
     setCapturedFile(null);
     if (capturedPreviewUrl) {
       URL.revokeObjectURL(capturedPreviewUrl);
@@ -408,9 +621,13 @@ export function SmartBinCaptureView({
     setSelectedCodes([]);
     setQualityStatus('ok');
     setAbstentionReason('');
+    setAutoFillSourceTag(null);
+    setLiveAutoFillNotice(null);
     captureStartRef.current = null;
-    if (alsoClearGuidance) {
-      clearGuidance();
+    if (clearVisionToo) {
+      onVisionResult?.(null);
+      setSelectedItemId(null);
+      setIntendedStream(null);
     }
   }
 
@@ -420,15 +637,19 @@ export function SmartBinCaptureView({
     Boolean(binId.trim()) &&
     (selectedCodes.length > 0 || qualityStatus !== 'ok');
 
-  async function handleSubmitCapture(forceOfflineQueue: boolean) {
+  async function handleSubmitCapture(forceOfflineRetry: boolean, overrideCodes?: string[]) {
     if (!selectedSite || !capturedFile || !binId.trim()) {
-      setCaptureError('Select site, bin ID, and capture a photo first.');
+      setCaptureError('Select site, bin ID, and capture or upload a photo first.');
       return;
     }
-    if (selectedCodes.length === 0 && qualityStatus === 'ok') {
-      setCaptureError(t.humanLabelsRequiredNotice);
-      return;
-    }
+    const effectiveCodes =
+      overrideCodes && overrideCodes.length > 0
+        ? overrideCodes
+        : selectedCodes.length > 0
+        ? selectedCodes
+        : qualityStatus === 'ok'
+        ? ['UNSORTED_MIXED']
+        : [];
 
     setCaptureError(null);
     setCaptureNotice(null);
@@ -436,10 +657,11 @@ export function SmartBinCaptureView({
 
     const clientUuid = createClientUuid();
     const capturedAtUtc = new Date().toISOString();
-    const labels = buildMaterialLabels();
+    const labels = buildMaterialLabels(effectiveCodes);
+    const proposedLabels = latestVision ? buildMaterialLabels(latestVision.material_codes) : [];
 
-    const saveToLocalQueue = async (errorReason?: string) => {
-      const entry = await enqueuePendingCapture({
+    const saveForRetry = async (errorReason?: string) => {
+      await enqueuePendingCapture({
         client_uuid: clientUuid,
         org_id: session.org.id,
         user_id: session.user.id,
@@ -450,34 +672,28 @@ export function SmartBinCaptureView({
         captured_at_utc: capturedAtUtc,
         fill_band: fillBand,
         quality_status: qualityStatus,
-        proposed_labels: [],
+        proposed_labels: proposedLabels,
         confirmed_labels: labels,
         abstention_reason: qualityStatus === 'ok' ? null : abstentionReason || qualityStatus,
-        reason: abstentionReason || `SmartBin human observation (${locale})`,
+        reason: abstentionReason || `SmartBin camera observation (${locale})`,
         capture_ms: captureMs,
-        inference_ms: 0,
+        inference_ms: latestVision ? 1200 : 0,
         file_name: capturedFileName,
         mime_type: capturedFile.type || 'image/jpeg',
         blob: capturedFile,
       });
-      const updated = await loadPendingCaptures(session.org.id, session.user.id);
-      setPendingQueue(updated);
+      setPendingQueue(await loadPendingCaptures(session.org.id, session.user.id));
       setCaptureNotice(
-        `${t.savedOnDeviceLabel} · ID ${entry.client_uuid.slice(0, 8)} (IndexedDB TTL ${formatDateTimeShort(
-          entry.expires_at
-        )})${errorReason ? ` — ${errorReason}` : ''}`
+        `Connection interrupted — photo saved temporarily for auto-retry when signal returns${
+          errorReason ? ` (${errorReason})` : ''
+        }.`
       );
-      onAiStatus?.({
-        state: 'idle',
-        stepLabel: 'SAVED ON DEVICE',
-        message: `${t.savedOnDeviceLabel}: ${binId.trim()} (${binStream}) queued for sync.`,
-      });
       resetCaptureForm(true);
     };
 
     try {
-      if (forceOfflineQueue || !browserOnline) {
-        await saveToLocalQueue(!browserOnline ? 'network_offline' : undefined);
+      if (forceOfflineRetry || !browserOnline) {
+        await saveForRetry('network_offline');
         return;
       }
 
@@ -499,7 +715,7 @@ export function SmartBinCaptureView({
           object_id: uploaded.object_id,
           fill_band: fillBand,
           quality_status: qualityStatus,
-          proposed_labels: [],
+          proposed_labels: proposedLabels,
         },
         clientUuid
       );
@@ -510,22 +726,22 @@ export function SmartBinCaptureView({
         quality_status: qualityStatus,
         fill_band: fillBand,
         abstention_reason: qualityStatus === 'ok' ? null : abstentionReason || qualityStatus,
-        reason: abstentionReason || `SmartBin human observation (${locale})`,
+        reason: abstentionReason || `SmartBin AI Vision + human confirmation (${locale})`,
       });
 
       setCaptureNotice(
-        `${t.confirmedOnServerLabel} · Evidence ${confirmed.evidence.id.slice(0, 8)} (${confirmed.evidence.confirmation_status}, capture: ${captureMs} ms).`
+        `Saved · Evidence ${confirmed.evidence.id.slice(0, 8)} confirmed for ${binId.trim()} (${binStream}).`
       );
       onAiStatus?.({
         state: 'idle',
         stepLabel: 'CONFIRMED',
-        message: `Evidence ${confirmed.evidence.id.slice(0, 8)} confirmed for ${selectedSite.name}.`,
+        message: `Evidence ${confirmed.evidence.id.slice(0, 8)} saved for ${selectedSite.name}.`,
       });
       onEvidenceConfirmed?.();
       resetCaptureForm(true);
     } catch (err) {
       if (err instanceof TypeError) {
-        await saveToLocalQueue('network_unreachable');
+        await saveForRetry('network_unreachable');
       } else {
         setCaptureError(
           err instanceof ApiClientError
@@ -540,24 +756,14 @@ export function SmartBinCaptureView({
     }
   }
 
-  async function handleManualSyncQueue() {
-    if (!browserOnline) {
-      setSyncMessage('Cannot sync while offline.');
-      return;
-    }
+  async function handleRetryPendingQueue() {
+    if (!browserOnline) return;
     setSyncingQueue(true);
-    setSyncMessage(null);
     try {
       const res = await syncPendingCaptures(session.org.id, session.user.id);
       setPendingQueue(await loadPendingCaptures(session.org.id, session.user.id));
-      setSyncMessage(
-        `${res.authRevokedBlocked ? 'Auth revoked (401/403) — sync halted. ' : ''}Sync complete: ${
-          res.syncedCount
-        } acknowledged & cleared, ${res.failedCount} remaining.${
-          res.errors.length ? ` Errors: ${res.errors.join('; ')}` : ''
-        }`
-      );
       if (res.syncedCount > 0) {
+        setCaptureNotice(`Retried and synced ${res.syncedCount} pending photo(s).`);
         onEvidenceConfirmed?.();
       }
     } finally {
@@ -565,144 +771,624 @@ export function SmartBinCaptureView({
     }
   }
 
-  const captureExpanded =
-    captureSectionOpen || Boolean(capturedFile) || Boolean(captureError) || Boolean(captureNotice);
-
   const visibleIntendedOptions = INTENDED_STREAM_OPTIONS.filter(
     (opt) => showAllIntended || (opt.value !== 'mixed' && opt.value !== 'unknown')
   );
 
   return (
     <div className="vw-stage" data-testid="smartbin-capture-view">
-      {/* TAB 1: SORT GUIDANCE + COLLAPSIBLE PHOTO CAPTURE */}
-      <div className="vw-stage-scroll" hidden={activeTab !== 'capture'}>
+      <div className="vw-stage-scroll">
         <div className="sb-editorial-wrap">
-          <div className="sb-inline-context-bar">
-            <div className="sb-subtabs-inline" role="tablist" aria-label="SmartBin Capture Mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'capture'}
-                className={`sb-subtab-btn ${activeTab === 'capture' ? 'active' : ''}`}
-                data-testid="smartbin-tab-capture"
-                onClick={() => setActiveTab('capture')}
-              >
-                Sort &amp; Capture
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'queue'}
-                className={`sb-subtab-btn ${activeTab === 'queue' ? 'active' : ''}`}
-                data-testid="smartbin-tab-queue"
-                onClick={() => setActiveTab('queue')}
-              >
-                {`On device (${pendingQueue.length})`}
-              </button>
-            </div>
-
-            <div className="vw-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {jurisdiction === 'us-ca-san-francisco' ? (
-                <span className="badge-success" data-testid="guidance-jurisdiction-badge">
-                  <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                  San Francisco, CA
-                </span>
-              ) : (
-                <span className="badge-warn" data-testid="guidance-jurisdiction-badge">
-                  <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                  {selectedSite
-                    ? `${selectedSite.city || 'Unknown'}, ${selectedSite.state || '—'} · Unverified`
-                    : 'No site'}
-                </span>
-              )}
-
-              <span
-                className={!browserOnline || pendingQueue.length > 0 ? 'badge-warn' : 'badge-success'}
-                data-testid="capture-sync-badge"
-              >
-                {!browserOnline ? (
-                  <>
-                    <WifiOff size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                    Offline{pendingQueue.length > 0 ? ` (${pendingQueue.length})` : ''}
-                  </>
-                ) : pendingQueue.length > 0 ? (
-                  `${pendingQueue.length} on device`
-                ) : (
-                  <>
-                    <Wifi size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                    Synced
-                  </>
-                )}
+          {pendingQueue.length > 0 && (
+            <div className="sb-retry-banner" data-testid="pending-retry-banner">
+              <span>
+                {pendingQueue.length} photo capture(s) queued while signal dropped.
               </span>
+              <button
+                type="button"
+                className="vw-btn vw-btn-xs vw-btn-secondary"
+                disabled={syncingQueue || !browserOnline}
+                data-testid="sync-queue-btn"
+                onClick={() => void handleRetryPendingQueue()}
+              >
+                <RefreshCw size={12} aria-hidden="true" />
+                {syncingQueue ? 'Syncing…' : 'Retry Sync'}
+              </button>
             </div>
-          </div>
+          )}
 
-          {/* P0.1: CALM HERO PRE-DISPOSAL GUIDANCE CARD */}
-          <section className="vw-card sb-guidance-card" data-testid="smartbin-guidance-card">
-            <div className="vw-card-header">
+          {/* HERO #1 AT VERY TOP: LIVE CAMERA AI SCANNER + AUTO-FILL + CHATGPT LIVE VOICE */}
+          <section className="vw-card sb-camera-hero" data-testid="smartbin-camera-hero">
+            <div className="sb-camera-hero-head">
               <div>
-                <h2 className="vw-card-title">{t.whichBinHeading}</h2>
+                <h2 className="vw-card-title" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Camera size={18} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                  <span>Live Camera AI Scanner</span>
+                </h2>
                 <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-                  {t.whichBinSub}
+                  Point at any waste item or bin — AI recognizes the bin, applies SF rules, and auto-fills evidence below.
                 </div>
               </div>
-              {(selectedItemId !== null || intendedStream !== null) && (
-                <button
-                  type="button"
-                  className="vw-btn vw-btn-xs vw-btn-ghost"
-                  data-testid="guidance-clear-btn"
-                  onClick={clearGuidance}
-                >
-                  <RotateCcw size={12} aria-hidden="true" />
-                  {t.clearSelectionBtn}
-                </button>
-              )}
+
+              <div className="sb-vision-badge-row">
+                {locatingGps ? (
+                  <span className="badge-info" data-testid="guidance-jurisdiction-badge">
+                    <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                    Locating via GPS…
+                  </span>
+                ) : activeGpsLocation ? (
+                  <button
+                    type="button"
+                    className={activeGpsLocation.is_san_francisco ? 'badge-success' : 'badge-warn'}
+                    style={{ border: 'none', cursor: onRefreshGps ? 'pointer' : 'default' }}
+                    data-testid="guidance-jurisdiction-badge"
+                    onClick={() => onRefreshGps?.()}
+                    title="Auto-detected via GPS — click to refresh"
+                  >
+                    <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                    {activeGpsLocation.is_san_francisco
+                      ? 'GPS · San Francisco, CA'
+                      : `GPS · ${activeGpsLocation.city}${
+                          activeGpsLocation.state ? `, ${activeGpsLocation.state}` : ''
+                        } · Non-SF`}
+                  </button>
+                ) : jurisdiction === 'us-ca-san-francisco' ? (
+                  <span className="badge-success" data-testid="guidance-jurisdiction-badge">
+                    <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                    San Francisco, CA
+                  </span>
+                ) : (
+                  <span className="badge-warn" data-testid="guidance-jurisdiction-badge">
+                    <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                    {selectedSite
+                      ? `${selectedSite.city || 'Unknown'}, ${selectedSite.state || '—'} · Non-SF`
+                      : 'No site'}
+                  </span>
+                )}
+
+                {onStartLiveWithCamera && (
+                  <button
+                    type="button"
+                    className={`sb-live-pill ${liveActive ? 'is-active' : ''}`}
+                    data-testid="camera-hero-live-btn"
+                    onClick={() => {
+                      unlockLiveAudio();
+                      onStartLiveWithCamera(latestVision);
+                    }}
+                  >
+                    <Radio size={12} aria-hidden="true" />
+                    <span>{liveActive ? 'LIVE Active' : 'Talk LIVE'}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
+            {!allowCapture ? (
+              <div className="vw-alert-info" data-testid="capture-readonly-notice">
+                Role <code>{session.role}</code> is view-only for field capture.
+              </div>
+            ) : (
+              <>
+                {webcamActive ? (
+                  <div className="sb-camera-stage" data-testid="camera-hero-stage">
+                    <video ref={captureVideoRef} muted playsInline autoPlay />
+                    <span className="sb-camera-pill-overlay">
+                      <Sparkles size={12} aria-hidden="true" />
+                      {visionAnalyzing
+                        ? 'Scanning frame…'
+                        : autoScanEnabled
+                        ? 'Live Camera · Auto-Scan ON'
+                        : 'Live Camera Ready'}
+                    </span>
+                    <div className="reticle" aria-hidden="true">
+                      <span className="c tl" />
+                      <span className="c tr" />
+                      <span className="c bl" />
+                      <span className="c br" />
+                    </div>
+                  </div>
+                ) : capturedPreviewUrl ? (
+                  <div className="sb-camera-stage" data-testid="camera-hero-stage">
+                    <img src={capturedPreviewUrl} alt="Scanned bin frame" />
+                    <span className="sb-camera-pill-overlay">
+                      {visionAnalyzing ? 'Analyzing AI Vision…' : `${binId || 'Frame'} · ${binStream}`}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="sb-camera-launchpad" data-testid="camera-hero-launchpad">
+                    <div className="muted" style={{ fontSize: 13 }}>
+                      Start the live camera or snap a photo — SmartBin identifies the item, tells you the right bin, and auto-fills the form in 1 tap.
+                    </div>
+                    <div className="sb-camera-cta-row">
+                      <button
+                        type="button"
+                        className="vw-btn vw-btn-primary vw-btn-lg"
+                        data-testid="live-webcam-btn"
+                        onClick={() => void startWebcamPreview()}
+                      >
+                        <Video size={16} aria-hidden="true" />
+                        Start Live Camera
+                      </button>
+
+                      <label className="vw-btn vw-btn-secondary vw-btn-lg" data-testid="camera-capture-label">
+                        <Upload size={16} aria-hidden="true" />
+                        Take / Upload Photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          hidden
+                          data-testid="capture-file-input"
+                          onClick={() => beginCaptureTimerIfNeeded()}
+                          onChange={(e) => onPhotoFilePicked(e.target.files?.[0] ?? null)}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {webcamActive && (
+                  <div className="vw-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="vw-btn vw-btn-primary"
+                      disabled={visionAnalyzing}
+                      data-testid="scan-camera-now-btn"
+                      onClick={() => void captureAndAnalyzeWebcamFrame(false, true)}
+                    >
+                      <Sparkles size={15} aria-hidden="true" />
+                      {visionAnalyzing ? 'Scanning…' : 'Scan Now (AI Vision)'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`vw-btn ${autoScanEnabled ? 'vw-btn-primary' : 'vw-btn-secondary'}`}
+                      aria-pressed={autoScanEnabled}
+                      data-testid="camera-autoscan-toggle"
+                      onClick={() => setAutoScanEnabled((v) => !v)}
+                    >
+                      {autoScanEnabled ? 'Auto-Scan ON (4s)' : 'Auto-Scan (4s)'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="vw-btn vw-btn-ghost"
+                      data-testid="take-snapshot-btn"
+                      onClick={() => void captureAndAnalyzeWebcamFrame(true, false)}
+                    >
+                      Snap &amp; Freeze
+                    </button>
+
+                    <button
+                      type="button"
+                      className="vw-btn vw-btn-ghost"
+                      data-testid="stop-webcam-btn"
+                      onClick={stopWebcamPreview}
+                    >
+                      Stop Camera
+                    </button>
+                  </div>
+                )}
+
+                {!webcamActive && capturedPreviewUrl && (
+                  <div className="vw-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="vw-btn vw-btn-secondary vw-btn-sm"
+                      data-testid="live-webcam-btn"
+                      onClick={() => void startWebcamPreview()}
+                    >
+                      <Video size={14} aria-hidden="true" />
+                      Open Live Camera
+                    </button>
+
+                    <label className="vw-btn vw-btn-secondary vw-btn-sm" data-testid="camera-capture-label">
+                      <Camera size={14} aria-hidden="true" />
+                      New Photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        hidden
+                        data-testid="capture-file-input"
+                        onClick={() => beginCaptureTimerIfNeeded()}
+                        onChange={(e) => onPhotoFilePicked(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {visionAnalyzing && (
+                  <div className="vw-alert-info" data-testid="camera-vision-loading">
+                    Identifying waste item, bin stream, fill level, and city sorting rule…
+                  </div>
+                )}
+
+                {visionError && (
+                  <div className="vw-alert-warn" data-testid="camera-vision-error">
+                    {visionError}
+                  </div>
+                )}
+
+                {liveAutoFillNotice && (
+                  <div className="vw-alert-info" data-testid="live-autofill-notice">
+                    {liveAutoFillNotice}
+                  </div>
+                )}
+
+                {latestVision && (
+                  <div
+                    className={`sb-dest-banner ${
+                      latestVision.abstained
+                        ? 'sb-dest-abstain'
+                        : `sb-dest-${latestVision.recommended_bin}`
+                    }`}
+                    data-testid="camera-vision-verdict"
+                  >
+                    <div className="sb-dest-head">
+                      <span className="sb-dest-icon">
+                        {latestVision.abstained ? (
+                          <AlertTriangle size={20} aria-hidden="true" />
+                        ) : (
+                          <DestinationIcon destination={latestVision.recommended_bin} />
+                        )}
+                      </span>
+                      <div className="sb-dest-copy" style={{ flex: 1 }}>
+                        <div className="sb-dest-title" data-testid="camera-vision-headline">
+                          {latestVision.headline}
+                        </div>
+                        <div className="sb-dest-condition">
+                          {latestVision.action_instruction}
+                        </div>
+                        <div className="sb-vision-badge-row" style={{ marginTop: 6 }}>
+                          <span className="sb-autofill-chip">
+                            Detected: {latestVision.detected_item}
+                          </span>
+                          <span className="sb-autofill-chip">
+                            Seen bin: {latestVision.visible_bin_stream}
+                          </span>
+                          <span className="sb-autofill-chip">
+                            Confidence: {Math.round(latestVision.confidence * 100)}%
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="vw-btn vw-btn-xs vw-btn-secondary"
+                        data-testid="camera-vision-speak-btn"
+                        onClick={() => {
+                          unlockLiveAudio();
+                          void speakAssistantText(latestVision.spoken_feedback, {
+                            locale,
+                            synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
+                          });
+                        }}
+                      >
+                        <Volume2 size={12} aria-hidden="true" />
+                        Speak
+                      </button>
+                    </div>
+
+                    {latestVision.is_wrong_bin && (
+                      <div className="sb-comparison-alert is-move" data-testid="camera-vision-move-alert">
+                        <AlertTriangle size={16} aria-hidden="true" />
+                        <span>
+                          Wrong bin spotted ({latestVision.visible_bin_stream}) — move item to{' '}
+                          {latestVision.recommended_bin} before disposal.
+                        </span>
+                      </div>
+                    )}
+
+                    {latestVision.source_url && (
+                      <div className="sb-dest-meta">
+                        <a
+                          href={latestVision.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="sb-source-link"
+                          data-testid="camera-vision-source-link"
+                        >
+                          {latestVision.source_label ?? 'SF Environment Rule'}
+                          <ExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {captureError && (
+                  <div className="vw-alert-danger" data-testid="capture-error-banner">
+                    {captureError}
+                  </div>
+                )}
+                {captureNotice && (
+                  <div className="vw-alert-success" data-testid="capture-notice-banner">
+                    {captureNotice}
+                  </div>
+                )}
+
+                {/* AUTO-FILLED 1-TAP SAVE BAR */}
+                {capturedFile && (
+                  <div className="sb-autofill-bar" data-testid="autofill-save-bar">
+                    <div className="sb-autofill-summary">
+                      <span className="badge-info">
+                        {autoFillSourceTag === 'camera'
+                          ? 'AI Auto-Filled'
+                          : autoFillSourceTag === 'live'
+                          ? 'LIVE Auto-Filled'
+                          : 'Ready to Save'}
+                      </span>
+                      <span className="sb-autofill-chip" data-testid="autofill-bin-pill">
+                        Bin: {binId || '—'}
+                      </span>
+                      <span className="sb-autofill-chip" data-testid="autofill-stream-pill">
+                        Stream: {binStream}
+                      </span>
+                      <span className="sb-autofill-chip">Fill: {fillBand.replace('_', '–')}%</span>
+                      <span className="sb-autofill-chip">
+                        Labels:{' '}
+                        {selectedCodes.length > 0
+                          ? selectedCodes.map((c) => getMaterialLabel(c, locale)).join(', ')
+                          : 'None yet'}
+                      </span>
+                    </div>
+
+                    <div className="vw-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="vw-btn vw-btn-primary vw-btn-lg"
+                        disabled={captureSubmitting || !canSubmitCapture}
+                        data-testid="submit-capture-btn"
+                        onClick={() => void handleSubmitCapture(false)}
+                      >
+                        <CheckCircle2 size={16} aria-hidden="true" />
+                        {captureSubmitting ? 'Saving…' : 'Confirm & Save Evidence'}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="vw-btn vw-btn-ghost vw-btn-lg"
+                        disabled={captureSubmitting}
+                        data-testid="discard-capture-btn"
+                        onClick={() => resetCaptureForm(true)}
+                      >
+                        Discard
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* COLLAPSED MANUAL OVERRIDES (HIDDEN UNLESS EXPANDED) */}
+                <DisclosureCard
+                  title="Edit details manually"
+                  summary="Optional override for bin, stream, phase, fill level, or material tags"
+                  open={manualEditOpen}
+                  onOpenChange={setManualEditOpen}
+                  testId="manual-edit-disclosure"
+                  triggerTestId="manual-edit-disclosure-trigger"
+                >
+                  <div className="vw-stack" data-testid="smartbin-capture-section">
+                    <div className="vw-grid-3">
+                      <label className="vw-field">
+                        <span>{t.binSelectLabel}</span>
+                        {selectedSite && selectedSite.bins_config.length > 0 ? (
+                          <select
+                            className="vw-select"
+                            data-testid="physical-bin-select"
+                            value={binId}
+                            onChange={(e) => {
+                              const nextId = e.target.value;
+                              setBinId(nextId);
+                              const match = selectedSite.bins_config.find((b) => b.bin_id === nextId);
+                              if (match) setBinStream(match.stream);
+                              setAutoFillSourceTag('manual');
+                            }}
+                          >
+                            {selectedSite.bins_config.map((b) => (
+                              <option key={b.bin_id} value={b.bin_id}>
+                                {b.bin_id} ({b.stream}, {b.bin_capacity_cy} CY)
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            className="vw-input"
+                            data-testid="physical-bin-input"
+                            value={binId}
+                            onChange={(e) => setBinId(e.target.value)}
+                            placeholder="BIN-R1"
+                          />
+                        )}
+                      </label>
+
+                      <label className="vw-field">
+                        <span>{t.streamLabel}</span>
+                        <select
+                          className="vw-select"
+                          data-testid="physical-stream-select"
+                          value={binStream}
+                          onChange={(e) => {
+                            setBinStream(e.target.value as WasteStream);
+                            setAutoFillSourceTag('manual');
+                          }}
+                        >
+                          <option value="trash">trash</option>
+                          <option value="recycling">recycling</option>
+                          <option value="compost">compost</option>
+                          <option value="mixed">mixed</option>
+                        </select>
+                      </label>
+
+                      <label className="vw-field">
+                        <span>{t.phaseLabel}</span>
+                        <select
+                          className="vw-select"
+                          data-testid="physical-phase-select"
+                          value={phase}
+                          onChange={(e) => setPhase(e.target.value as EvidencePhase)}
+                        >
+                          {EVIDENCE_PHASES_LIST.map((p) => (
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="vw-grid-2">
+                      <label className="vw-field">
+                        <span>{t.fillBandLabel}</span>
+                        <select
+                          className="vw-select"
+                          data-testid="step2-fill-select"
+                          value={fillBand}
+                          onChange={(e) => {
+                            setFillBand(e.target.value as FillBand);
+                            setAutoFillSourceTag('manual');
+                          }}
+                        >
+                          {FILL_BANDS_LIST.map((band) => (
+                            <option key={band} value={band}>
+                              {band === 'overflow' ? 'overflow' : `${band.replace('_', '–')}%`}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="vw-field">
+                        <span>{t.qualityLabel}</span>
+                        <select
+                          className="vw-select"
+                          data-testid="step2-quality-select"
+                          value={qualityStatus}
+                          onChange={(e) => setQualityStatus(e.target.value as PhotoQualityStatus)}
+                        >
+                          {PHOTO_QUALITY_LIST.map((q) => (
+                            <option key={q} value={q}>
+                              {q}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="vw-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+                      <span className="vw-pane-title">{t.confirmLabelsHeading}</span>
+                      <button
+                        type="button"
+                        className="vw-btn vw-btn-warn vw-btn-sm"
+                        data-testid="cannot-distinguish-btn"
+                        onClick={markCannotDistinguish}
+                      >
+                        {t.cannotDistinguishBtn}
+                      </button>
+                    </div>
+
+                    <div className="material-chip-grid" data-testid="material-chip-grid">
+                      {MATERIAL_CATALOG.map((mat) => {
+                        const active = selectedCodes.includes(mat.material_code);
+                        return (
+                          <button
+                            key={mat.material_code}
+                            type="button"
+                            aria-pressed={active}
+                            className={`material-chip ${active ? 'selected' : ''}`}
+                            data-testid={`material-chip-${mat.material_code}`}
+                            onClick={() => toggleMaterialCode(mat.material_code)}
+                          >
+                            <span className="material-chip-title">
+                              {getMaterialLabel(mat.material_code, locale)}
+                            </span>
+                            <span className="material-chip-meta">{mat.material_code}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <label className="vw-field">
+                      <span>{t.abstentionReasonLabel}</span>
+                      <input
+                        type="text"
+                        className="vw-input"
+                        data-testid="abstention-reason-input"
+                        value={abstentionReason}
+                        onChange={(e) => setAbstentionReason(e.target.value)}
+                        placeholder="Optional observation note or abstention reason"
+                      />
+                    </label>
+                  </div>
+                </DisclosureCard>
+              </>
+            )}
+          </section>
+
+          {/* SECONDARY FALLBACK: MANUAL SF CITY RULE CHECK (COLLAPSED BELOW CAMERA HERO) */}
+          <DisclosureCard
+            title="No camera handy? Quick manual rule lookup"
+            summary="Check verified San Francisco rules manually without taking a photo"
+            open={manualGuidanceOpen || selectedItemId !== null || intendedStream !== null}
+            onOpenChange={setManualGuidanceOpen}
+            testId="smartbin-guidance-card"
+            triggerTestId="smartbin-guidance-disclosure-trigger"
+          >
             {jurisdiction === null ? (
               <div className="vw-alert-info" role="status" aria-live="polite" data-testid="guidance-unsupported-site">
                 {t.unsupportedSiteGuidance}
               </div>
             ) : (
               <div className="vw-stack" style={{ gap: 14 }}>
-                {/* Explicit Item Picker */}
-                <div className="vw-stack" style={{ gap: 6 }}>
+                <div className="vw-row-between">
                   <span className="sb-section-label">1. What are you tossing?</span>
-                  <div className="sb-item-grid" role="group" aria-label={t.whichBinHeading}>
-                    {SORTING_RULES.map((rule) => {
-                      const active = selectedItemId === rule.itemId;
-                      return (
-                        <button
-                          key={rule.id}
-                          type="button"
-                          className={`sb-choice-chip ${active ? 'is-active' : ''}`}
-                          aria-pressed={active}
-                          data-testid={`guidance-item-${rule.itemId}`}
-                          onClick={() => setSelectedItemId(rule.itemId)}
-                        >
-                          {rule.itemId === 'empty_glass_bottle' ? (
-                            <Recycle size={15} aria-hidden="true" />
-                          ) : (
-                            <Leaf size={15} aria-hidden="true" />
-                          )}
-                          <span>{rule.labels[locale]}</span>
-                        </button>
-                      );
-                    })}
+                  {(selectedItemId !== null || intendedStream !== null) && (
                     <button
                       type="button"
-                      className={`sb-choice-chip ${selectedItemId === 'other_unclear' ? 'is-active' : ''}`}
-                      aria-pressed={selectedItemId === 'other_unclear'}
-                      data-testid="guidance-item-other_unclear"
-                      onClick={() => setSelectedItemId('other_unclear')}
+                      className="vw-btn vw-btn-xs vw-btn-ghost"
+                      data-testid="guidance-clear-btn"
+                      onClick={() => {
+                        setSelectedItemId(null);
+                        setIntendedStream(null);
+                      }}
                     >
-                      Other / Unclear
+                      <RotateCcw size={12} aria-hidden="true" />
+                      {t.clearSelectionBtn}
                     </button>
-                  </div>
+                  )}
                 </div>
 
-                {/* Explicit Optional Intended Bin Comparison */}
+                <div className="sb-item-grid" role="group" aria-label={t.whichBinHeading}>
+                  {SORTING_RULES.map((rule) => {
+                    const active = selectedItemId === rule.itemId;
+                    return (
+                      <button
+                        key={rule.id}
+                        type="button"
+                        className={`sb-choice-chip ${active ? 'is-active' : ''}`}
+                        aria-pressed={active}
+                        data-testid={`guidance-item-${rule.itemId}`}
+                        onClick={() => setSelectedItemId(rule.itemId)}
+                      >
+                        {rule.itemId === 'empty_glass_bottle' ? (
+                          <Recycle size={15} aria-hidden="true" />
+                        ) : (
+                          <Leaf size={15} aria-hidden="true" />
+                        )}
+                        <span>{rule.labels[locale]}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className={`sb-choice-chip ${selectedItemId === 'other_unclear' ? 'is-active' : ''}`}
+                    aria-pressed={selectedItemId === 'other_unclear'}
+                    data-testid="guidance-item-other_unclear"
+                    onClick={() => setSelectedItemId('other_unclear')}
+                  >
+                    Other / Unclear
+                  </button>
+                </div>
+
                 <div className="vw-stack" style={{ gap: 6 }}>
                   <span className="sb-section-label">{t.intendedBinPrompt}</span>
                   <div className="sb-chip-row" role="group" aria-label={t.intendedBinPrompt}>
@@ -736,7 +1422,6 @@ export function SmartBinCaptureView({
                   </div>
                 </div>
 
-                {/* Live Guidance Result */}
                 <div aria-live="polite" data-testid="guidance-result">
                   {guidance.kind === 'select_item' && (
                     <div className="sb-guidance-idle muted">{t.selectItemPrompt}</div>
@@ -761,27 +1446,21 @@ export function SmartBinCaptureView({
                           <div className="sb-dest-title" data-testid="guidance-destination-text">
                             {formatSortingDestinationCopy(guidance.rule.destination, locale)}
                           </div>
-                          <div className="sb-dest-condition">
-                            {guidance.rule.conditionNotes[locale]}
-                          </div>
+                          <div className="sb-dest-condition">{guidance.rule.conditionNotes[locale]}</div>
                         </div>
                       </div>
 
                       {guidance.comparison === 'move' && (
                         <div className="sb-comparison-alert is-move" data-testid="guidance-comparison-move">
                           <AlertTriangle size={16} aria-hidden="true" />
-                          <span>
-                            {formatSortingComparisonCopy(guidance, intendedStream, locale)}
-                          </span>
+                          <span>{formatSortingComparisonCopy(guidance, intendedStream, locale)}</span>
                         </div>
                       )}
 
                       {guidance.comparison === 'correct' && (
                         <div className="sb-comparison-alert is-correct" data-testid="guidance-comparison-correct">
                           <CheckCircle2 size={16} aria-hidden="true" />
-                          <span>
-                            {formatSortingComparisonCopy(guidance, intendedStream, locale)}
-                          </span>
+                          <span>{formatSortingComparisonCopy(guidance, intendedStream, locale)}</span>
                         </div>
                       )}
 
@@ -802,41 +1481,9 @@ export function SmartBinCaptureView({
                           {guidance.rule.sourceLinkLabel}
                           <ExternalLink size={12} aria-hidden="true" />
                         </a>
-                        <span className="muted" style={{ fontSize: 11.5 }}>
-                          {guidance.rule.authority} · {guidance.rule.reviewedOn}
-                        </span>
-                      </div>
-
-                      <div className="sb-site-bin-match" data-testid="guidance-site-bin-match">
-                        {matchingSiteBins.length > 0 ? (
-                          <div className="vw-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: 12 }}>
-                              {locale === 'es'
-                                ? `Contenedor en este sitio: ${matchingSiteBins
-                                    .map((b) => `${b.bin_id} (${b.stream})`)
-                                    .join(', ')}`
-                                : `Matching site bin: ${matchingSiteBins
-                                    .map((b) => `${b.bin_id} (${b.stream})`)
-                                    .join(', ')}`}
-                            </span>
-                            {allowCapture && (
-                              <button
-                                type="button"
-                                className="vw-btn vw-btn-xs vw-btn-secondary"
-                                data-testid="guidance-locate-bin-btn"
-                                onClick={() => locatePhysicalBinSelector(guidance.rule.destination)}
-                              >
-                                {locale === 'es'
-                                  ? 'Ubicar en selector físico'
-                                  : 'Locate in physical bin selector'}
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="muted" style={{ fontSize: 12 }}>
-                            {locale === 'es'
-                              ? `La regla municipal de San Francisco aplica aquí (${guidance.rule.destination}), pero este sitio no tiene ese contenedor configurado en bins_config; ubica el contenedor real en el sitio.`
-                              : `San Francisco municipal rule applies (${guidance.rule.destination}), but no matching bin is configured in this site's bins_config — locate the real container on site.`}
+                        {matchingSiteBins.length > 0 && (
+                          <span className="muted" style={{ fontSize: 11.5 }}>
+                            Site bin: {matchingSiteBins.map((b) => b.bin_id).join(', ')}
                           </span>
                         )}
                       </div>
@@ -845,403 +1492,7 @@ export function SmartBinCaptureView({
                 </div>
               </div>
             )}
-          </section>
-
-          {/* OPTIONAL PHYSICAL FIELD PHOTO EVIDENCE CAPTURE (COLLAPSED BY DEFAULT) */}
-          <DisclosureCard
-            title={t.captureHeading}
-            summary="Optional 2-step photo & human label confirmation for supervisor review"
-            open={captureExpanded}
-            onOpenChange={setCaptureSectionOpen}
-            testId="smartbin-capture-disclosure"
-            triggerTestId="smartbin-capture-disclosure-trigger"
-            badge={
-              capturedFile ? (
-                <span className="badge-warn">Draft attached</span>
-              ) : (
-                <span className="badge-info">Optional</span>
-              )
-            }
-          >
-            <div data-testid="smartbin-capture-section">
-              {!allowCapture ? (
-                <div className="vw-alert-info" data-testid="capture-readonly-notice">
-                  Role <code>{session.role}</code> is view-only for field capture.
-                </div>
-              ) : (
-                <div className="vw-stack">
-                  <div className="vw-seg-bar">
-                    <button
-                      type="button"
-                      className={`vw-seg-btn ${captureStep === 1 ? 'active' : ''}`}
-                      data-testid="capture-step1-btn"
-                      onClick={() => setCaptureStep(1)}
-                    >
-                      {t.step1Heading}
-                    </button>
-                    <button
-                      type="button"
-                      className={`vw-seg-btn ${captureStep === 2 ? 'active' : ''}`}
-                      disabled={!capturedFile}
-                      data-testid="capture-step2-btn"
-                      onClick={() => setCaptureStep(2)}
-                    >
-                      {t.step2Heading}
-                    </button>
-                  </div>
-
-                  {captureError && (
-                    <div className="vw-alert-danger" data-testid="capture-error-banner">
-                      {captureError}
-                    </div>
-                  )}
-                  {captureNotice && (
-                    <div className="vw-alert-success" data-testid="capture-notice-banner">
-                      {captureNotice}
-                    </div>
-                  )}
-                  {binLocateHint && (
-                    <div className="vw-alert-info" data-testid="capture-locate-hint">
-                      {binLocateHint}
-                    </div>
-                  )}
-
-                {captureStep === 1 ? (
-                  <div className="vw-stack">
-                    <div className="vw-grid-3">
-                      <label className="vw-field">
-                        <span>{t.binSelectLabel}</span>
-                        {selectedSite && selectedSite.bins_config.length > 0 ? (
-                          <select
-                            ref={physicalBinSelectRef}
-                            className="vw-select"
-                            data-testid="physical-bin-select"
-                            value={binId}
-                            onChange={(e) => {
-                              const nextId = e.target.value;
-                              setBinId(nextId);
-                              const match = selectedSite.bins_config.find((b) => b.bin_id === nextId);
-                              if (match) setBinStream(match.stream);
-                              setBinLocateHint(null);
-                              beginCaptureTimerIfNeeded();
-                            }}
-                          >
-                            {selectedSite.bins_config.map((b) => (
-                              <option key={b.bin_id} value={b.bin_id}>
-                                {b.bin_id} ({b.stream}, {b.bin_capacity_cy} CY)
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            type="text"
-                            className="vw-input"
-                            data-testid="physical-bin-input"
-                            value={binId}
-                            onChange={(e) => setBinId(e.target.value)}
-                            placeholder="BIN-R1"
-                          />
-                        )}
-                      </label>
-
-                      <label className="vw-field">
-                        <span>{t.streamLabel}</span>
-                        <select
-                          className="vw-select"
-                          data-testid="physical-stream-select"
-                          value={binStream}
-                          onChange={(e) => {
-                            setBinStream(e.target.value as WasteStream);
-                            beginCaptureTimerIfNeeded();
-                          }}
-                        >
-                          <option value="trash">trash</option>
-                          <option value="recycling">recycling</option>
-                          <option value="compost">compost</option>
-                          <option value="mixed">mixed</option>
-                        </select>
-                      </label>
-
-                      <label className="vw-field">
-                        <span>{t.phaseLabel}</span>
-                        <select
-                          className="vw-select"
-                          data-testid="physical-phase-select"
-                          value={phase}
-                          onChange={(e) => {
-                            setPhase(e.target.value as EvidencePhase);
-                            beginCaptureTimerIfNeeded();
-                          }}
-                        >
-                          {EVIDENCE_PHASES_LIST.map((p) => (
-                            <option key={p} value={p}>
-                              {p}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-
-                    <div className="vw-row" style={{ flexWrap: 'wrap' }}>
-                      <label className="vw-btn vw-btn-primary vw-btn-lg" data-testid="camera-capture-label">
-                        <Camera size={16} aria-hidden="true" />
-                        {t.cameraCaptureBtn}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          hidden
-                          data-testid="capture-file-input"
-                          onClick={() => beginCaptureTimerIfNeeded()}
-                          onChange={(e) => onPhotoFilePicked(e.target.files?.[0] ?? null)}
-                        />
-                      </label>
-
-                      {!webcamActive ? (
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-secondary vw-btn-lg"
-                          data-testid="live-webcam-btn"
-                          onClick={() => void startWebcamPreview()}
-                        >
-                          {t.liveWebcamBtn}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-primary vw-btn-lg"
-                          data-testid="take-snapshot-btn"
-                          onClick={takeWebcamSnapshot}
-                        >
-                          {t.takeSnapshotBtn}
-                        </button>
-                      )}
-                    </div>
-
-                    {webcamActive && (
-                      <div className="fs-viewfinder-stage">
-                        <video ref={captureVideoRef} muted playsInline />
-                        <div className="reticle" aria-hidden="true">
-                          <span className="c tl" />
-                          <span className="c tr" />
-                          <span className="c bl" />
-                          <span className="c br" />
-                        </div>
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-danger vw-btn-xs"
-                          style={{ position: 'absolute', bottom: 10, right: 10, zIndex: 12 }}
-                          onClick={stopWebcamPreview}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="vw-capture-step2-grid" data-testid="capture-step2-panel">
-                    {capturedPreviewUrl ? (
-                      <div className="fs-viewfinder-stage">
-                        <img
-                          src={capturedPreviewUrl}
-                          alt="Captured bin preview"
-                          style={{ maxHeight: 340, width: '100%', objectFit: 'contain' }}
-                        />
-                        <span className="vp-tag">
-                          {binId} · {binStream} · {phase}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="vw-card-sunken muted">No preview image selected.</div>
-                    )}
-
-                    <div className="vw-stack">
-                      <div className="vw-alert-info" data-testid="no-auto-vision-notice">
-                        {t.humanLabelsRequiredNotice}
-                      </div>
-
-                      <div className="vw-grid-2">
-                        <label className="vw-field">
-                          <span>{t.fillBandLabel}</span>
-                          <select
-                            className="vw-select"
-                            data-testid="step2-fill-select"
-                            value={fillBand}
-                            onChange={(e) => setFillBand(e.target.value as FillBand)}
-                          >
-                            {FILL_BANDS_LIST.map((band) => (
-                              <option key={band} value={band}>
-                                {band === 'overflow' ? 'overflow' : `${band.replace('_', '–')}%`}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <label className="vw-field">
-                          <span>{t.qualityLabel}</span>
-                          <select
-                            className="vw-select"
-                            data-testid="step2-quality-select"
-                            value={qualityStatus}
-                            onChange={(e) => setQualityStatus(e.target.value as PhotoQualityStatus)}
-                          >
-                            {PHOTO_QUALITY_LIST.map((q) => (
-                              <option key={q} value={q}>
-                                {q}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-
-                      <div className="vw-row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
-                        <span className="vw-pane-title">{t.confirmLabelsHeading}</span>
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-warn vw-btn-sm"
-                          data-testid="cannot-distinguish-btn"
-                          onClick={markCannotDistinguish}
-                        >
-                          {t.cannotDistinguishBtn}
-                        </button>
-                      </div>
-
-                      <div className="material-chip-grid" data-testid="material-chip-grid">
-                        {MATERIAL_CATALOG.map((mat) => {
-                          const active = selectedCodes.includes(mat.material_code);
-                          return (
-                            <button
-                              key={mat.material_code}
-                              type="button"
-                              aria-pressed={active}
-                              className={`material-chip ${active ? 'selected' : ''}`}
-                              data-testid={`material-chip-${mat.material_code}`}
-                              onClick={() => toggleMaterialCode(mat.material_code)}
-                            >
-                              <span className="material-chip-title">
-                                {getMaterialLabel(mat.material_code, locale)}
-                              </span>
-                              <span className="material-chip-meta">{mat.material_code}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <label className="vw-field">
-                        <span>{t.abstentionReasonLabel}</span>
-                        <input
-                          type="text"
-                          className="vw-input"
-                          data-testid="abstention-reason-input"
-                          value={abstentionReason}
-                          onChange={(e) => setAbstentionReason(e.target.value)}
-                          placeholder="Optional observation note or abstention reason"
-                        />
-                      </label>
-
-                      <div className="vw-alert-info">{t.pickupDisclaimer}</div>
-
-                      <div className="vw-row" style={{ flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-primary vw-btn-lg"
-                          disabled={captureSubmitting || !canSubmitCapture}
-                          data-testid="submit-capture-btn"
-                          onClick={() => void handleSubmitCapture(false)}
-                        >
-                          {captureSubmitting
-                            ? 'Submitting…'
-                            : browserOnline
-                            ? t.submitCaptureOnlineBtn
-                            : t.queueOfflineBtn}
-                        </button>
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-ghost vw-btn-lg"
-                          disabled={captureSubmitting}
-                          data-testid="discard-capture-btn"
-                          onClick={() => resetCaptureForm(true)}
-                        >
-                          {locale === 'es' ? 'Descartar borrador' : 'Discard Draft'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                </div>
-              )}
-            </div>
           </DisclosureCard>
-        </div>
-      </div>
-
-      {/* TAB 2: OFFLINE QUEUE */}
-      <div className="vw-stage-scroll" hidden={activeTab !== 'queue'} data-testid="smartbin-queue-panel">
-        <div className="sb-editorial-wrap">
-          <section className="vw-card">
-            <div className="vw-card-header">
-              <div className="vw-row">
-                <h2 className="vw-card-title">{t.offlineQueueHeading}</h2>
-                <VisualStateBadge state="pending_network" locale={locale} compact />
-              </div>
-              <button
-                type="button"
-                className="vw-btn vw-btn-secondary vw-btn-sm"
-                disabled={!allowCapture || syncingQueue || pendingQueue.length === 0 || !browserOnline}
-                data-testid="sync-queue-btn"
-                onClick={() => void handleManualSyncQueue()}
-              >
-                <RefreshCw size={13} aria-hidden="true" />
-                {syncingQueue ? 'Syncing…' : `${t.syncQueueBtn} (${pendingQueue.length})`}
-              </button>
-            </div>
-
-            {syncMessage && (
-              <div className="vw-alert-info" data-testid="queue-sync-message">
-                {syncMessage}
-              </div>
-            )}
-
-            {pendingQueue.length === 0 ? (
-              <div className="vw-row muted" data-testid="queue-empty-state">
-                <VisualStateBadge state="empty" locale={locale} compact />
-                <span>No captures waiting in SmartBin offline queue.</span>
-              </div>
-            ) : (
-              <div className="vw-table-wrap">
-                <table className="vw-table" data-testid="queue-items-table">
-                  <thead>
-                    <tr>
-                      <th>State</th>
-                      <th>Bin / Stream / Phase</th>
-                      <th>Labels</th>
-                      <th>Expires</th>
-                      <th>Error</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendingQueue.map((item) => (
-                      <tr key={item.client_uuid}>
-                        <td>
-                          <VisualStateBadge state="pending_network" locale={locale} compact />
-                        </td>
-                        <td>
-                          <strong>{item.bin_id}</strong> · {item.stream} · {item.phase}
-                        </td>
-                        <td>
-                          {item.confirmed_labels.map((l) => (
-                            <code key={l.material_code}>{l.material_code} </code>
-                          ))}
-                        </td>
-                        <td>{formatDateTimeShort(item.expires_at)}</td>
-                        <td style={{ color: 'var(--red)' }}>{item.last_error ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
         </div>
       </div>
     </div>

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Camera,
   ClipboardCheck,
-  CloudUpload,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -17,7 +16,6 @@ interface SidebarNavProps {
   readonly session: AuthMeResponse;
   readonly activeTab: PrimaryTabId;
   readonly onSelectTab: (tab: PrimaryTabId) => void;
-  readonly onOpenQueue?: () => void;
   readonly theme: UiTheme;
   readonly onToggleTheme: () => void;
   readonly healthReady: HealthReadyResponse | null;
@@ -35,7 +33,6 @@ export function SidebarNav({
   session,
   activeTab,
   onSelectTab,
-  onOpenQueue,
   theme,
   onToggleTheme,
   healthReady,
@@ -125,22 +122,6 @@ export function SidebarNav({
             </span>
           )}
         </button>
-
-        {onOpenQueue && (
-          <button
-            type="button"
-            className="sb-sidebar-item"
-            onClick={onOpenQueue}
-            title="On-device queue"
-            data-testid="sidebar-queue-btn"
-          >
-            <CloudUpload size={17} aria-hidden="true" />
-            {!collapsed && <span>On-device queue</span>}
-            {!collapsed && pendingQueueCount > 0 && (
-              <span className="sb-nav-badge">{pendingQueueCount}</span>
-            )}
-          </button>
-        )}
       </nav>
 
       <div className="sb-sidebar-footer">

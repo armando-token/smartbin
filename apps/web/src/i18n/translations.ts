@@ -15,6 +15,18 @@ export interface MaterialCatalogEntry {
  */
 export const MATERIAL_CATALOG: readonly MaterialCatalogEntry[] = [
   {
+    material_code: 'GLASS_BOTTLE_CLEAN',
+    category: 'accepted',
+    label_en: 'Empty Glass Bottle / Jar',
+    label_es: 'Botella o frasco de vidrio vacío',
+  },
+  {
+    material_code: 'PLASTIC_RIGID_RECYCLING',
+    category: 'accepted',
+    label_en: 'Rigid Plastic Bottle / Container',
+    label_es: 'Botella o envase de plástico rígido',
+  },
+  {
     material_code: 'CARDBOARD_CLEAN',
     category: 'accepted',
     label_en: 'Clean Corrugated Cardboard',
