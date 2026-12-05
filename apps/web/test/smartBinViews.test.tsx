@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AuthMeResponse, Site } from '@veriwaste/contracts';
 import type { ExtendedRscoSummary } from '../src/api/client';
+import { AskSmartBinPanel, evaluateSmartBinChatQuery } from '../src/components/AskSmartBinPanel';
 import { BottomActionBar } from '../src/components/BottomActionBar';
 import { LoginView } from '../src/components/LoginView';
 import { TopBar } from '../src/components/TopBar';
@@ -305,5 +306,59 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
     );
     expect(loginHtml).toContain('SmartBin Sign In');
     expect(loginHtml).toContain('worker@smartbin.local');
+  });
+
+  it('renders AskSmartBinPanel with ChatGPT Live controls and resolves SF sorting, Oakland abstention, and tab nav', () => {
+    const oakSite: Site = {
+      ...SF_SITE,
+      id: OAK_SITE_ID,
+      name: 'Oakland Depot · Non-SF',
+      city: 'Oakland',
+      state: 'CA',
+      postal_code: '94612',
+    };
+
+    const panelHtml = renderToStaticMarkup(
+      createElement(AskSmartBinPanel, {
+        open: true,
+        locale: 'en',
+        session: ADMIN_SESSION,
+        sites: [SF_SITE, oakSite],
+        selectedSiteId: SF_SITE_ID,
+        onClose: () => {},
+        onSelectSiteId: () => {},
+        onSelectTab: () => {},
+      })
+    );
+    expect(panelHtml).toContain('Ask SmartBin');
+    expect(panelHtml).toContain('ChatGPT Live Voice (WebRTC) + SF City Rules');
+    expect(panelHtml).toContain('ask-live-toggle-btn');
+    expect(panelHtml).toContain('ask-input');
+
+    const sfAnswer = evaluateSmartBinChatQuery({
+      query: 'Where does an empty glass bottle go?',
+      sites: [SF_SITE, oakSite],
+      selectedSiteId: SF_SITE_ID,
+    });
+    expect(sfAnswer.handled).toBe(true);
+    expect(sfAnswer.abstained).toBeFalsy();
+    expect(sfAnswer.text).toContain('Use the blue recycling bin');
+    expect(sfAnswer.sourceUrl).toBe('https://www.sfenvironment.org/sfrecycles/item/glass-bottles-empty');
+
+    const oakAbstain = evaluateSmartBinChatQuery({
+      query: 'Where does an empty glass bottle go?',
+      sites: [SF_SITE, oakSite],
+      selectedSiteId: OAK_SITE_ID,
+    });
+    expect(oakAbstain.handled).toBe(true);
+    expect(oakAbstain.abstained).toBe(true);
+
+    const navReview = evaluateSmartBinChatQuery({
+      query: 'Open Supervisor Review',
+      sites: [SF_SITE, oakSite],
+      selectedSiteId: SF_SITE_ID,
+    });
+    expect(navReview.handled).toBe(true);
+    expect(navReview.navigateTab).toBe('review');
   });
 });

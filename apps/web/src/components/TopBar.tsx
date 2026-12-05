@@ -2,10 +2,12 @@ import {
   Camera,
   ClipboardCheck,
   LogOut,
+  MessageSquare,
   Moon,
   Sun,
 } from 'lucide-react';
 import type { AuthMeResponse, HealthReadyResponse, Site } from '@veriwaste/contracts';
+import type { LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { TRANSLATIONS, type Locale } from '../i18n/translations';
 import type { UiTheme } from '../utils/theme';
 
@@ -31,6 +33,9 @@ interface TopBarProps {
   demoPresenterEnabled?: boolean;
   demoPersona?: DemoPersonaMode | null;
   onSelectDemoPersona?: (persona: DemoPersonaMode) => void;
+  askOpen?: boolean;
+  livePhase?: LiveVoicePhase;
+  onToggleAsk?: () => void;
   onLogout: () => void;
 }
 
@@ -52,6 +57,9 @@ export function TopBar({
   demoPresenterEnabled = false,
   demoPersona = null,
   onSelectDemoPersona,
+  askOpen = false,
+  livePhase = 'off',
+  onToggleAsk,
   onLogout,
 }: TopBarProps) {
   const t = TRANSLATIONS[locale];
@@ -156,6 +164,24 @@ export function TopBar({
               </option>
             ))}
           </select>
+        )}
+
+        {onToggleAsk && (
+          <button
+            type="button"
+            className={`vw-desktop-tab vw-topbar-ask-btn ${askOpen ? 'active' : ''}`}
+            onClick={onToggleAsk}
+            aria-expanded={askOpen}
+            title={locale === 'es' ? 'Preguntar a SmartBin' : 'Ask SmartBin'}
+            aria-label={locale === 'es' ? 'Preguntar a SmartBin' : 'Ask SmartBin'}
+            data-testid="open-ask-panel-btn"
+          >
+            <MessageSquare size={14} aria-hidden="true" />
+            <span className="vw-ask-btn-label">{locale === 'es' ? 'Preguntar' : 'Ask'}</span>
+            {(livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking') && (
+              <span className="vw-live-dot" aria-hidden="true" />
+            )}
+          </button>
         )}
 
         <button

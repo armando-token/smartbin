@@ -4,6 +4,7 @@ import { handleAuthHealthRequest } from '../functions/vw-auth-health/handler';
 import { handleUploadsRequest } from '../functions/vw-uploads/handler';
 import { handleEvidenceRequest } from '../functions/vw-evidence/handler';
 import { handleRscoDepositsRequest } from '../functions/vw-rsco-deposits/handler';
+import { handleOpsAgentsRequest } from '../functions/vw-ops-agents/handler';
 
 const ORG_ID = '10000000-0000-4000-8000-000000000101';
 const SITE_SF_1 = '10000000-0000-4000-8000-000000000201';
@@ -381,5 +382,110 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     expect(signedRes.status).toBe(200);
     const signedJson = await signedRes.json();
     expect(signedJson.signed_url).toMatch(/^https:\/\//);
+  });
+
+  it('vw-ops-agents serves create_live_voice_session, end_live_voice_session, ask_assistant_llm, and ask_assistant_tts with SmartBin RBAC scoping', async () => {
+    const mock = setupSmartBinMock();
+    const createCalls: Array<Record<string, unknown>> = [];
+    const endedSessionIds: string[] = [];
+
+    const clientAsSrv = mock.client.asServiceRole as unknown as Record<string, unknown>;
+    clientAsSrv.voice = {
+      async createSession(options: Record<string, unknown>) {
+        createCalls.push(options);
+        return {
+          sessionId: 'sb-live-sess-1',
+          sdp: 'v=0\r\nanswer\r\n',
+          expiresAt: '2026-12-06T00:00:00Z',
+          environment: 'live' as const,
+        };
+      },
+      async endSession(sessionId: string) {
+        endedSessionIds.push(sessionId);
+      },
+    };
+    clientAsSrv.integrations = {
+      ...(mock.client.asServiceRole.integrations ?? {}),
+      Core: {
+        ...mock.client.asServiceRole.integrations.Core,
+        async InvokeLLM() {
+          return { text: 'Put empty glass bottles in the blue recycling bin.' };
+        },
+      },
+    };
+    clientAsSrv.aiGateway = {
+      connection() {
+        return {
+          baseURL: 'https://gateway.mock.local',
+          token: 'tok-mock',
+          headers: {},
+        };
+      },
+    };
+
+    // Worker scoped ONLY to SITE_SF_1 must NOT see SITE_SF_2 in voiceInstructions
+    mock.setCurrentUser({ id: WORKER_ID, email: 'worker@smartbin.local', role: 'user' });
+    const liveRes = await handleOpsAgentsRequest(
+      makeJsonReq({
+        action: 'create_live_voice_session',
+        sdp: 'v=0\r\noffer\r\n',
+        mcp_profile_id: '6b12f9a07e7914de2426f670',
+        selected_site_id: SITE_SF_1,
+      }),
+      mock.client
+    );
+    expect(liveRes.status).toBe(200);
+    const liveJson = await liveRes.json();
+    expect(liveJson.ok).toBe(true);
+    expect(liveJson.voiceModel).toBe('gpt_live_1');
+    expect(liveJson.voice).toBe('cedar');
+
+    expect(createCalls).toHaveLength(1);
+    expect(createCalls[0]!.mcpProfileId).toBe('6b1481aa4d8b5efc5e182162');
+    expect(createCalls[0]!.voiceModel).toBe('gpt_live_1');
+    expect(createCalls[0]!.agentModel).toBe('gpt_6_luna');
+    const instructions = String(createCalls[0]!.voiceInstructions ?? '');
+    expect(instructions).toContain('Bayfront Cafe · SF');
+    expect(instructions).not.toContain('SoMa Test Kitchen · SF');
+
+    const endRes = await handleOpsAgentsRequest(
+      makeJsonReq({ action: 'end_live_voice_session', session_id: 'sb-live-sess-1' }),
+      mock.client
+    );
+    expect(endRes.status).toBe(200);
+    expect(endedSessionIds).toContain('sb-live-sess-1');
+
+    const llmRes = await handleOpsAgentsRequest(
+      makeJsonReq({ action: 'ask_assistant_llm', prompt: 'Where does glass go?' }),
+      mock.client
+    );
+    expect(llmRes.status).toBe(200);
+    const llmJson = await llmRes.json();
+    expect(llmJson.text).toContain('blue recycling bin');
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('https://gateway.mock.local/audio/speech')) {
+        return new Response(new Uint8Array([1, 2, 3, 4]), {
+          status: 200,
+          headers: { 'Content-Type': 'audio/mpeg' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }) as typeof fetch;
+    try {
+      const ttsRes = await handleOpsAgentsRequest(
+        makeJsonReq({ action: 'ask_assistant_tts', text: 'Use blue recycling.', locale: 'en' }),
+        mock.client
+      );
+      expect(ttsRes.status).toBe(200);
+      const ttsJson = await ttsRes.json();
+      expect(ttsJson.model).toBe('gpt_4o_mini_tts');
+      expect(ttsJson.mime_type).toBe('audio/mpeg');
+      expect(typeof ttsJson.audio_base64).toBe('string');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

@@ -94,6 +94,25 @@ describe('SmartBin apiClient Base44 mode routing & isolation (T09)', () => {
       if (fnName === 'vw-uploads' && payload.action === 'get_signed_url') {
         return { data: { signed_url: 'https://private.base44.test/obj?sig=1', expires_in: 300 } };
       }
+      if (fnName === 'vw-ops-agents' && payload.action === 'create_live_voice_session') {
+        return {
+          data: {
+            ok: true,
+            sessionId: 'sess-1',
+            sdp: 'v=0',
+            expiresAt: '2026-12-06T00:00:00Z',
+            environment: 'live',
+            voiceModel: 'gpt_live_1',
+            voice: 'cedar',
+          },
+        };
+      }
+      if (fnName === 'vw-ops-agents' && payload.action === 'ask_assistant_llm') {
+        return { data: { text: 'Use the blue recycling bin.', model: 'gemini_3_8_flash' } };
+      }
+      if (fnName === 'vw-ops-agents' && payload.action === 'ask_assistant_tts') {
+        return { data: { audio_base64: 'QQ==', mime_type: 'audio/mpeg', model: 'gpt_4o_mini_tts', voice: 'nova' } };
+      }
       return { data: {} };
     });
 
@@ -173,6 +192,37 @@ describe('SmartBin apiClient Base44 mode routing & isolation (T09)', () => {
 
     const signed = await apiClient.getObjectSignedUrl(OBJ_ID);
     expect(signed).toBe('https://private.base44.test/obj?sig=1');
+
+    const liveSess = await apiClient.createLiveVoiceSession({
+      sdp: 'v=0',
+      selectedSiteId: SITE_ID,
+    });
+    expect(liveSess?.sessionId).toBe('sess-1');
+    expect(liveSess?.voiceModel).toBe('gpt_live_1');
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'vw-ops-agents',
+      expect.objectContaining({ action: 'create_live_voice_session', sdp: 'v=0', selected_site_id: SITE_ID })
+    );
+
+    await apiClient.endLiveVoiceSession('sess-1');
+    expect(invokeMock).toHaveBeenLastCalledWith('vw-ops-agents', {
+      action: 'end_live_voice_session',
+      session_id: 'sess-1',
+    });
+
+    const llmOut = await apiClient.invokeAskLlm('Where does glass go?', { locale: 'en' });
+    expect(llmOut?.text).toContain('blue recycling');
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'vw-ops-agents',
+      expect.objectContaining({ action: 'ask_assistant_llm', prompt: 'Where does glass go?' })
+    );
+
+    const ttsOut = await apiClient.synthesizeAskSpeech('Use blue recycling.', 'en');
+    expect(ttsOut?.model).toBe('gpt_4o_mini_tts');
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'vw-ops-agents',
+      expect.objectContaining({ action: 'ask_assistant_tts', text: 'Use blue recycling.' })
+    );
   });
 
   it('unwraps VW_FORBIDDEN errors cleanly into ApiClientError', async () => {

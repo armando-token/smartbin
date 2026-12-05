@@ -34,11 +34,11 @@ runCheck(
       `base44/functions/${fn}/handler.ts`,
     ]),
   ],
-  '2. Deno type-check across all 4 SmartBin functions'
+  '2. Deno type-check across all 5 SmartBin functions'
 );
 
 const fnList = runCheck('npx', ['--no', 'base44', 'functions', 'list'], '3. Deployed Base44 functions');
-for (const fn of ['vw-auth-health', 'vw-uploads', 'vw-evidence', 'vw-rsco-deposits']) {
+for (const fn of ['vw-auth-health', 'vw-uploads', 'vw-evidence', 'vw-rsco-deposits', 'vw-ops-agents']) {
   if (!fnList.includes(fn)) {
     throw new Error(`Expected deployed SmartBin function missing: ${fn}`);
   }
@@ -132,6 +132,22 @@ const signed = (await base44.functions.invoke('vw-uploads', {
   object_id: '${verifyObjId}',
 }))?.data;
 assert(typeof signed?.signed_url === 'string' && signed.signed_url.startsWith('http'), 'signed URL generated');
+
+const llmReply = (await base44.functions.invoke('vw-ops-agents', {
+  action: 'ask_assistant_llm',
+  prompt: 'In one short sentence, which bin does an empty glass bottle go in in San Francisco?',
+  locale: 'en',
+}))?.data;
+assert(typeof llmReply?.text === 'string' && llmReply.text.length > 0, 'vw-ops-agents ask_assistant_llm returned reply');
+
+const liveProbe = (await base44.functions.invoke('vw-ops-agents', {
+  action: 'create_live_voice_session',
+  sdp: 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
+  site_id: '10000000-0000-4000-8000-000000000201',
+  probe_only: true,
+}))?.data;
+assert(liveProbe?.error !== 'VOICE_MODULE_UNAVAILABLE', 'Base44 voice module must be available in vw-ops-agents');
+console.log('LIVE_VOICE_PROBE:', JSON.stringify(liveProbe));
 
 console.log('ALL SMARTBIN LIVE BACKEND CHECKS PASSED.');
 `;

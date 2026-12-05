@@ -9,7 +9,10 @@ import {
   type Site,
 } from '@veriwaste/contracts';
 import { apiClient, ApiClientError } from './api/client';
+import { unlockLiveAudio } from './assistant/liveAudioPlayer';
+import type { LiveVoicePhase } from './assistant/useLiveVoiceConversation';
 import { AiStatusStrip, type AiStripStatus } from './components/AiStatusStrip';
+import { AskSmartBinPanel } from './components/AskSmartBinPanel';
 import { BottomActionBar } from './components/BottomActionBar';
 import { LoginView } from './components/LoginView';
 import { TopBar, type DemoPersonaMode, type PrimaryTabId } from './components/TopBar';
@@ -62,6 +65,9 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askAutoLiveNonce, setAskAutoLiveNonce] = useState(0);
+  const [livePhase, setLivePhase] = useState<LiveVoicePhase>('off');
 
   const [aiStatus, setAiStatus] = useState<AiStripStatus>({
     state: 'idle',
@@ -380,6 +386,9 @@ export function App() {
         demoPresenterEnabled={demoPresenterEnabled}
         demoPersona={demoPersona}
         onSelectDemoPersona={handleSelectDemoPersona}
+        askOpen={askOpen}
+        livePhase={livePhase}
+        onToggleAsk={() => setAskOpen((o) => !o)}
         onLogout={() => void handleLogout()}
       />
 
@@ -522,7 +531,18 @@ export function App() {
         </main>
       </div>
 
-      <AiStatusStrip status={aiStatus} locale={locale} />
+      <AiStatusStrip
+        status={aiStatus}
+        locale={locale}
+        askOpen={askOpen}
+        livePhase={livePhase}
+        onToggleAsk={() => setAskOpen((o) => !o)}
+        onStartLive={() => {
+          unlockLiveAudio();
+          setAskOpen(true);
+          setAskAutoLiveNonce((n) => n + 1);
+        }}
+      />
 
       <BottomActionBar
         activeTab={activeTab}
@@ -530,6 +550,24 @@ export function App() {
         pendingQueueCount={pendingQueueCount}
         openTaskCount={siteOpenTaskCount}
         onSelectTab={handleSelectTab}
+      />
+
+      <AskSmartBinPanel
+        open={askOpen}
+        locale={locale}
+        session={session}
+        sites={sites}
+        selectedSiteId={selectedSiteId}
+        autoStartLiveNonce={askAutoLiveNonce}
+        onLivePhaseChange={setLivePhase}
+        onOpen={() => setAskOpen(true)}
+        onClose={() => setAskOpen(false)}
+        onSelectSiteId={handleRequestSiteChange}
+        onSelectTab={handleSelectTab}
+        onOpenOfflineQueue={() => {
+          setActiveTab('capture');
+          setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
+        }}
       />
 
       {pendingGuard && (
