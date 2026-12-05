@@ -1,0 +1,355 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+describe('liveAudioPlayer WebRTC reliability', () => {
+  const g = globalThis as unknown as {
+    window?: Record<string, unknown>;
+    MediaStream?: new (tracks?: unknown[]) => { getAudioTracks: () => unknown[] };
+  };
+  let origWindow: Record<string, unknown> | undefined;
+
+  beforeEach(() => {
+    vi.resetModules();
+    origWindow = g.window;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    g.window = origWindow;
+  });
+
+  it('does not call setSinkId on desktop outputs that have no earpiece/receiver device', async () => {
+    const setSinkCalls: string[] = [];
+
+    class MockAudioEl {
+      src = '';
+      srcObject: unknown = null;
+      autoplay = false;
+      preload = '';
+      muted = false;
+      volume = 1;
+      paused = true;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      setAttribute() {}
+      removeAttribute(name: string) {
+        if (name === 'src') this.src = '';
+      }
+      async setSinkId(id: string) {
+        setSinkCalls.push(id);
+      }
+      async play() {
+        this.paused = false;
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+
+    g.window = {
+      Audio: MockAudioEl,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        enumerateDevices: async () => [
+          { kind: 'audiooutput', deviceId: 'spk-1', label: 'MacBook Pro Speakers' },
+          { kind: 'audiooutput', deviceId: 'bt-1', label: 'AirPods Pro' },
+        ],
+      },
+    });
+
+    const { attachRemoteWebRtcAudio, detachRemoteWebRtcAudio } = await import(
+      '../src/assistant/liveAudioPlayer'
+    );
+    const stream = { getAudioTracks: () => [] } as unknown as MediaStream;
+    const res = await attachRemoteWebRtcAudio(stream);
+
+    expect(res.played).toBe(true);
+    expect(setSinkCalls).toEqual([]);
+    detachRemoteWebRtcAudio();
+  });
+
+  it('uses a dedicated WebRTC audio element, retries play() on track unmute, and flags any play() failure', async () => {
+    const createdEls: MockAudioEl[] = [];
+    let failFirstRtcPlay = true;
+
+    class MockAudioEl {
+      src = '';
+      srcObject: unknown = null;
+      autoplay = false;
+      preload = '';
+      muted = false;
+      volume = 1;
+      paused = true;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      playCount = 0;
+      constructor() {
+        createdEls.push(this);
+      }
+      setAttribute() {}
+      removeAttribute(name: string) {
+        if (name === 'src') this.src = '';
+      }
+      async play() {
+        this.playCount += 1;
+        if (this.srcObject && failFirstRtcPlay) {
+          failFirstRtcPlay = false;
+          const err = new Error('Interrupted audio start');
+          err.name = 'AbortError';
+          throw err;
+        }
+        this.paused = false;
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+
+    g.window = {
+      Audio: MockAudioEl,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+    vi.stubGlobal('navigator', {});
+
+    const unmuteListeners: Array<() => void> = [];
+    const fakeTrack = {
+      kind: 'audio',
+      addEventListener(ev: string, fn: () => void) {
+        if (ev === 'unmute') unmuteListeners.push(fn);
+      },
+      removeEventListener(ev: string, fn: () => void) {
+        if (ev === 'unmute') {
+          const idx = unmuteListeners.indexOf(fn);
+          if (idx >= 0) unmuteListeners.splice(idx, 1);
+        }
+      },
+    };
+    const stream = { getAudioTracks: () => [fakeTrack] } as unknown as MediaStream;
+
+    const { unlockLiveAudio, attachRemoteWebRtcAudio, detachRemoteWebRtcAudio } = await import(
+      '../src/assistant/liveAudioPlayer'
+    );
+
+    unlockLiveAudio();
+    const res = await attachRemoteWebRtcAudio(stream);
+
+    // Unlock element (index 0) and dedicated WebRTC element (index 1) must be separate
+    expect(createdEls).toHaveLength(2);
+    expect(createdEls[0]!.src).toContain('data:audio/wav;base64');
+    expect(createdEls[1]!.src).toBe('');
+    expect(createdEls[1]!.srcObject).toBe(stream);
+
+    // Even non-NotAllowedError failure must signal blockedByAutoplay so UI renders Enable Audio
+    expect(res.played).toBe(false);
+    expect(res.blockedByAutoplay).toBe(true);
+    expect(unmuteListeners).toHaveLength(1);
+
+    // Simulate first RTP packet unmuting the remote track
+    unmuteListeners[0]!();
+    await Promise.resolve();
+    expect(createdEls[1]!.playCount).toBe(2);
+    expect(createdEls[1]!.paused).toBe(false);
+
+    detachRemoteWebRtcAudio();
+    expect(unmuteListeners).toHaveLength(0);
+    expect(createdEls[1]!.srcObject).toBeNull();
+  });
+});
+
+describe('useLiveVoiceConversation WebRTC readiness gate and watchdog', () => {
+  const g = globalThis as unknown as {
+    window?: Record<string, unknown>;
+    RTCPeerConnection?: unknown;
+  };
+  let origWindow: Record<string, unknown> | undefined;
+  let origRtc: unknown;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    origWindow = g.window;
+    origRtc = g.RTCPeerConnection;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.doUnmock('react');
+    vi.unstubAllGlobals();
+    g.window = origWindow;
+    g.RTCPeerConnection = origRtc;
+  });
+
+  function installMinimalReactMock() {
+    const states: unknown[] = [];
+    const refs: Array<{ current: unknown }> = [];
+    let stateIdx = 0;
+    let refIdx = 0;
+
+    vi.doMock('react', () => ({
+      useState<T>(init: T | (() => T)) {
+        const idx = stateIdx++;
+        if (!(idx in states)) {
+          states[idx] = typeof init === 'function' ? (init as () => T)() : init;
+        }
+        const setter = (val: T | ((prev: T) => T)) => {
+          states[idx] = typeof val === 'function' ? (val as (prev: T) => T)(states[idx] as T) : val;
+        };
+        return [states[idx] as T, setter] as const;
+      },
+      useRef<T>(init: T) {
+        const idx = refIdx++;
+        if (!(idx in refs)) {
+          refs[idx] = { current: init };
+        }
+        return refs[idx] as { current: T };
+      },
+      useCallback<T extends (...args: never[]) => unknown>(fn: T) {
+        return fn;
+      },
+      useEffect() {},
+    }));
+
+    return {
+      resetHookCursor() {
+        stateIdx = 0;
+        refIdx = 0;
+      },
+    };
+  }
+
+  it('configures STUN iceServers, waits for dc.onopen before listening, and times out stalled sessions cleanly', async () => {
+    const reactMock = installMinimalReactMock();
+    const pcConfigs: Array<RTCConfiguration | undefined> = [];
+    const createdDcs: Array<{
+      readyState: string;
+      onopen: (() => void) | null;
+      onclose: (() => void) | null;
+      onerror: (() => void) | null;
+      onmessage: ((ev: { data: string }) => void) | null;
+      close: () => void;
+    }> = [];
+
+    class FakePeerConnection {
+      iceGatheringState = 'complete';
+      iceConnectionState = 'new';
+      connectionState = 'new';
+      localDescription = { sdp: 'v=0\r\nfake-offer\r\n' };
+      ontrack: ((ev: unknown) => void) | null = null;
+      oniceconnectionstatechange: (() => void) | null = null;
+      onconnectionstatechange: (() => void) | null = null;
+      constructor(cfg?: RTCConfiguration) {
+        pcConfigs.push(cfg);
+      }
+      addTrack() {}
+      createDataChannel() {
+        const dc = {
+          readyState: 'connecting',
+          onopen: null as (() => void) | null,
+          onclose: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+          onmessage: null as ((ev: { data: string }) => void) | null,
+          close() {
+            dc.readyState = 'closed';
+          },
+        };
+        createdDcs.push(dc);
+        return dc;
+      }
+      async createOffer() {
+        return { type: 'offer', sdp: 'v=0\r\nfake-offer\r\n' };
+      }
+      async setLocalDescription() {}
+      async setRemoteDescription() {}
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    }
+
+    class FakeAudio {
+      src = '';
+      srcObject: unknown = null;
+      muted = false;
+      volume = 1;
+      paused = true;
+      setAttribute() {}
+      async play() {
+        this.paused = false;
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+
+    g.RTCPeerConnection = FakePeerConnection;
+    g.window = {
+      Audio: FakeAudio,
+      RTCPeerConnection: FakePeerConnection,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      setInterval: globalThis.setInterval.bind(globalThis),
+      clearInterval: globalThis.clearInterval.bind(globalThis),
+    };
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: async () => ({
+          getTracks: () => [{ stop() {}, enabled: true }],
+          getAudioTracks: () => [{ stop() {}, enabled: true }],
+        }),
+      },
+    });
+
+    const { useLiveVoiceConversation } = await import(
+      '../src/assistant/useLiveVoiceConversation'
+    );
+
+    const renderHook = () => {
+      reactMock.resetHookCursor();
+      return useLiveVoiceConversation({
+        locale: 'en',
+        onFinalTranscript: async () => null,
+        createWebRtcSession: async () => ({
+          sessionId: 'sess-test-1',
+          sdp: 'v=0\r\nfake-answer\r\n',
+          expiresAt: '2026-12-06T00:00:00Z',
+          environment: 'live',
+          voiceModel: 'gpt_live_1',
+          voice: 'cedar',
+        }),
+        endWebRtcSession: async () => {},
+      });
+    };
+
+    // Session 1: verify STUN config + thinking -> listening only after dc.onopen
+    let hook = renderHook();
+    hook.startLive();
+    await vi.advanceTimersByTimeAsync(10);
+    hook = renderHook();
+
+    expect(pcConfigs[0]?.iceServers?.[0]?.urls).toContain('stun:stun.l.google.com:19302');
+    expect(hook.phase).toBe('thinking');
+    expect(hook.voiceEngineLabel).toBe('Connecting LIVE audio…');
+
+    createdDcs[0]!.readyState = 'open';
+    createdDcs[0]!.onopen?.();
+    hook = renderHook();
+    expect(hook.phase).toBe('listening');
+    expect(hook.voiceEngineLabel).toBe('WebRTC Live · gpt_live_1 (cedar)');
+
+    hook.stopLive();
+
+    // Session 2: neither dc.onopen nor ICE connected arrives within 10s -> watchdog fails cleanly
+    hook = renderHook();
+    hook.startLive();
+    await vi.advanceTimersByTimeAsync(10);
+    hook = renderHook();
+    expect(hook.phase).toBe('thinking');
+
+    await vi.advanceTimersByTimeAsync(10_050);
+    hook = renderHook();
+    expect(hook.phase).toBe('error');
+    expect(hook.error).toContain('could not connect');
+  });
+});

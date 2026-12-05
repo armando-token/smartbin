@@ -406,6 +406,12 @@ export function App() {
           onToggleAsk={() => setAskOpen((o) => !o)}
           onStartLive={() => {
             unlockLiveAudio();
+            const alreadyLive =
+              livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking';
+            if (alreadyLive) {
+              setAskOpen((prev) => !prev);
+              return;
+            }
             setAskOpen(true);
             setAskAutoLiveNonce((n) => n + 1);
           }}
@@ -456,6 +462,24 @@ export function App() {
               />
             )}
           </main>
+
+          <AskSmartBinPanel
+            open={askOpen}
+            locale={locale}
+            session={session}
+            sites={sites}
+            selectedSiteId={selectedSiteId}
+            autoStartLiveNonce={askAutoLiveNonce}
+            onLivePhaseChange={setLivePhase}
+            onOpen={() => setAskOpen(true)}
+            onClose={() => setAskOpen(false)}
+            onSelectSiteId={handleRequestSiteChange}
+            onSelectTab={handleSelectTab}
+            onOpenOfflineQueue={() => {
+              setActiveTab('capture');
+              setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
+            }}
+          />
         </div>
 
         <AiStatusStrip status={aiStatus} locale={locale} livePhase={livePhase} />
@@ -466,24 +490,6 @@ export function App() {
           pendingQueueCount={pendingQueueCount}
           openTaskCount={siteOpenTaskCount}
           onSelectTab={handleSelectTab}
-        />
-
-        <AskSmartBinPanel
-          open={askOpen}
-          locale={locale}
-          session={session}
-          sites={sites}
-          selectedSiteId={selectedSiteId}
-          autoStartLiveNonce={askAutoLiveNonce}
-          onLivePhaseChange={setLivePhase}
-          onOpen={() => setAskOpen(true)}
-          onClose={() => setAskOpen(false)}
-          onSelectSiteId={handleRequestSiteChange}
-          onSelectTab={handleSelectTab}
-          onOpenOfflineQueue={() => {
-            setActiveTab('capture');
-            setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
-          }}
         />
       </div>
 

@@ -445,8 +445,11 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     expect(createCalls[0]!.voiceModel).toBe('gpt_live_1');
     expect(createCalls[0]!.agentModel).toBe('gpt_6_luna');
     const instructions = String(createCalls[0]!.voiceInstructions ?? '');
+    const agentInstructions = String(createCalls[0]!.agentInstructions ?? '');
     expect(instructions).toContain('Bayfront Cafe · SF');
+    expect(instructions).toContain('NEVER delegate');
     expect(instructions).not.toContain('SoMa Test Kitchen · SF');
+    expect(agentInstructions).toContain('Do not call tools');
 
     const endRes = await handleOpsAgentsRequest(
       makeJsonReq({ action: 'end_live_voice_session', session_id: 'sb-live-sess-1' }),

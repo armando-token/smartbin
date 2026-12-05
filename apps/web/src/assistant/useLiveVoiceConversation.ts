@@ -297,6 +297,8 @@ export function useLiveVoiceConversation({
   const analyserCtxRef = useRef<AudioContext | null>(null);
   const analyserTimerRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const connectWatchdogRef = useRef<number | null>(null);
+  const webrtcConnectedRef = useRef(false);
   const liveSubtitleRef = useRef<{ responseId: string; text: string }>({
     responseId: '',
     text: '',
@@ -513,6 +515,11 @@ export function useLiveVoiceConversation({
   }, [setPhaseSync]);
 
   const cleanupWebRtc = useCallback(() => {
+    if (connectWatchdogRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(connectWatchdogRef.current);
+      connectWatchdogRef.current = null;
+    }
+    webrtcConnectedRef.current = false;
     if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
       window.clearTimeout(userTurnTimerRef.current);
       userTurnTimerRef.current = null;
@@ -530,6 +537,7 @@ export function useLiveVoiceConversation({
         dc.onmessage = null;
         dc.onopen = null;
         dc.onclose = null;
+        dc.onerror = null;
         dc.close();
       } catch {
         // ignore
@@ -541,6 +549,7 @@ export function useLiveVoiceConversation({
     if (pc) {
       try {
         pc.ontrack = null;
+        pc.oniceconnectionstatechange = null;
         pc.onconnectionstatechange = null;
         pc.close();
       } catch {
@@ -880,8 +889,30 @@ export function useLiveVoiceConversation({
 
     let pc: RTCPeerConnection;
     let dc: RTCDataChannel;
+    let resolvedSessionMeta: { voiceModel: string; voice: string } | null = null;
+    const markWebRtcReady = () => {
+      if (!activeRef.current || webrtcConnectedRef.current || !resolvedSessionMeta) {
+        return;
+      }
+      webrtcConnectedRef.current = true;
+      if (connectWatchdogRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(connectWatchdogRef.current);
+        connectWatchdogRef.current = null;
+      }
+      setError(null);
+      setTransportSync('webrtc');
+      setVoiceEngineLabel(
+        `WebRTC Live · ${resolvedSessionMeta.voiceModel} (${resolvedSessionMeta.voice})`
+      );
+      setPhaseSync('listening');
+    };
+
     try {
-      pc = new RTCPeerConnection();
+      pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+        ],
+      });
       pcRef.current = pc;
 
       for (const track of stream.getTracks()) {
@@ -896,21 +927,54 @@ export function useLiveVoiceConversation({
         remoteStreamRef.current = remoteStream;
         void attachRemoteWebRtcAudio(remoteStream).then((res) => {
           setRemoteAudioMuted(mutedRef.current);
-          if (res.blockedByAutoplay && activeRef.current) {
+          if (!res.played && activeRef.current) {
             setAudioBlockedText('live-stream');
             setError('Tap "Enable Audio" to unmute live voice output.');
           }
         });
       };
 
+      pc.oniceconnectionstatechange = () => {
+        const ice = pc.iceConnectionState;
+        if (ice === 'connected' || ice === 'completed') {
+          markWebRtcReady();
+        } else if (ice === 'failed' || ice === 'closed') {
+          if (activeRef.current && transportRef.current === 'webrtc') {
+            setError('Live WebRTC audio connection closed. Tap the orb to reconnect.');
+            stopLive();
+            setPhaseSync('error');
+          }
+        }
+      };
+
       pc.onconnectionstatechange = () => {
         const st = pc.connectionState;
         if (st === 'failed' || st === 'closed') {
           if (activeRef.current && transportRef.current === 'webrtc') {
-            setError('Live WebRTC audio connection closed.');
+            setError('Live WebRTC audio connection closed. Tap the orb to reconnect.');
             stopLive();
             setPhaseSync('error');
           }
+        }
+      };
+
+      dc.onopen = () => {
+        markWebRtcReady();
+      };
+
+      dc.onclose = () => {
+        if (activeRef.current && webrtcConnectedRef.current && transportRef.current === 'webrtc') {
+          setError('Live voice data channel disconnected. Tap the orb to reconnect.');
+          stopLive();
+          setPhaseSync('error');
+        }
+      };
+
+      dc.onerror = () => {
+        if (activeRef.current && webrtcConnectedRef.current && transportRef.current === 'webrtc') {
+          setError('Live voice data channel error. Tap the orb to reconnect.');
+          stopLive();
+          setPhaseSync('error');
         }
       };
 
@@ -1041,7 +1105,7 @@ export function useLiveVoiceConversation({
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc, 600);
+      await waitForIceGathering(pc, 1000);
 
       if (!activeRef.current) {
         cleanupWebRtc();
@@ -1079,10 +1143,38 @@ export function useLiveVoiceConversation({
         return;
       }
 
+      resolvedSessionMeta = {
+        voiceModel: sessionRes.voiceModel,
+        voice: sessionRes.voice,
+      };
       startWebRtcAnalyser(stream);
       setTransportSync('webrtc');
-      setVoiceEngineLabel(`WebRTC Live · ${sessionRes.voiceModel} (${sessionRes.voice})`);
-      setPhaseSync('listening');
+      setVoiceEngineLabel('Connecting LIVE audio…');
+      setPhaseSync('thinking');
+
+      if (
+        dc.readyState === 'open' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed'
+      ) {
+        markWebRtcReady();
+      } else if (typeof window !== 'undefined') {
+        connectWatchdogRef.current = window.setTimeout(() => {
+          connectWatchdogRef.current = null;
+          if (!activeRef.current || webrtcConnectedRef.current) return;
+          cleanupWebRtc();
+          if (getSpeechCtor()) {
+            startListeningTurn();
+            return;
+          }
+          setError(
+            'Live WebRTC audio could not connect on this network. Tap the orb to retry or use text chat.'
+          );
+          activeRef.current = false;
+          setTransportSync('off');
+          setPhaseSync('error');
+        }, 10_000);
+      }
     } catch (err) {
       cleanupWebRtc();
       if (getSpeechCtor()) {

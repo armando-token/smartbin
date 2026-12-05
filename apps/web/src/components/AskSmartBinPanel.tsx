@@ -497,7 +497,10 @@ export function AskSmartBinPanel({
       applyLiveNavigationEffects(text);
     },
     onUserLiveDelta: (turnId, delta) => upsertStreamEntry(turnId, 'user', delta, false),
-    onUserLiveDone: (turnId, fullText) => upsertStreamEntry(turnId, 'user', fullText, true),
+    onUserLiveDone: (turnId, fullText) => {
+      upsertStreamEntry(turnId, 'user', fullText, true);
+      applyLiveNavigationEffects(fullText);
+    },
     onAssistantLiveDelta: (responseId, delta) =>
       upsertStreamEntry(`live-${responseId}`, 'assistant', delta, false),
     onAssistantLiveDone: (responseId, fullText) =>
@@ -510,14 +513,13 @@ export function AskSmartBinPanel({
 
   const lastAutoStartNonceRef = useRef(0);
   useEffect(() => {
-    if (autoStartLiveNonce > 0 && autoStartLiveNonce !== lastAutoStartNonceRef.current) {
+    if (open && autoStartLiveNonce > 0 && autoStartLiveNonce !== lastAutoStartNonceRef.current) {
       lastAutoStartNonceRef.current = autoStartLiveNonce;
-      unlockLiveAudio();
       if (!live.active) {
         live.startLive();
       }
     }
-  }, [autoStartLiveNonce, live]);
+  }, [open, autoStartLiveNonce, live]);
 
   const dictation = useSpeechDictation(locale, (transcript) => {
     setInputValue('');
@@ -528,7 +530,7 @@ export function AskSmartBinPanel({
     if (open) {
       feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [entries.length, open]);
+  }, [entries, open]);
 
   async function submitAndSpeakIfLive(text: string) {
     const clean = text.trim();
@@ -815,7 +817,7 @@ export function AskSmartBinPanel({
                   data-testid="ask-live-replay-blocked-btn"
                 >
                   <Volume2 size={12} aria-hidden="true" />
-                  Play reply
+                  {live.audioBlockedText === 'live-stream' ? 'Enable Audio' : 'Play reply'}
                 </button>
               )}
               {live.phase === 'speaking' && live.transport !== 'webrtc' && (
