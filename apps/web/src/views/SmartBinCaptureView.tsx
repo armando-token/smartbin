@@ -28,6 +28,7 @@ import {
 import { apiClient, ApiClientError } from '../api/client';
 import type { AiStripStatus } from '../components/AiStatusStrip';
 import type { ActivityFeedItem } from '../components/SlideOverDrawer';
+import { DisclosureCard } from '../components/ui/DisclosureCard';
 import { VisualStateBadge } from '../components/VisualStateBadge';
 import {
   getMaterialLabel,
@@ -65,7 +66,7 @@ interface SmartBinCaptureViewProps {
   locale: Locale;
   sites: Site[];
   selectedSiteId: string;
-  onSelectSiteId: (siteId: string) => void;
+  onSelectSiteId?: (siteId: string) => void;
   browserOnline: boolean;
   initialTab?: CaptureViewTab;
   navigationRequest?: { tab: CaptureViewTab; nonce: number } | null;
@@ -120,6 +121,8 @@ export function SmartBinCaptureView({
   // P0.1 Deterministic municipal guidance state (isolated from physical capture state)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [intendedStream, setIntendedStream] = useState<WasteStream | null>(null);
+  const [showAllIntended, setShowAllIntended] = useState(false);
+  const [captureSectionOpen, setCaptureSectionOpen] = useState(false);
   const [binLocateHint, setBinLocateHint] = useState<string | null>(null);
   const physicalBinSelectRef = useRef<HTMLSelectElement | null>(null);
 
@@ -256,6 +259,7 @@ export function SmartBinCaptureView({
   }
 
   function locatePhysicalBinSelector(destination: SortingDestination) {
+    setCaptureSectionOpen(true);
     const matches = findMatchingSiteBins(selectedSite, destination);
     if (matches.length > 0) {
       setBinLocateHint(
@@ -297,6 +301,7 @@ export function SmartBinCaptureView({
     if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
     setCapturedPreviewUrl(URL.createObjectURL(file));
     prepareEmptyObservationLabels();
+    setCaptureSectionOpen(true);
     setCaptureStep(2);
     setCaptureError(null);
     setCaptureNotice(null);
@@ -560,146 +565,111 @@ export function SmartBinCaptureView({
     }
   }
 
+  const captureExpanded =
+    captureSectionOpen || Boolean(capturedFile) || Boolean(captureError) || Boolean(captureNotice);
+
+  const visibleIntendedOptions = INTENDED_STREAM_OPTIONS.filter(
+    (opt) => showAllIntended || (opt.value !== 'mixed' && opt.value !== 'unknown')
+  );
+
   return (
     <div className="vw-stage" data-testid="smartbin-capture-view">
-      {/* Sub-Navigation Bar */}
-      <div className="vw-seg-wrap">
-        <div
-          className="vw-seg-bar"
-          role="tablist"
-          aria-label={locale === 'es' ? 'Modo de SmartBin' : 'SmartBin Capture Mode'}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'capture'}
-            className={`vw-seg-btn ${activeTab === 'capture' ? 'active' : ''}`}
-            data-testid="smartbin-tab-capture"
-            onClick={() => setActiveTab('capture')}
-          >
-            <Compass size={13} aria-hidden="true" />
-            {locale === 'es' ? 'Guía y captura' : 'Sort & Capture'}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'queue'}
-            className={`vw-seg-btn ${activeTab === 'queue' ? 'active' : ''}`}
-            data-testid="smartbin-tab-queue"
-            onClick={() => setActiveTab('queue')}
-          >
-            <Upload size={13} aria-hidden="true" />
-            {locale === 'es'
-              ? `En dispositivo (${pendingQueue.length})`
-              : `On device (${pendingQueue.length})`}
-          </button>
-        </div>
-
-        <div className="vw-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          {selectedSite && (
-            <span className="muted" style={{ fontWeight: 600 }} data-testid="capture-active-site">
-              {selectedSite.name} ({selectedSite.city}, {selectedSite.state})
-            </span>
-          )}
-          <span
-            className={
-              !browserOnline
-                ? 'badge-warn'
-                : pendingQueue.length > 0
-                ? 'badge-warn'
-                : 'badge-success'
-            }
-            data-testid="capture-sync-badge"
-          >
-            {!browserOnline ? (
-              <>
-                <WifiOff size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                {locale === 'es' ? 'Sin conexión' : 'Offline'}
-                {pendingQueue.length > 0 ? ` (${pendingQueue.length})` : ''}
-              </>
-            ) : pendingQueue.length > 0 ? (
-              locale === 'es' ? `${pendingQueue.length} en dispositivo` : `${pendingQueue.length} on device`
-            ) : (
-              <>
-                <Wifi size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                {locale === 'es' ? 'Sincronizado' : 'Synced'}
-              </>
-            )}
-          </span>
-        </div>
-      </div>
-
-      {/* TAB 1: SORT GUIDANCE + OPTIONAL PHOTO CAPTURE */}
+      {/* TAB 1: SORT GUIDANCE + COLLAPSIBLE PHOTO CAPTURE */}
       <div className="vw-stage-scroll" hidden={activeTab !== 'capture'}>
-        <div className="vw-page-container">
-          {/* P0.1: COMPACT PRE-DISPOSAL CITY-RULE GUIDANCE CARD */}
+        <div className="sb-editorial-wrap">
+          <div className="sb-inline-context-bar">
+            <div className="sb-subtabs-inline" role="tablist" aria-label="SmartBin Capture Mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'capture'}
+                className={`sb-subtab-btn ${activeTab === 'capture' ? 'active' : ''}`}
+                data-testid="smartbin-tab-capture"
+                onClick={() => setActiveTab('capture')}
+              >
+                Sort &amp; Capture
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'queue'}
+                className={`sb-subtab-btn ${activeTab === 'queue' ? 'active' : ''}`}
+                data-testid="smartbin-tab-queue"
+                onClick={() => setActiveTab('queue')}
+              >
+                {`On device (${pendingQueue.length})`}
+              </button>
+            </div>
+
+            <div className="vw-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {jurisdiction === 'us-ca-san-francisco' ? (
+                <span className="badge-success" data-testid="guidance-jurisdiction-badge">
+                  <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                  San Francisco, CA
+                </span>
+              ) : (
+                <span className="badge-warn" data-testid="guidance-jurisdiction-badge">
+                  <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                  {selectedSite
+                    ? `${selectedSite.city || 'Unknown'}, ${selectedSite.state || '—'} · Unverified`
+                    : 'No site'}
+                </span>
+              )}
+
+              <span
+                className={!browserOnline || pendingQueue.length > 0 ? 'badge-warn' : 'badge-success'}
+                data-testid="capture-sync-badge"
+              >
+                {!browserOnline ? (
+                  <>
+                    <WifiOff size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                    Offline{pendingQueue.length > 0 ? ` (${pendingQueue.length})` : ''}
+                  </>
+                ) : pendingQueue.length > 0 ? (
+                  `${pendingQueue.length} on device`
+                ) : (
+                  <>
+                    <Wifi size={11} aria-hidden="true" style={{ marginRight: 4 }} />
+                    Synced
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+
+          {/* P0.1: CALM HERO PRE-DISPOSAL GUIDANCE CARD */}
           <section className="vw-card sb-guidance-card" data-testid="smartbin-guidance-card">
             <div className="vw-card-header">
               <div>
                 <h2 className="vw-card-title">{t.whichBinHeading}</h2>
-                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
                   {t.whichBinSub}
                 </div>
               </div>
-              <div className="vw-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                {jurisdiction === 'us-ca-san-francisco' ? (
-                  <span className="badge-info" data-testid="guidance-jurisdiction-badge">
-                    <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                    San Francisco, CA
-                  </span>
-                ) : (
-                  <span className="badge-warn" data-testid="guidance-jurisdiction-badge">
-                    <MapPin size={11} aria-hidden="true" style={{ marginRight: 4 }} />
-                    {selectedSite
-                      ? `${selectedSite.city || 'Unknown'}, ${selectedSite.state || '—'}`
-                      : 'No site'}
-                  </span>
-                )}
-                {(selectedItemId !== null || intendedStream !== null) && (
-                  <button
-                    type="button"
-                    className="vw-btn vw-btn-xs vw-btn-ghost"
-                    data-testid="guidance-clear-btn"
-                    onClick={clearGuidance}
-                  >
-                    <RotateCcw size={12} aria-hidden="true" />
-                    {t.clearSelectionBtn}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {sites.length > 1 && (
-              <label className="vw-field" style={{ maxWidth: 420 }}>
-                <span>{t.siteSelectLabel}</span>
-                <select
-                  className="vw-select"
-                  data-testid="capture-site-select"
-                  value={selectedSite?.id ?? ''}
-                  onChange={(e) => onSelectSiteId(e.target.value)}
+              {(selectedItemId !== null || intendedStream !== null) && (
+                <button
+                  type="button"
+                  className="vw-btn vw-btn-xs vw-btn-ghost"
+                  data-testid="guidance-clear-btn"
+                  onClick={clearGuidance}
                 >
-                  {sites.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      {site.name} — {site.city}, {site.state}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+                  <RotateCcw size={12} aria-hidden="true" />
+                  {t.clearSelectionBtn}
+                </button>
+              )}
+            </div>
 
             {jurisdiction === null ? (
               <div className="vw-alert-info" role="status" aria-live="polite" data-testid="guidance-unsupported-site">
                 {t.unsupportedSiteGuidance}
               </div>
             ) : (
-              <div className="vw-stack" style={{ gap: 10 }}>
+              <div className="vw-stack" style={{ gap: 14 }}>
                 {/* Explicit Item Picker */}
                 <div className="vw-stack" style={{ gap: 6 }}>
-                  <span className="sb-section-label">
-                    {locale === 'es' ? '1. Elige el artículo' : '1. Choose item'}
-                  </span>
-                  <div className="sb-chip-row" role="group" aria-label={t.whichBinHeading}>
+                  <span className="sb-section-label">1. What are you tossing?</span>
+                  <div className="sb-item-grid" role="group" aria-label={t.whichBinHeading}>
                     {SORTING_RULES.map((rule) => {
                       const active = selectedItemId === rule.itemId;
                       return (
@@ -711,7 +681,12 @@ export function SmartBinCaptureView({
                           data-testid={`guidance-item-${rule.itemId}`}
                           onClick={() => setSelectedItemId(rule.itemId)}
                         >
-                          {rule.labels[locale]}
+                          {rule.itemId === 'empty_glass_bottle' ? (
+                            <Recycle size={15} aria-hidden="true" />
+                          ) : (
+                            <Leaf size={15} aria-hidden="true" />
+                          )}
+                          <span>{rule.labels[locale]}</span>
                         </button>
                       );
                     })}
@@ -722,7 +697,7 @@ export function SmartBinCaptureView({
                       data-testid="guidance-item-other_unclear"
                       onClick={() => setSelectedItemId('other_unclear')}
                     >
-                      {locale === 'es' ? 'Otro / Poco claro' : 'Other / Unclear'}
+                      Other / Unclear
                     </button>
                   </div>
                 </div>
@@ -731,7 +706,7 @@ export function SmartBinCaptureView({
                 <div className="vw-stack" style={{ gap: 6 }}>
                   <span className="sb-section-label">{t.intendedBinPrompt}</span>
                   <div className="sb-chip-row" role="group" aria-label={t.intendedBinPrompt}>
-                    {INTENDED_STREAM_OPTIONS.map((opt) => {
+                    {visibleIntendedOptions.map((opt) => {
                       const active = intendedStream === opt.value;
                       return (
                         <button
@@ -748,6 +723,16 @@ export function SmartBinCaptureView({
                         </button>
                       );
                     })}
+                    {!showAllIntended && (
+                      <button
+                        type="button"
+                        className="sb-more-chip-toggle"
+                        data-testid="guidance-intended-more-btn"
+                        onClick={() => setShowAllIntended(true)}
+                      >
+                        More…
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -862,63 +847,64 @@ export function SmartBinCaptureView({
             )}
           </section>
 
-          {/* OPTIONAL PHYSICAL FIELD PHOTO EVIDENCE CAPTURE */}
-          <section className="vw-card" data-testid="smartbin-capture-section">
-            <div className="vw-card-header">
-              <div>
-                <h2 className="vw-card-title">{t.captureHeading}</h2>
-                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-                  {locale === 'es'
-                    ? 'Paso explícito opcional para documentar contaminación o seguimiento de contenedor.'
-                    : 'Optional explicit step to document real bin contents or follow-up correction.'}
+          {/* OPTIONAL PHYSICAL FIELD PHOTO EVIDENCE CAPTURE (COLLAPSED BY DEFAULT) */}
+          <DisclosureCard
+            title={t.captureHeading}
+            summary="Optional 2-step photo & human label confirmation for supervisor review"
+            open={captureExpanded}
+            onOpenChange={setCaptureSectionOpen}
+            testId="smartbin-capture-disclosure"
+            triggerTestId="smartbin-capture-disclosure-trigger"
+            badge={
+              capturedFile ? (
+                <span className="badge-warn">Draft attached</span>
+              ) : (
+                <span className="badge-info">Optional</span>
+              )
+            }
+          >
+            <div data-testid="smartbin-capture-section">
+              {!allowCapture ? (
+                <div className="vw-alert-info" data-testid="capture-readonly-notice">
+                  Role <code>{session.role}</code> is view-only for field capture.
                 </div>
-              </div>
-              <span className="badge-info" data-testid="capture-timer-badge">
-                {t.captureTimerLabel}: {captureMs} ms
-              </span>
-            </div>
+              ) : (
+                <div className="vw-stack">
+                  <div className="vw-seg-bar">
+                    <button
+                      type="button"
+                      className={`vw-seg-btn ${captureStep === 1 ? 'active' : ''}`}
+                      data-testid="capture-step1-btn"
+                      onClick={() => setCaptureStep(1)}
+                    >
+                      {t.step1Heading}
+                    </button>
+                    <button
+                      type="button"
+                      className={`vw-seg-btn ${captureStep === 2 ? 'active' : ''}`}
+                      disabled={!capturedFile}
+                      data-testid="capture-step2-btn"
+                      onClick={() => setCaptureStep(2)}
+                    >
+                      {t.step2Heading}
+                    </button>
+                  </div>
 
-            {!allowCapture ? (
-              <div className="vw-alert-info" data-testid="capture-readonly-notice">
-                Role <code>{session.role}</code> is view-only for field capture.
-              </div>
-            ) : (
-              <div className="vw-stack">
-                <div className="vw-seg-bar">
-                  <button
-                    type="button"
-                    className={`vw-seg-btn ${captureStep === 1 ? 'active' : ''}`}
-                    data-testid="capture-step1-btn"
-                    onClick={() => setCaptureStep(1)}
-                  >
-                    {t.step1Heading}
-                  </button>
-                  <button
-                    type="button"
-                    className={`vw-seg-btn ${captureStep === 2 ? 'active' : ''}`}
-                    disabled={!capturedFile}
-                    data-testid="capture-step2-btn"
-                    onClick={() => setCaptureStep(2)}
-                  >
-                    {t.step2Heading}
-                  </button>
-                </div>
-
-                {captureError && (
-                  <div className="vw-alert-danger" data-testid="capture-error-banner">
-                    {captureError}
-                  </div>
-                )}
-                {captureNotice && (
-                  <div className="vw-alert-success" data-testid="capture-notice-banner">
-                    {captureNotice}
-                  </div>
-                )}
-                {binLocateHint && (
-                  <div className="vw-alert-info" data-testid="capture-locate-hint">
-                    {binLocateHint}
-                  </div>
-                )}
+                  {captureError && (
+                    <div className="vw-alert-danger" data-testid="capture-error-banner">
+                      {captureError}
+                    </div>
+                  )}
+                  {captureNotice && (
+                    <div className="vw-alert-success" data-testid="capture-notice-banner">
+                      {captureNotice}
+                    </div>
+                  )}
+                  {binLocateHint && (
+                    <div className="vw-alert-info" data-testid="capture-locate-hint">
+                      {binLocateHint}
+                    </div>
+                  )}
 
                 {captureStep === 1 ? (
                   <div className="vw-stack">
@@ -1182,15 +1168,16 @@ export function SmartBinCaptureView({
                     </div>
                   </div>
                 )}
-              </div>
-            )}
-          </section>
+                </div>
+              )}
+            </div>
+          </DisclosureCard>
         </div>
       </div>
 
       {/* TAB 2: OFFLINE QUEUE */}
       <div className="vw-stage-scroll" hidden={activeTab !== 'queue'} data-testid="smartbin-queue-panel">
-        <div className="vw-page-container">
+        <div className="sb-editorial-wrap">
           <section className="vw-card">
             <div className="vw-card-header">
               <div className="vw-row">

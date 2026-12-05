@@ -1,15 +1,17 @@
 import {
-  Camera,
-  ClipboardCheck,
   LogOut,
   MessageSquare,
   Moon,
+  Radio,
+  SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import type { AuthMeResponse, HealthReadyResponse, Site } from '@veriwaste/contracts';
 import type { LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { TRANSLATIONS, type Locale } from '../i18n/translations';
+import { normalizeJurisdiction } from '../utils/sortGuidance';
 import type { UiTheme } from '../utils/theme';
+import { OverflowMenu } from './ui/OverflowMenu';
 
 export type PrimaryTabId = 'capture' | 'review';
 export type PortalViewId = PrimaryTabId;
@@ -36,13 +38,13 @@ interface TopBarProps {
   askOpen?: boolean;
   livePhase?: LiveVoicePhase;
   onToggleAsk?: () => void;
+  onStartLive?: () => void;
   onLogout: () => void;
 }
 
 export function TopBar({
   session,
   activeTab,
-  onSelectTab,
   sites,
   selectedSiteId,
   onRequestSiteChange,
@@ -52,107 +54,43 @@ export function TopBar({
   healthReady,
   healthError,
   browserOnline,
-  pendingQueueCount,
-  openTaskCount = 0,
   demoPresenterEnabled = false,
   demoPersona = null,
   onSelectDemoPersona,
   askOpen = false,
   livePhase = 'off',
   onToggleAsk,
+  onStartLive,
   onLogout,
 }: TopBarProps) {
   const t = TRANSLATIONS[locale];
-  const stateTagClass = !browserOnline || healthError || healthReady?.status === 'not_ready'
-    ? 'is-red'
-    : healthReady?.status === 'degraded' || session.org.is_synthetic
-    ? 'is-amber'
-    : 'is-green';
+  const activeSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null;
+  const jurisdiction = normalizeJurisdiction(activeSite);
 
-  const statusText = !browserOnline
-    ? 'OFFLINE'
-    : healthError
-    ? 'UNREACHABLE'
-    : session.org.is_synthetic
-    ? `DEMO · ${(healthReady?.status ?? 'ready').toUpperCase()}`
-    : (healthReady?.status ?? 'ready').toUpperCase();
+  const healthDotClass =
+    !browserOnline || healthError || healthReady?.status === 'not_ready'
+      ? 'is-danger'
+      : healthReady?.status === 'degraded' || session.org.is_synthetic
+      ? 'is-warn'
+      : '';
+
+  const isLiveActive =
+    livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking';
+
+  const viewTitle = activeTab === 'capture' ? 'Sort & Capture' : 'Supervisor Review';
 
   return (
-    <header className="topbar">
-      <div className="topbar-left">
-        <span className="sensor-label">{t.appName}</span>
+    <header className="topbar sb-calm-topbar">
+      <div className="sb-topbar-left">
         <span
-          className={`state-tag ${stateTagClass}`}
+          className={`sb-health-dot ${healthDotClass}`}
           data-testid={session.org.is_synthetic ? 'synthetic-demo-badge' : 'system-state-tag'}
-          title={session.org.is_synthetic ? t.syntheticDemoTooltip : statusText}
-        >
-          <span className="state-dot" aria-hidden="true" />
-          <span id="systemStateText">{statusText}</span>
-        </span>
-      </div>
-
-      {/* Desktop 2-tab navigation */}
-      <nav className="vw-desktop-nav" aria-label="Primary navigation">
-        <button
-          type="button"
-          className={`vw-desktop-tab ${activeTab === 'capture' ? 'active' : ''}`}
-          onClick={() => onSelectTab('capture')}
-          data-testid="desktop-tab-capture"
-        >
-          <Camera size={14} aria-hidden="true" />
-          <span>{locale === 'es' ? 'Guía y captura' : 'Sort & Capture'}</span>
-          {pendingQueueCount > 0 && <span className="vw-tb-dot" aria-hidden="true" />}
-        </button>
-
-        <button
-          type="button"
-          className={`vw-desktop-tab ${activeTab === 'review' ? 'active' : ''}`}
-          onClick={() => onSelectTab('review')}
-          data-testid="desktop-tab-review"
-        >
-          <ClipboardCheck size={14} aria-hidden="true" />
-          <span>{locale === 'es' ? 'Revisión Supervisor' : 'Supervisor Review'}</span>
-          {(openTaskCount ?? 0) > 0 && (
-            <span className="vw-bell-badge" data-testid="desktop-review-open-badge">
-              {openTaskCount}
-            </span>
-          )}
-        </button>
-      </nav>
-
-      <div className="topbar-right vw-topbar-controls">
-        {demoPresenterEnabled && onSelectDemoPersona && (
-          <div
-            className="vw-demo-switcher"
-            role="group"
-            aria-label="Demo persona switcher"
-            data-testid="demo-persona-switcher"
-          >
-            <span className="vw-demo-switcher-prefix">Demo ·</span>
-            <button
-              type="button"
-              className={`vw-demo-switcher-btn ${demoPersona === 'worker' ? 'active' : ''}`}
-              aria-pressed={demoPersona === 'worker'}
-              data-testid="demo-persona-worker"
-              onClick={() => onSelectDemoPersona('worker')}
-            >
-              Worker
-            </button>
-            <button
-              type="button"
-              className={`vw-demo-switcher-btn ${demoPersona === 'supervisor' ? 'active' : ''}`}
-              aria-pressed={demoPersona === 'supervisor'}
-              data-testid="demo-persona-supervisor"
-              onClick={() => onSelectDemoPersona('supervisor')}
-            >
-              Supervisor
-            </button>
-          </div>
-        )}
+          title={session.org.is_synthetic ? t.syntheticDemoTooltip : 'System ready'}
+        />
 
         {sites.length > 0 && (
           <select
-            className="vw-site-select-top"
+            className="sb-site-select-inline"
             aria-label={t.siteSelectLabel}
             data-testid="global-site-select"
             value={selectedSiteId}
@@ -166,50 +104,92 @@ export function TopBar({
           </select>
         )}
 
-        {onToggleAsk && (
+        <span className="sb-topbar-divider" aria-hidden="true">
+          /
+        </span>
+        <h1 className="sb-topbar-view-name">{viewTitle}</h1>
+
+        {activeSite && (
+          <span
+            className={`sb-desktop-only ${
+              jurisdiction === 'us-ca-san-francisco' ? 'badge-success' : 'badge-warn'
+            }`}
+          >
+            {jurisdiction === 'us-ca-san-francisco' ? 'SF Rules' : 'Non-SF'}
+          </span>
+        )}
+      </div>
+
+      <div className="sb-topbar-right">
+        {!browserOnline && <span className="badge-warn">Offline</span>}
+
+        {onStartLive && (
           <button
             type="button"
-            className={`vw-desktop-tab vw-topbar-ask-btn ${askOpen ? 'active' : ''}`}
-            onClick={onToggleAsk}
-            aria-expanded={askOpen}
-            title={locale === 'es' ? 'Preguntar a SmartBin' : 'Ask SmartBin'}
-            aria-label={locale === 'es' ? 'Preguntar a SmartBin' : 'Ask SmartBin'}
-            data-testid="open-ask-panel-btn"
+            className={`sb-live-pill ${isLiveActive ? 'is-active' : ''}`}
+            onClick={onStartLive}
+            aria-pressed={isLiveActive}
+            data-testid="strip-live-btn"
+            title="Start or expand ChatGPT Live Voice"
           >
-            <MessageSquare size={14} aria-hidden="true" />
-            <span className="vw-ask-btn-label">{locale === 'es' ? 'Preguntar' : 'Ask'}</span>
-            {(livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking') && (
-              <span className="vw-live-dot" aria-hidden="true" />
-            )}
+            <Radio size={13} aria-hidden="true" />
+            <span>LIVE</span>
           </button>
         )}
 
-        <button
-          type="button"
-          id="themeToggle"
-          className="theme-btn"
-          onClick={onToggleTheme}
-          title={theme === 'light' ? 'Switch to OLED Dark Theme' : 'Switch to Outdoor Light Theme'}
-          aria-label="Toggle theme"
-          data-testid="theme-toggle-btn"
-        >
-          {theme === 'light' ? (
-            <Moon className="ico-dark" aria-hidden="true" />
-          ) : (
-            <Sun className="ico-light" aria-hidden="true" />
-          )}
-        </button>
+        {onToggleAsk && (
+          <button
+            type="button"
+            className={`sb-ask-pill ${askOpen ? 'active' : ''}`}
+            onClick={onToggleAsk}
+            aria-expanded={askOpen}
+            title="Ask SmartBin"
+            aria-label="Ask SmartBin"
+            data-testid="open-ask-panel-btn"
+          >
+            <MessageSquare size={14} aria-hidden="true" />
+            <span>Ask</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          className="tb-btn vw-tb-btn"
-          onClick={onLogout}
-          title={t.logout}
-          aria-label={t.logout}
-          data-testid="topbar-logout-btn"
-        >
-          <LogOut size={14} aria-hidden="true" />
-        </button>
+        <div className="sb-mobile-only-menu">
+          <OverflowMenu
+            label="View preferences"
+            triggerTestId="mobile-prefs-menu-btn"
+            triggerIcon={<SlidersHorizontal size={17} aria-hidden="true" />}
+            items={[
+              {
+                id: 'mobile-theme',
+                label: theme === 'light' ? 'Dark charcoal mode' : 'Warm light mode',
+                icon: theme === 'light' ? <Moon size={15} /> : <Sun size={15} />,
+                onClick: onToggleTheme,
+              },
+              ...(demoPresenterEnabled && onSelectDemoPersona
+                ? [
+                    {
+                      id: 'mobile-demo-worker',
+                      label: `Demo view: Worker${demoPersona === 'worker' ? ' ✓' : ''}`,
+                      dividerBefore: true,
+                      onClick: () => onSelectDemoPersona('worker'),
+                    },
+                    {
+                      id: 'mobile-demo-supervisor',
+                      label: `Demo view: Supervisor${demoPersona === 'supervisor' ? ' ✓' : ''}`,
+                      onClick: () => onSelectDemoPersona('supervisor'),
+                    },
+                  ]
+                : []),
+              {
+                id: 'mobile-logout',
+                label: 'Sign Out',
+                icon: <LogOut size={15} />,
+                dividerBefore: true,
+                danger: true,
+                onClick: onLogout,
+              },
+            ]}
+          />
+        </div>
       </div>
     </header>
   );

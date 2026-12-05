@@ -6,6 +6,7 @@ import type { ExtendedRscoSummary } from '../src/api/client';
 import { AskSmartBinPanel, evaluateSmartBinChatQuery } from '../src/components/AskSmartBinPanel';
 import { BottomActionBar } from '../src/components/BottomActionBar';
 import { LoginView } from '../src/components/LoginView';
+import { SidebarNav } from '../src/components/SidebarNav';
 import { TopBar } from '../src/components/TopBar';
 import { SmartBinCaptureView } from '../src/views/SmartBinCaptureView';
 import { SupervisorEvidenceView } from '../src/views/SupervisorEvidenceView';
@@ -244,7 +245,44 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
     expect(adminHtml).toContain('Follow-Up Photo (same site)');
   });
 
-  it('renders TopBar, BottomActionBar, and LoginView with SmartBin identity and 2-tab shell', () => {
+  it('renders Calm OS SidebarNav, TopBar, BottomActionBar, and LoginView with SmartBin identity', () => {
+    const sharedHealth = {
+      status: 'ready' as const,
+      db_ok: true,
+      object_store_ok: true,
+      worker_heartbeat_ok: true,
+      tariff_last_fetched_at: null,
+      apify_status: 'disabled' as const,
+      model_status: 'replay_only' as const,
+      run_profile: 'synthetic_local' as const,
+      canonical_run_profile: 'synthetic_local' as const,
+    };
+
+    const sidebarHtml = renderToStaticMarkup(
+      createElement(SidebarNav, {
+        session: ADMIN_SESSION,
+        activeTab: 'capture',
+        onSelectTab: () => {},
+        onOpenQueue: () => {},
+        theme: 'light',
+        onToggleTheme: () => {},
+        healthReady: sharedHealth,
+        healthError: null,
+        browserOnline: true,
+        pendingQueueCount: 1,
+        openTaskCount: 2,
+        demoPresenterEnabled: true,
+        demoPersona: 'worker',
+        onSelectDemoPersona: () => {},
+        onLogout: () => {},
+      })
+    );
+    expect(sidebarHtml).toContain('SmartBin');
+    expect(sidebarHtml).toContain('Sort &amp; Capture');
+    expect(sidebarHtml).toContain('Supervisor Review');
+    expect(sidebarHtml).toContain('Worker');
+    expect(sidebarHtml).toContain('Supervisor');
+
     const topHtml = renderToStaticMarkup(
       createElement(TopBar, {
         session: ADMIN_SESSION,
@@ -256,17 +294,7 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
         locale: 'en',
         theme: 'light',
         onToggleTheme: () => {},
-        healthReady: {
-          status: 'ready',
-          db_ok: true,
-          object_store_ok: true,
-          worker_heartbeat_ok: true,
-          tariff_last_fetched_at: null,
-          apify_status: 'disabled',
-          model_status: 'replay_only',
-          run_profile: 'synthetic_local',
-          canonical_run_profile: 'synthetic_local',
-        },
+        healthReady: sharedHealth,
         healthError: null,
         browserOnline: true,
         pendingQueueCount: 1,
@@ -274,14 +302,17 @@ describe('SmartBin P0 UI views & RBAC rendering', () => {
         demoPresenterEnabled: true,
         demoPersona: 'worker',
         onSelectDemoPersona: () => {},
+        askOpen: false,
+        livePhase: 'off',
+        onToggleAsk: () => {},
+        onStartLive: () => {},
         onLogout: () => {},
       })
     );
-    expect(topHtml).toContain('SmartBin');
-    expect(topHtml).toContain('Sort &amp; Capture');
-    expect(topHtml).toContain('Supervisor Review');
-    expect(topHtml).toContain('Worker');
-    expect(topHtml).toContain('Supervisor');
+    expect(topHtml).toContain('global-site-select');
+    expect(topHtml).toContain('strip-live-btn');
+    expect(topHtml).toContain('open-ask-panel-btn');
+    expect(topHtml).toContain('SF Rules');
 
     const navHtml = renderToStaticMarkup(
       createElement(BottomActionBar, {

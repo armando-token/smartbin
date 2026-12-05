@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowUp,
   Compass,
   ExternalLink,
   Maximize2,
@@ -9,7 +10,6 @@ import {
   Minimize2,
   PhoneOff,
   Radio,
-  Send,
   ShieldAlert,
   Square,
   Volume2,
@@ -880,18 +880,20 @@ export function AskSmartBinPanel({
           </div>
         )}
 
-        <div className="vw-ask-chips" aria-label="Suggested queries">
-          {quickPrompts.map((qp) => (
-            <button
-              key={qp}
-              type="button"
-              className="vw-ask-chip"
-              onClick={() => void submitAndSpeakIfLive(qp)}
-            >
-              {qp}
-            </button>
-          ))}
-        </div>
+        {entries.length <= 1 && (
+          <div className="vw-ask-chips" aria-label="Suggested queries">
+            {quickPrompts.map((qp) => (
+              <button
+                key={qp}
+                type="button"
+                className="vw-ask-chip"
+                onClick={() => void submitAndSpeakIfLive(qp)}
+              >
+                {qp}
+              </button>
+            ))}
+          </div>
+        )}
 
         {manualSpeakError && (
           <div className="vw-alert-warn" style={{ margin: '6px 12px 0' }}>
@@ -998,13 +1000,13 @@ export function AskSmartBinPanel({
           <div ref={feedEndRef} />
         </div>
 
-        <form className="vw-ask-composer" onSubmit={handleFormSubmit}>
+        <form className="sb-ask-composer-wrap" onSubmit={handleFormSubmit}>
           {dictation.error && <div className="vw-alert-warn">{dictation.error}</div>}
-          <div className="vw-ask-input-row">
+          <div className="sb-ask-composer-pill">
             <input
               type="text"
-              className="vw-input"
-              placeholder="Ask about SF sorting rules, observations, or open tabs…"
+              className="sb-ask-pill-input"
+              placeholder="Ask about SF sorting rules, bins, or open actions…"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               data-testid="ask-input"
@@ -1012,24 +1014,31 @@ export function AskSmartBinPanel({
             {dictation.supported && (
               <button
                 type="button"
-                className={`vw-btn vw-btn-sm ${dictation.listening ? 'vw-btn-danger' : 'vw-btn-secondary'}`}
+                className="sb-icon-btn"
                 onClick={() => (dictation.listening ? dictation.stop() : dictation.start())}
                 aria-label={dictation.listening ? 'Stop voice dictation' : 'Dictate question'}
                 data-testid="ask-dictation-btn"
               >
-                {dictation.listening ? <MicOff size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
+                {dictation.listening ? (
+                  <MicOff size={16} color="var(--red)" aria-hidden="true" />
+                ) : (
+                  <Mic size={16} aria-hidden="true" />
+                )}
               </button>
             )}
             <button
               type="submit"
-              className="vw-btn vw-btn-sm vw-btn-primary"
+              className="sb-ask-send-circle"
               disabled={busy || !inputValue.trim()}
               aria-label="Send message"
               data-testid="ask-send-btn"
             >
-              <Send size={14} aria-hidden="true" />
+              <ArrowUp size={16} aria-hidden="true" />
             </button>
           </div>
+          <p className="sb-ask-disclaimer">
+            SmartBin uses verified San Francisco rules and abstains outside supported cities.
+          </p>
         </form>
       </aside>
     </>

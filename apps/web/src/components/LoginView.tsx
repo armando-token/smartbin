@@ -67,10 +67,10 @@ export function LoginView({
 
   return (
     <div className="vw-login-shell">
-      <div className="vw-login-card">
+      <div className="vw-login-card" style={{ maxWidth: 400 }}>
         <div className="vw-login-header">
           <div className="vw-brand-lockup">
-            <span className="vw-brand-mark">SB</span>
+            <span className="sb-brand-chip">SB</span>
             <div>
               <div className="vw-login-title">{t.loginTitle}</div>
               <div className="vw-login-sub">{t.loginSubtitle}</div>
@@ -79,21 +79,15 @@ export function LoginView({
           <div className="vw-row">
             <button
               type="button"
-              className="theme-btn"
+              className="sb-icon-btn"
               onClick={onToggleTheme}
               aria-label="Toggle theme"
+              data-testid="login-theme-toggle-btn"
             >
-              {theme === 'light' ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
+              {theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
             </button>
           </div>
         </div>
-
-        {healthReady && (
-          <div className="muted" style={{ fontSize: 12 }}>
-            System: <strong>{healthReady.status}</strong> ({healthReady.run_profile}) · Model:{' '}
-            <strong>{healthReady.model_status}</strong>
-          </div>
-        )}
 
         {error && <div className="vw-alert-danger">{error}</div>}
 
@@ -160,6 +154,13 @@ export function LoginView({
             ))}
           </div>
         </details>
+
+        {healthReady && (
+          <div className="muted" style={{ fontSize: 11.5, textAlign: 'center' }}>
+            Runtime: <strong>{healthReady.status}</strong> ({healthReady.run_profile}) · Model:{' '}
+            <strong>{healthReady.model_status}</strong>
+          </div>
+        )}
       </div>
     </div>
   );

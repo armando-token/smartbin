@@ -18,7 +18,7 @@ interface SupervisorEvidenceViewProps {
   locale: Locale;
   sites: Site[];
   selectedSiteId: string;
-  onSelectSiteId: (siteId: string) => void;
+  onSelectSiteId?: (siteId: string) => void;
   refreshNonce?: number;
   initialSummary?: ExtendedRscoSummary | null;
   onOpenTasksCountChange?: (count: number) => void;
@@ -30,7 +30,6 @@ export function SupervisorEvidenceView({
   locale,
   sites,
   selectedSiteId,
-  onSelectSiteId,
   refreshNonce = 0,
   initialSummary = null,
   onOpenTasksCountChange,
@@ -185,63 +184,69 @@ export function SupervisorEvidenceView({
   return (
     <div className="vw-stage" data-testid="supervisor-evidence-view">
       <div className="vw-stage-scroll">
-        <div className="vw-page-container">
+        <div className="sb-editorial-wrap">
           <div className="vw-page-intro">
             <div>
-              <h1 className="vw-page-intro-title">{t.supervisorReviewTitle}</h1>
+              <h2 className="vw-page-intro-title">{t.supervisorReviewTitle}</h2>
               <div className="vw-page-intro-sub">
                 {selectedSite
                   ? `${selectedSite.name} · ${selectedSite.city}, ${selectedSite.state}`
                   : 'Authorized site evidence & corrective actions'}
               </div>
             </div>
-            <div className="vw-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              {sites.length > 1 && (
-                <select
-                  className="vw-select"
-                  data-testid="supervisor-site-select"
-                  value={selectedSite?.id ?? ''}
-                  onChange={(e) => onSelectSiteId(e.target.value)}
-                >
-                  {sites.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      {site.name} ({site.city}, {site.state})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button
-                type="button"
-                className="vw-btn vw-btn-secondary vw-btn-sm"
-                disabled={loading}
-                data-testid="supervisor-refresh-btn"
-                onClick={() => void refreshSiteEvidence()}
-              >
-                <RefreshCw size={13} aria-hidden="true" />
-                {loading ? 'Refreshing…' : 'Refresh'}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="vw-btn vw-btn-ghost vw-btn-sm"
+              disabled={loading}
+              data-testid="supervisor-refresh-btn"
+              onClick={() => void refreshSiteEvidence()}
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              {loading ? 'Refreshing…' : 'Refresh'}
+            </button>
           </div>
 
-          {/* 4-Metric Strip */}
-          <div className="vw-metric-strip" data-testid="supervisor-metrics-strip">
-            <div className="vw-metric-cell">
-              <div className="vw-metric-label">Observations</div>
-              <div className="vw-metric-val">{evidenceList.length}</div>
+          {evidenceList.length === 0 && correctiveActions.length === 0 ? (
+            <div
+              className="vw-card"
+              style={{
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                background: 'var(--surface-sunken)',
+              }}
+              data-testid="supervisor-all-clear-banner"
+            >
+              <div className="vw-row" style={{ gap: 8 }}>
+                <CheckCircle2 size={16} color="var(--green)" aria-hidden="true" />
+                <span style={{ fontSize: 13.5, fontWeight: 550 }}>
+                  All clear — no observations or open actions for {selectedSite?.name ?? 'this site'}
+                </span>
+              </div>
+              <span className="badge-success">0 open</span>
             </div>
-            <div className="vw-metric-cell">
-              <div className="vw-metric-label">Confirmed</div>
-              <div className="vw-metric-val">{confirmedCount}</div>
+          ) : (
+            <div className="vw-metric-strip tabular-nums" data-testid="supervisor-metrics-strip">
+              <div className="vw-metric-cell">
+                <div className="vw-metric-label">Observations</div>
+                <div className="vw-metric-val">{evidenceList.length}</div>
+              </div>
+              <div className="vw-metric-cell">
+                <div className="vw-metric-label">Confirmed</div>
+                <div className="vw-metric-val">{confirmedCount}</div>
+              </div>
+              <div className="vw-metric-cell">
+                <div className="vw-metric-label">Open Actions</div>
+                <div className="vw-metric-val">{openActionsCount}</div>
+              </div>
+              <div className="vw-metric-cell">
+                <div className="vw-metric-label">Verified Closures</div>
+                <div className="vw-metric-val">{verifiedClosuresCount}</div>
+              </div>
             </div>
-            <div className="vw-metric-cell">
-              <div className="vw-metric-label">Open Actions</div>
-              <div className="vw-metric-val">{openActionsCount}</div>
-            </div>
-            <div className="vw-metric-cell">
-              <div className="vw-metric-label">Verified Closures</div>
-              <div className="vw-metric-val">{verifiedClosuresCount}</div>
-            </div>
-          </div>
+          )}
 
           {error && (
             <div className="vw-alert-danger" data-testid="supervisor-error-banner">

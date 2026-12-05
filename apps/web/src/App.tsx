@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ClipboardList, MapPin, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   canCaptureEvidence,
   canViewFinancials,
@@ -15,6 +14,7 @@ import { AiStatusStrip, type AiStripStatus } from './components/AiStatusStrip';
 import { AskSmartBinPanel } from './components/AskSmartBinPanel';
 import { BottomActionBar } from './components/BottomActionBar';
 import { LoginView } from './components/LoginView';
+import { SidebarNav } from './components/SidebarNav';
 import { TopBar, type DemoPersonaMode, type PrimaryTabId } from './components/TopBar';
 import { TRANSLATIONS, type Locale } from './i18n/translations';
 import {
@@ -22,7 +22,6 @@ import {
   loadPendingCaptures,
   setOfflineQueueUserScope,
 } from './utils/offlineQueue';
-import { normalizeJurisdiction } from './utils/sortGuidance';
 import { useTheme } from './utils/theme';
 import { SmartBinCaptureView } from './views/SmartBinCaptureView';
 import { SupervisorEvidenceView } from './views/SupervisorEvidenceView';
@@ -328,12 +327,6 @@ export function App() {
     setActiveTab('capture');
   }
 
-  const activeSite = useMemo(
-    () => sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null,
-    [sites, selectedSiteId]
-  );
-  const jurisdiction = useMemo(() => normalizeJurisdiction(activeSite), [activeSite]);
-
   if (booting) {
     return (
       <div className="boot-screen">
@@ -367,15 +360,15 @@ export function App() {
   );
 
   return (
-    <div className="shell">
-      <TopBar
+    <div className="shell sb-calm-shell">
+      <SidebarNav
         session={session}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        sites={sites}
-        selectedSiteId={selectedSiteId}
-        onRequestSiteChange={handleRequestSiteChange}
-        locale={locale}
+        onOpenQueue={() => {
+          setActiveTab('capture');
+          setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
+        }}
         theme={theme}
         onToggleTheme={toggleTheme}
         healthReady={healthReady}
@@ -386,189 +379,113 @@ export function App() {
         demoPresenterEnabled={demoPresenterEnabled}
         demoPersona={demoPersona}
         onSelectDemoPersona={handleSelectDemoPersona}
-        askOpen={askOpen}
-        livePhase={livePhase}
-        onToggleAsk={() => setAskOpen((o) => !o)}
         onLogout={() => void handleLogout()}
       />
 
-      {/* Compact SmartBin Site & Queue Telemetry Strip */}
-      <div className="indicators" role="region" aria-label="Site Context" data-testid="key-telemetry-bar">
-        <div className="ind" data-testid="telemetry-ind-site">
-          <MapPin className="ind-icon" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-          <div className="ind-stack">
-            <div className="ind-label">SITE</div>
-            <div className="ind-val">{activeSite ? activeSite.name : '—'}</div>
-          </div>
-        </div>
-
-        <div className="ind" data-testid="telemetry-ind-jurisdiction">
-          <ShieldCheck
-            className="ind-icon"
-            style={{ color: jurisdiction ? 'var(--green)' : 'var(--amber)' }}
-            aria-hidden="true"
-          />
-          <div className="ind-stack">
-            <div className="ind-label">CITY RULES</div>
-            <div className={`ind-val ${jurisdiction ? 'is-green' : 'is-amber'}`}>
-              {jurisdiction === 'us-ca-san-francisco'
-                ? 'San Francisco, CA'
-                : activeSite
-                ? `${activeSite.city}, ${activeSite.state} (Unverified)`
-                : '—'}
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="ind is-clickable"
-          role="button"
-          tabIndex={0}
-          data-testid="telemetry-ind-tasks"
-          onClick={() => handleSelectTab('review')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') handleSelectTab('review');
+      <div className="sb-shell-main">
+        <TopBar
+          session={session}
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          sites={sites}
+          selectedSiteId={selectedSiteId}
+          onRequestSiteChange={handleRequestSiteChange}
+          locale={locale}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          healthReady={healthReady}
+          healthError={healthError}
+          browserOnline={browserOnline}
+          pendingQueueCount={pendingQueueCount}
+          openTaskCount={siteOpenTaskCount}
+          demoPresenterEnabled={demoPresenterEnabled}
+          demoPersona={demoPersona}
+          onSelectDemoPersona={handleSelectDemoPersona}
+          askOpen={askOpen}
+          livePhase={livePhase}
+          onToggleAsk={() => setAskOpen((o) => !o)}
+          onStartLive={() => {
+            unlockLiveAudio();
+            setAskOpen(true);
+            setAskAutoLiveNonce((n) => n + 1);
           }}
-        >
-          <ClipboardList
-            className="ind-icon"
-            style={{ color: (siteOpenTaskCount ?? 0) > 0 ? 'var(--amber)' : 'var(--green)' }}
-            aria-hidden="true"
-          />
-          <div className="ind-stack">
-            <div className="ind-label">OPEN ACTIONS</div>
-            <div className={`ind-val ${(siteOpenTaskCount ?? 0) > 0 ? 'is-amber' : 'is-green'}`}>
-              {siteOpenTaskCount === null ? '—' : `${siteOpenTaskCount} open`}
-            </div>
+          onLogout={() => void handleLogout()}
+        />
+
+        {demoPresenterEnabled && demoPersona && (
+          <div className="sb-demo-visual-note" data-testid="demo-visual-note">
+            Visual focus: <strong>{demoPersona}</strong> · Effective backend role remains{' '}
+            <code>{session.role}</code>
           </div>
+        )}
+
+        {!browserOnline && (
+          <div className="vw-offline-strip" role="status">
+            <span>{t.offlineBanner}</span>
+          </div>
+        )}
+
+        <div className="vw-workspace-body">
+          <main className="viewport-area">
+            {activeTab === 'capture' && (
+              <SmartBinCaptureView
+                session={session}
+                locale={locale}
+                sites={sites}
+                selectedSiteId={selectedSiteId}
+                onSelectSiteId={handleRequestSiteChange}
+                browserOnline={browserOnline}
+                navigationRequest={captureNavRequest}
+                onQueueCountChange={setPendingQueueCount}
+                onEvidenceConfirmed={() => setEvidenceRefreshNonce((n) => n + 1)}
+                onUnsavedChange={setUnsavedFlowLabel}
+                onAiStatus={reportAiStatus}
+              />
+            )}
+
+            {activeTab === 'review' && (
+              <SupervisorEvidenceView
+                session={session}
+                locale={locale}
+                sites={sites}
+                selectedSiteId={selectedSiteId}
+                onSelectSiteId={handleRequestSiteChange}
+                refreshNonce={evidenceRefreshNonce}
+                onOpenTasksCountChange={setSiteOpenTaskCount}
+                onAiStatus={reportAiStatus}
+              />
+            )}
+          </main>
         </div>
 
-        <div
-          className="ind is-clickable"
-          role="button"
-          tabIndex={0}
-          data-testid="telemetry-ind-net-queue"
-          onClick={() => {
+        <AiStatusStrip status={aiStatus} locale={locale} livePhase={livePhase} />
+
+        <BottomActionBar
+          activeTab={activeTab}
+          locale={locale}
+          pendingQueueCount={pendingQueueCount}
+          openTaskCount={siteOpenTaskCount}
+          onSelectTab={handleSelectTab}
+        />
+
+        <AskSmartBinPanel
+          open={askOpen}
+          locale={locale}
+          session={session}
+          sites={sites}
+          selectedSiteId={selectedSiteId}
+          autoStartLiveNonce={askAutoLiveNonce}
+          onLivePhaseChange={setLivePhase}
+          onOpen={() => setAskOpen(true)}
+          onClose={() => setAskOpen(false)}
+          onSelectSiteId={handleRequestSiteChange}
+          onSelectTab={handleSelectTab}
+          onOpenOfflineQueue={() => {
             setActiveTab('capture');
             setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              setActiveTab('capture');
-              setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
-            }
-          }}
-        >
-          {browserOnline && pendingQueueCount === 0 ? (
-            <ShieldCheck className="ind-icon" style={{ color: 'var(--green)' }} aria-hidden="true" />
-          ) : (
-            <ShieldAlert
-              className="ind-icon"
-              style={{ color: browserOnline ? 'var(--amber)' : 'var(--red)' }}
-              aria-hidden="true"
-            />
-          )}
-          <div className="ind-stack">
-            <div className="ind-label">NET / QUEUE</div>
-            <div
-              className={`ind-val ${
-                !browserOnline ? 'is-red' : pendingQueueCount > 0 ? 'is-amber' : 'is-green'
-              }`}
-            >
-              {!browserOnline
-                ? `Offline${pendingQueueCount > 0 ? ` (${pendingQueueCount})` : ''}`
-                : pendingQueueCount > 0
-                ? `On device: ${pendingQueueCount}`
-                : 'Online'}
-            </div>
-          </div>
-        </div>
+        />
       </div>
-
-      {demoPresenterEnabled && demoPersona && (
-        <div className="sb-demo-visual-note" data-testid="demo-visual-note">
-          Visual focus: <strong>{demoPersona}</strong> · Effective backend role remains{' '}
-          <code>{session.role}</code>
-        </div>
-      )}
-
-      {!browserOnline && (
-        <div className="vw-offline-strip" role="status">
-          <span>{t.offlineBanner}</span>
-        </div>
-      )}
-
-      <div className="vw-workspace-body">
-        <main className="viewport-area">
-          {activeTab === 'capture' && (
-            <SmartBinCaptureView
-              session={session}
-              locale={locale}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              onSelectSiteId={handleRequestSiteChange}
-              browserOnline={browserOnline}
-              navigationRequest={captureNavRequest}
-              onQueueCountChange={setPendingQueueCount}
-              onEvidenceConfirmed={() => setEvidenceRefreshNonce((n) => n + 1)}
-              onUnsavedChange={setUnsavedFlowLabel}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'review' && (
-            <SupervisorEvidenceView
-              session={session}
-              locale={locale}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              onSelectSiteId={handleRequestSiteChange}
-              refreshNonce={evidenceRefreshNonce}
-              onOpenTasksCountChange={setSiteOpenTaskCount}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-        </main>
-      </div>
-
-      <AiStatusStrip
-        status={aiStatus}
-        locale={locale}
-        askOpen={askOpen}
-        livePhase={livePhase}
-        onToggleAsk={() => setAskOpen((o) => !o)}
-        onStartLive={() => {
-          unlockLiveAudio();
-          setAskOpen(true);
-          setAskAutoLiveNonce((n) => n + 1);
-        }}
-      />
-
-      <BottomActionBar
-        activeTab={activeTab}
-        locale={locale}
-        pendingQueueCount={pendingQueueCount}
-        openTaskCount={siteOpenTaskCount}
-        onSelectTab={handleSelectTab}
-      />
-
-      <AskSmartBinPanel
-        open={askOpen}
-        locale={locale}
-        session={session}
-        sites={sites}
-        selectedSiteId={selectedSiteId}
-        autoStartLiveNonce={askAutoLiveNonce}
-        onLivePhaseChange={setLivePhase}
-        onOpen={() => setAskOpen(true)}
-        onClose={() => setAskOpen(false)}
-        onSelectSiteId={handleRequestSiteChange}
-        onSelectTab={handleSelectTab}
-        onOpenOfflineQueue={() => {
-          setActiveTab('capture');
-          setCaptureNavRequest((prev) => ({ tab: 'queue', nonce: (prev?.nonce ?? 0) + 1 }));
-        }}
-      />
 
       {pendingGuard && (
         <div className="modal-bg" role="dialog" aria-modal="true" data-testid="site-switch-guard-modal">

@@ -12,16 +12,15 @@ interface BottomActionBarProps {
 
 export function BottomActionBar({
   activeTab,
-  locale,
   pendingQueueCount,
   openTaskCount = 0,
   onSelectTab,
 }: BottomActionBarProps) {
   return (
     <nav
-      className="vw-mobile-nav sb-mobile-nav-2"
+      className="sb-calm-bottom-nav"
       role="navigation"
-      aria-label={locale === 'es' ? 'Navegación móvil' : 'Mobile navigation'}
+      aria-label="Mobile navigation"
       data-testid="mobile-bottom-nav"
     >
       <button
@@ -31,10 +30,10 @@ export function BottomActionBar({
         data-testid="nav-tab-capture"
       >
         <span className="vw-tab-icon-wrap">
-          <Camera size={19} aria-hidden="true" />
+          <Camera size={20} aria-hidden="true" />
           {pendingQueueCount > 0 && <span className="vw-tab-badge">{pendingQueueCount}</span>}
         </span>
-        <span>{locale === 'es' ? 'Guía y captura' : 'Sort & Capture'}</span>
+        <span>Sort &amp; Capture</span>
       </button>
 
       <button
@@ -44,10 +43,10 @@ export function BottomActionBar({
         data-testid="nav-tab-review"
       >
         <span className="vw-tab-icon-wrap">
-          <ClipboardCheck size={19} aria-hidden="true" />
+          <ClipboardCheck size={20} aria-hidden="true" />
           {(openTaskCount ?? 0) > 0 && <span className="vw-tab-badge">{openTaskCount}</span>}
         </span>
-        <span>{locale === 'es' ? 'Revisión Supervisor' : 'Supervisor Review'}</span>
+        <span>Supervisor Review</span>
       </button>
     </nav>
   );
