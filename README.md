@@ -14,10 +14,10 @@
 
 ## Live Demo & Production App
 
-- **Demo Video:** [Watch SmartBin OS Live Demo on YouTube](https://youtu.be/-VuIZ_ORo8Q)
+- **Full HD Demo (YouTube):** [https://youtu.be/-VuIZ_ORo8Q](https://youtu.be/-VuIZ_ORo8Q)
 - **Live Base44 App:** [https://data.controlnautas.com](https://data.controlnautas.com) ([Base44 Preview](https://smart-bin-5e182162.base44.app))
 
-[![SmartBin OS Demo Video](https://img.youtube.com/vi/-VuIZ_ORo8Q/hqdefault.jpg)](https://youtu.be/-VuIZ_ORo8Q)
+https://github.com/user-attachments/assets/e01fb282-177e-4bd4-9976-939dad5424b7
 
 ---
 
