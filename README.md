@@ -1,6 +1,6 @@
 <div align="center">
 
-  <a href="https://data.controlnautas.com">
+  <a href="https://youtu.be/-VuIZ_ORo8Q">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/smartbin-hero-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="docs/assets/smartbin-hero-light.svg" />
@@ -14,12 +14,11 @@
     <a href="https://github.com/armando-token/smartbin/releases"><img src="https://img.shields.io/github/v/release/armando-token/smartbin?style=flat-square&color=059669" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/armando-token/smartbin?style=flat-square&color=0F766E" alt="MIT License" /></a>
     <a href="https://github.com/armando-token/smartbin/commits/main"><img src="https://img.shields.io/github/last-commit/armando-token/smartbin?style=flat-square&color=1D4ED8" alt="Last Commit" /></a>
-    <a href="https://data.controlnautas.com"><img src="https://img.shields.io/badge/Live_App-data.controlnautas.com-111827?style=flat-square&logo=googlechrome&logoColor=white" alt="Live App" /></a>
+    <a href="#-quick-start"><img src="https://img.shields.io/badge/Archived-Redeployable_on_Base44-475569?style=flat-square" alt="Archived · Redeployable on Base44" /></a>
     <a href="https://youtu.be/-VuIZ_ORo8Q"><img src="https://img.shields.io/badge/YouTube-Full_HD_Demo-DC2626?style=flat-square&logo=youtube&logoColor=white" alt="YouTube Demo" /></a>
   </p>
 
   <p align="center">
-    <a href="https://data.controlnautas.com"><strong>Live App</strong></a> &middot;
     <a href="https://youtu.be/-VuIZ_ORo8Q"><strong>YouTube HD</strong></a> &middot;
     <a href="#-why-smartbin-os">Why SmartBin</a> &middot;
     <a href="#-architecture">Architecture</a> &middot;
@@ -63,8 +62,8 @@ flowchart LR
     direction TB
     C1["Live Camera Pulsing Border HUD (🔴/🟢)"]:::accent
     C2["Interactive Traffic Light & 👍/👌 Celebration"]:::box
-    C3["ChatGPT LIVE WebRTC Voice & 5s Watch"]:::box
-    C4["Pulse Ring, Block League, Shop & Nav Stack"]:::box
+    C3["ChatGPT LIVE · Mobile Loudspeaker +6dB Boost & 5s Watch"]:::box
+    C4["Pulse Ring, Block League, Shop, Open Guest & Nav Stack"]:::box
   end
 
   subgraph Domain["Shared Contracts & SF Rules (packages/*)"]
@@ -95,9 +94,9 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Live Camera Pulsing Border HUD** | 5 px glowing red/green/amber borders around `<video>` & frozen frames with zero-scroll HUD CTA | [`SmartBinCaptureView.tsx`](apps/web/src/views/SmartBinCaptureView.tsx), [`smartbin-calm.css`](apps/web/src/styles/smartbin-calm.css) |
 | **Interactive Traffic Light & 👍/👌** | Stream-specific SF fine callouts (`>5%` / `>10%` / `>25%`), `👍 ↔ 👌` high-five medallion & Web Audio cues | [`SortingVerdictSignal.tsx`](apps/web/src/components/SortingVerdictSignal.tsx), [`verdictSound.ts`](apps/web/src/utils/verdictSound.ts) |
-| **Proactive Camera ↔ ChatGPT LIVE** | Auto-captures fresh frame on WebRTC connect, watches every 5s, speaks EN/ES alerts & explains rules | [`useLiveVoiceConversation.ts`](apps/web/src/assistant/useLiveVoiceConversation.ts), [`vw-ops-agents`](base44/functions/vw-ops-agents/handler.ts) |
+| **Mobile Loudspeaker & Boosted WebRTC** | Bottom-speaker `playback` TTS (`gpt_4o_mini_tts`), +6dB WebRTC compressor/limiter & auto mic-gate, proactive 5s watch | [`liveAudioPlayer.ts`](apps/web/src/assistant/liveAudioPlayer.ts), [`useLiveVoiceConversation.ts`](apps/web/src/assistant/useLiveVoiceConversation.ts), [`vw-ops-agents`](base44/functions/vw-ops-agents/handler.ts) |
 | **SmartBin Pulse & Virtual Shop** | Oura-style `BinHealthRing`, monotonic XP + EcoCoins, append-only ledger & persistent `[data-skin]` skins | [`SmartBinPulseView.tsx`](apps/web/src/views/SmartBinPulseView.tsx), [`vw-gamification`](base44/functions/vw-gamification/handler.ts) |
-| **Worker Day / Supervisor Night & Nav** | Warm Day Mode for field workers, Midnight Indigo Night Mode for supervisors, global Back (`←`) / Home (`⌂`) | [`App.tsx`](apps/web/src/App.tsx), [`TopBar.tsx`](apps/web/src/components/TopBar.tsx), [`SidebarNav.tsx`](apps/web/src/components/SidebarNav.tsx) |
+| **Day / Night, Public Access & Nav** | Warm Day Mode, Midnight Indigo Night Mode, optional Public Guest (`org_smartbin_sf`) or Google Sign-In, global Back/Home | [`App.tsx`](apps/web/src/App.tsx), [`rbac.ts`](base44/shared/rbac.ts), [`TopBar.tsx`](apps/web/src/components/TopBar.tsx) |
 
 ---
 
@@ -115,7 +114,7 @@ npx --no base44 build
 npx --yes pnpm@10.34.9 --filter @veriwaste/web typecheck
 ../node_modules/.bin/deno check --no-config base44/functions/*/handler.ts
 
-# 4. Run backend handler & frontend Vitest suites (33/33 tests)
+# 4. Run backend handler & frontend Vitest suites (37/37 tests)
 npx --no vitest run --root base44
 npx --yes pnpm@10.34.9 --filter @veriwaste/web test
 ```
@@ -135,7 +134,7 @@ node base44/scripts/verify-smartbin-backend.mjs
 | :--- | :--- | :---: |
 | **`ci/shared-parity-and-deno`** | `sync-shared.mjs --check` (58 files) + `deno check` on 6 functions | ✅ Passed |
 | **`ci/build-and-typecheck`** | `contracts`, `domain`, `base44 build` & `tsc --noEmit` | ✅ Passed |
-| **`ci/unit-tests`** | `vitest` **33/33** (4/4 Base44 handlers + 29/29 Web UI/domain) | ✅ Passed |
+| **`ci/unit-tests`** | `vitest` **37/37** (5/5 Base44 handlers + 32/32 Web UI/domain) | ✅ Passed |
 | **`ci/base44-live-backend`** | Live Base44 E2E (`vw-gamification` + `gpt_live_1` WebRTC probe) | ✅ Passed |
 | **`ci/playwright-e2e`** | Desktop `1280x800` & Mobile `390x844` / `360x780` (0 errors, 0 overlap) | ✅ Passed |
 
@@ -178,5 +177,5 @@ Distributed under the **[MIT License](LICENSE)**.
 
 <div align="center">
   <br />
-  <sub>Built for San Francisco Zero Waste · <a href="https://data.controlnautas.com">data.controlnautas.com</a> · <a href="https://youtu.be/-VuIZ_ORo8Q">YouTube Demo</a></sub>
+  <sub>Built for San Francisco Zero Waste · Archived on Base44 (redeployable) · <a href="https://youtu.be/-VuIZ_ORo8Q">YouTube Demo</a></sub>
 </div>
