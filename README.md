@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Backend-Base44_Deno-111827?style=flat-square&logo=deno&logoColor=white" alt="Base44 Deno" />
-  <img src="https://img.shields.io/badge/Frontend-React_19_%2B_Vite-2563EB?style=flat-square&logo=react&logoColor=white" alt="React 19 + Vite" />
-  <img src="https://img.shields.io/badge/Language-TypeScript_5.7-1D4ED8?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" />
-  <img src="https://img.shields.io/badge/Voice-ChatGPT_LIVE_WebRTC-B91C1C?style=flat-square&logo=openai&logoColor=white" alt="ChatGPT LIVE WebRTC" />
-  <img src="https://img.shields.io/badge/Accessibility-WCAG_2.2_AA-7C3AED?style=flat-square" alt="WCAG 2.2 AA" />
+  <img src="https://img.shields.io/badge/Base44-Deno_Serverless-111827?style=flat-square&logo=deno&logoColor=white" alt="Base44 Deno" />
+  <img src="https://img.shields.io/badge/React_19-Vite-2563EB?style=flat-square&logo=react&logoColor=white" alt="React 19 + Vite" />
+  <img src="https://img.shields.io/badge/TypeScript-5.7-1D4ED8?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" />
+  <img src="https://img.shields.io/badge/Voice-ChatGPT_LIVE-B91C1C?style=flat-square&logo=openai&logoColor=white" alt="ChatGPT LIVE WebRTC" />
+  <img src="https://img.shields.io/badge/WCAG_2.2-AA-7C3AED?style=flat-square" alt="WCAG 2.2 AA" />
 </p>
 
 <p align="center">
