@@ -1,8 +1,11 @@
 <div align="center">
 
   <a href="https://data.controlnautas.com">
-    <img src="docs/assets/smartbin-hero-light.svg#gh-light-mode-only" alt="SmartBin OS Banner" width="100%" />
-    <img src="docs/assets/smartbin-hero-dark.svg#gh-dark-mode-only" alt="SmartBin OS Banner" width="100%" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/smartbin-hero-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/smartbin-hero-light.svg" />
+      <img alt="SmartBin OS Banner" src="docs/assets/smartbin-hero-light.svg" width="100%" />
+    </picture>
   </a>
 
   <h3 align="center">Teach the bin in real time — zero-scroll AI camera alerts, ChatGPT LIVE voice &amp; behavioral Pulse.</h3>
@@ -19,7 +22,6 @@
     <a href="https://data.controlnautas.com"><strong>Live App</strong></a> &middot;
     <a href="https://youtu.be/-VuIZ_ORo8Q"><strong>YouTube HD</strong></a> &middot;
     <a href="#-why-smartbin-os">Why SmartBin</a> &middot;
-    <a href="#-product-tour">Product Tour</a> &middot;
     <a href="#-architecture">Architecture</a> &middot;
     <a href="#-quick-start">Quick Start</a> &middot;
     <a href="CONTRIBUTING.md">Contributing</a> &middot;
@@ -45,24 +47,6 @@ In San Francisco Rate Year 2025, Recology truck cameras flagged **10,700 contami
 | Municipal Audit Thresholds | Commercial Penalty Exposure | Second-0 Intervention |
 | :---: | :---: | :---: |
 | **>5%** Compost · **>10%** Recycling · **>25%** Trash | **Up to $1,000/day** (`$30,000/mo`) + **24 mo ZWF** | **🔴→🟢 Pulsing Camera Frame + ChatGPT LIVE + Pulse XP** |
-
-</div>
-
----
-
-## 📸 Product Tour
-
-<div align="center">
-
-| 🔴 Instant Fine Alert (`$1,000/day`) | 🟢 1-Tap Rescue → Green Celebration |
-| :---: | :---: |
-| <img src="docs/assets/camera-red-hud.png" alt="Live Camera Red Pulsing Border and Fine Alert HUD" width="240" /> | <img src="docs/assets/camera-green-hud.png" alt="Live Camera Green Pulsing Border and Top XP Toast" width="240" /> |
-| *Glowing 5 px crimson frame + on-screen **I moved it (+35 XP)** button* | *Glowing emerald frame + **👍 OK!** celebration & top XP toast* |
-
-| 🔥 SmartBin Pulse · Oura-Style Health Ring | 🌙 Supervisor Midnight Night Mode |
-| :---: | :---: |
-| <img src="docs/assets/pulse-dashboard.png" alt="SmartBin Pulse Bin Health Ring and SF ROI Shield" width="420" /> | <img src="docs/assets/supervisor-night.png" alt="Supervisor Midnight Navy-Indigo Night Mode" width="420" /> |
-| *BinHealth 0–100, SF Audit Shield ROI, Block League & Skins Shop* | *Midnight navy-indigo Supervisor UI (`data-env="supervisor"`)* |
 
 </div>
 
@@ -171,7 +155,7 @@ smartbin/
 ├── packages/
 │   ├── contracts/          # RBAC roles, error codes, API & gamification DTOs
 │   └── domain/             # Pure gamification economy, BinHealth & municipal logic
-├── docs/assets/            # Brand cover SVGs & verified screenshots
+├── docs/assets/            # Adaptive Light/Dark hero cover SVGs
 ├── CODE_OF_CONDUCT.md      # Contributor Covenant v2.1
 ├── CONTRIBUTING.md         # Contributor setup & PR workflow
 ├── LICENSE                 # MIT License
