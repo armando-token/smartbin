@@ -9,3 +9,4 @@ export * from './esg.ts';
 export * from './dispute.ts';
 export * from './contractReview.ts';
 export * from './watchdog.ts';
+export * from './gamification.ts';

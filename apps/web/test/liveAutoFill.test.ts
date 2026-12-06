@@ -77,6 +77,24 @@ describe('extractLiveCaptureAutoFill', () => {
     expect(saveEs?.binId).toBe('BIN-R1');
   });
 
+  it('detects camera start, visual questions, move confirmations, and expanded SF items', () => {
+    const startEs = extractLiveCaptureAutoFill('Abre la cámara por favor', SF_SITE);
+    expect(startEs?.triggerStartCamera).toBe(true);
+
+    const askEs = extractLiveCaptureAutoFill('¿Dónde va esto en San Francisco?', SF_SITE);
+    expect(askEs?.triggerScanCamera).toBe(true);
+
+    const askEn = extractLiveCaptureAutoFill('What is this and which bin?', SF_SITE);
+    expect(askEn?.triggerScanCamera).toBe(true);
+
+    const movedEs = extractLiveCaptureAutoFill('Ya lo moví al tacho correcto', SF_SITE);
+    expect(movedEs?.triggerMovedToRightBin).toBe(true);
+
+    const cup = extractLiveCaptureAutoFill('Plastic-lined coffee cup', SF_SITE);
+    expect(cup?.selectedItemId).toBe('lined_coffee_cup');
+    expect(cup?.materialCodes).toContain('TRASH_RESIDUAL');
+  });
+
   it('returns null for generic conversational chatter without capture cues', () => {
     expect(extractLiveCaptureAutoFill('Hola, buenos días', SF_SITE)).toBeNull();
   });

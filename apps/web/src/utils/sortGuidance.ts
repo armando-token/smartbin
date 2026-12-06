@@ -2,7 +2,14 @@ import type { Site, WasteStream } from '@veriwaste/contracts';
 import type { Locale } from '../i18n/translations';
 
 export type SortingDestination = Extract<WasteStream, 'recycling' | 'compost' | 'trash'>;
-export type SortingItemId = 'empty_glass_bottle' | 'greasy_pizza_box';
+export type SortingItemId =
+  | 'empty_glass_bottle'
+  | 'greasy_pizza_box'
+  | 'clean_cardboard'
+  | 'aluminum_can'
+  | 'food_scraps'
+  | 'lined_coffee_cup'
+  | 'dirty_plastic_film';
 export type SortingJurisdiction = 'us-ca-san-francisco';
 
 export interface SortingRule {
@@ -28,7 +35,7 @@ export type SortingResult =
       readonly comparison: 'correct' | 'move' | 'not_confirmed';
     };
 
-export const SORTING_RULES_VERSION = 'sf-2026-12-05-v1';
+export const SORTING_RULES_VERSION = 'sf-2026-12-05-v2';
 
 export const SORTING_RULES: readonly SortingRule[] = [
   {
@@ -64,6 +71,96 @@ export const SORTING_RULES: readonly SortingRule[] = [
     },
     sourceUrl: 'https://www.sfenvironment.org/sfrecycles/item/greasy-pizza-boxes',
     authority: 'SF Environment · Greasy pizza boxes',
+    sourceLinkLabel: 'SF Recycles · San Francisco Environment',
+    reviewedOn: '2026-12-05',
+  },
+  {
+    id: 'sf-clean-cardboard-v2',
+    jurisdiction: 'us-ca-san-francisco',
+    itemId: 'clean_cardboard',
+    destination: 'recycling',
+    labels: {
+      en: 'Clean flattened cardboard',
+      es: 'Cartón limpio y plano',
+    },
+    conditionNotes: {
+      en: 'Clean, dry cardboard flattened before disposal goes in the blue recycling bin (waxed or greasy cardboard goes in compost).',
+      es: 'El cartón limpio y seco aplanado va al reciclaje azul (el encerado o grasoso va al compost).',
+    },
+    sourceUrl: 'https://www.sfenvironment.org/sfrecycles',
+    authority: 'SF Environment · Clean Cardboard',
+    sourceLinkLabel: 'SF Recycles · San Francisco Environment',
+    reviewedOn: '2026-12-05',
+  },
+  {
+    id: 'sf-aluminum-can-v2',
+    jurisdiction: 'us-ca-san-francisco',
+    itemId: 'aluminum_can',
+    destination: 'recycling',
+    labels: {
+      en: 'Empty aluminum can',
+      es: 'Lata de aluminio vacía',
+    },
+    conditionNotes: {
+      en: 'Empty, lightly rinsed aluminum beverage cans go in the blue recycling bin.',
+      es: 'Latas de aluminio vacías y ligeramente enjuagadas van al contenedor azul.',
+    },
+    sourceUrl: 'https://www.sfenvironment.org/sfrecycles',
+    authority: 'SF Environment · Aluminum Cans',
+    sourceLinkLabel: 'SF Recycles · San Francisco Environment',
+    reviewedOn: '2026-12-05',
+  },
+  {
+    id: 'sf-food-scraps-v2',
+    jurisdiction: 'us-ca-san-francisco',
+    itemId: 'food_scraps',
+    destination: 'compost',
+    labels: {
+      en: 'Food scraps & coffee grounds',
+      es: 'Restos de comida y café',
+    },
+    conditionNotes: {
+      en: 'Fruit, vegetables, meat, bones, peels, and coffee grounds belong in the green compost bin.',
+      es: 'Frutas, verduras, carne, huesos, cáscaras y restos de café van al contenedor verde de compost.',
+    },
+    sourceUrl: 'https://www.sfenvironment.org/sfrecycles',
+    authority: 'SF Environment · Food Scraps & Organics',
+    sourceLinkLabel: 'SF Recycles · San Francisco Environment',
+    reviewedOn: '2026-12-05',
+  },
+  {
+    id: 'sf-lined-coffee-cup-v2',
+    jurisdiction: 'us-ca-san-francisco',
+    itemId: 'lined_coffee_cup',
+    destination: 'trash',
+    labels: {
+      en: 'Plastic-lined paper coffee cup',
+      es: 'Vaso de café con recubrimiento plástico',
+    },
+    conditionNotes: {
+      en: 'Standard plastic-lined paper cups go in black landfill trash (only certified BPI-compostable cups go in green compost).',
+      es: 'Los vasos estándar con recubrimiento plástico van a basura negra (solo los certificados BPI van a compost).',
+    },
+    sourceUrl: 'https://www.sfenvironment.org/sfrecycles',
+    authority: 'SF Environment · Paper Coffee Cups',
+    sourceLinkLabel: 'SF Recycles · San Francisco Environment',
+    reviewedOn: '2026-12-05',
+  },
+  {
+    id: 'sf-dirty-plastic-film-v2',
+    jurisdiction: 'us-ca-san-francisco',
+    itemId: 'dirty_plastic_film',
+    destination: 'trash',
+    labels: {
+      en: 'Loose plastic bag / film',
+      es: 'Bolsa plástica suelta / film',
+    },
+    conditionNotes: {
+      en: 'Never put loose plastic bags or wrappers in blue recycling (they jam Recology sorters). Place soiled film in black trash.',
+      es: 'Nunca pongas bolsas sueltas en el reciclaje azul (atascan las máquinas de Recology). El film sucio va a basura negra.',
+    },
+    sourceUrl: 'https://www.sfenvironment.org/sfrecycles',
+    authority: 'SF Environment · Plastic Bags & Film',
     sourceLinkLabel: 'SF Recycles · San Francisco Environment',
     reviewedOn: '2026-12-05',
   },

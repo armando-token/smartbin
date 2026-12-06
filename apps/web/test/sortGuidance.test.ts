@@ -166,9 +166,41 @@ describe('SmartBin deterministic sorting guidance (T01–T04)', () => {
   });
 
   it('keeps versioned ruleset metadata and matches site bins_config without mutating it', () => {
-    expect(SORTING_RULES_VERSION).toBe('sf-2026-12-05-v1');
-    expect(SORTING_RULES).toHaveLength(2);
+    expect(SORTING_RULES_VERSION).toBe('sf-2026-12-05-v2');
+    expect(SORTING_RULES).toHaveLength(7);
     expect(findMatchingSiteBins(SF_SITE, 'recycling').map((b) => b.bin_id)).toEqual(['BIN-R1']);
     expect(findMatchingSiteBins({ bins_config: [SF_SITE.bins_config[0]!] }, 'recycling')).toEqual([]);
+  });
+
+  it('resolves all expanded SF rules and abstains on batteries / non-listed hazardous items', () => {
+    const cardboard = resolveSortingGuidance({
+      site: SF_SITE,
+      itemId: 'clean_cardboard',
+      intendedStream: 'compost',
+    });
+    expect(cardboard.kind).toBe('guided');
+    if (cardboard.kind === 'guided') {
+      expect(cardboard.rule.destination).toBe('recycling');
+      expect(cardboard.comparison).toBe('move');
+    }
+
+    const plasticBag = resolveSortingGuidance({
+      site: SF_SITE,
+      itemId: 'dirty_plastic_film',
+      intendedStream: 'recycling',
+    });
+    expect(plasticBag.kind).toBe('guided');
+    if (plasticBag.kind === 'guided') {
+      expect(plasticBag.rule.destination).toBe('trash');
+      expect(plasticBag.comparison).toBe('move');
+    }
+
+    expect(
+      resolveSortingGuidance({
+        site: SF_SITE,
+        itemId: 'batteries',
+        intendedStream: 'trash',
+      })
+    ).toEqual({ kind: 'unsupported_item' });
   });
 });

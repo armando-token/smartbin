@@ -51,11 +51,17 @@ export async function handleAuthHealthRequest(
 
       if (client) {
         try {
-          const [orgs, sites] = await Promise.all([
+          const [orgs, sites, profiles, ledger] = await Promise.all([
             client.asServiceRole.entities.Organization.list(undefined, 1),
             client.asServiceRole.entities.Site.list(undefined, 1),
+            client.asServiceRole.entities.GamificationProfile.list(undefined, 1),
+            client.asServiceRole.entities.GamificationEventLedger.list(undefined, 1),
           ]);
-          dbOk = Array.isArray(orgs) && Array.isArray(sites);
+          dbOk =
+            Array.isArray(orgs) &&
+            Array.isArray(sites) &&
+            Array.isArray(profiles) &&
+            Array.isArray(ledger);
           objectStoreOk = Boolean(client.asServiceRole.integrations?.Core?.UploadPrivateFile);
           workerHeartbeatOk = dbOk;
         } catch {

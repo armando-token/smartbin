@@ -3,6 +3,7 @@ import { createMockBase44Client, makeJsonReq } from './mockBase44Client';
 import { handleAuthHealthRequest } from '../functions/vw-auth-health/handler';
 import { handleUploadsRequest } from '../functions/vw-uploads/handler';
 import { handleEvidenceRequest } from '../functions/vw-evidence/handler';
+import { handleGamificationRequest } from '../functions/vw-gamification/handler';
 import { handleRscoDepositsRequest } from '../functions/vw-rsco-deposits/handler';
 import { handleOpsAgentsRequest } from '../functions/vw-ops-agents/handler';
 
@@ -374,6 +375,21 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     const closed = await validCloseRes.json();
     expect(closed.status).toBe('verified');
     expect(closed.followup_photo_id).toBe(evUnconf.id);
+    // Automatic gamification awards on clean follow-up photo (+40 XP/+25 coins) & action closure (+60 XP/+35 coins)
+    expect(closed.gamification_award).toBeDefined();
+    expect(closed.gamification_award.xp_delta).toBe(60);
+    expect(closed.gamification_award.coins_delta).toBe(35);
+
+    const pulseAfterClose = await handleGamificationRequest(
+      makeJsonReq({ action: 'get_pulse_summary', site_id: SITE_SF_1 }),
+      mock.client
+    );
+    expect(pulseAfterClose.status).toBe(200);
+    const pulseJson = await pulseAfterClose.json();
+    expect(pulseJson.profile.clean_photos_count).toBeGreaterThanOrEqual(1);
+    expect(pulseJson.profile.actions_closed_count).toBe(1);
+    expect(pulseJson.profile.xp_total).toBeGreaterThanOrEqual(100);
+    expect(pulseJson.profile.earned_badge_ids).toContain('badge_fixer');
 
     // Signed URL works for authorized supervisor
     const signedRes = await handleUploadsRequest(
@@ -432,6 +448,9 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
         sdp: 'v=0\r\noffer\r\n',
         mcp_profile_id: '6b12f9a07e7914de2426f670',
         selected_site_id: SITE_SF_1,
+        camera_live_active: true,
+        uploaded_photo_name: 'bin_sample.jpg',
+        active_tab: 'capture',
         camera_vision: {
           detected_item: 'Empty green glass bottle',
           visible_bin_stream: 'compost',
@@ -456,12 +475,24 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     expect(createCalls[0]!.voiceModel).toBe('gpt_live_1');
     expect(createCalls[0]!.agentModel).toBe('gpt_6_luna');
     const instructions = String(createCalls[0]!.voiceInstructions ?? '');
+    const initialMsgs = Array.isArray(createCalls[0]!.initialMessages)
+      ? (createCalls[0]!.initialMessages as Array<{ role?: string; text?: string }>)
+      : [];
+    const devContext = String(initialMsgs[0]?.text ?? '');
+    const combinedContext = `${instructions}\n${devContext}`;
     const agentInstructions = String(createCalls[0]!.agentInstructions ?? '');
-    expect(instructions).toContain('Bayfront Cafe · SF');
-    expect(instructions).toContain('LIVE CAMERA VISION SNAPSHOT');
-    expect(instructions).toContain('Empty green glass bottle');
+    expect(instructions.length).toBeLessThanOrEqual(1000);
     expect(instructions).toContain('NEVER delegate');
-    expect(instructions).not.toContain('SoMa Test Kitchen · SF');
+    expect(initialMsgs[0]?.role).toBe('developer');
+    expect(combinedContext).toContain('Bayfront Cafe · SF');
+    expect(combinedContext).toContain('LIVE CAMERA & PHOTO STATUS');
+    expect(combinedContext).toContain('live_camera_stream=ACTIVE');
+    expect(combinedContext).toContain('LOADED (bin_sample.jpg)');
+    expect(combinedContext).toContain('LIVE CAMERA VISION SNAPSHOT');
+    expect(combinedContext).toContain('SMARTBIN PULSE & SHOP');
+    expect(combinedContext).toContain('Plastic-lined paper coffee cup');
+    expect(combinedContext).toContain('Empty green glass bottle');
+    expect(combinedContext).not.toContain('SoMa Test Kitchen · SF');
     expect(agentInstructions).toContain('Do not call tools');
 
     // Camera vision analyzes frame, enforces SF rules, enforces RBAC 403, and abstains outside SF
@@ -649,5 +680,162 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it('vw-gamification enforces idempotency, daily caps, dual-economy shop, 403 locked equip, and Streak Shield preservation', async () => {
+    const mock = setupSmartBinMock();
+    mock.setCurrentUser({ id: WORKER_ID, email: 'worker@smartbin.local', role: 'user' });
+    const day1 = '2026-12-01T18:00:00Z';
+
+    // 1. Idempotency replay grants 0 extra XP/Coins
+    const firstMoveRes = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'record_verified_action',
+        site_id: SITE_SF_1,
+        event_type: 'mistake_prevented',
+        item_id: 'greasy_pizza_box',
+        idempotency_key: 'move-pizza-1',
+      }),
+      mock.client,
+      { nowIso: day1 }
+    );
+    expect(firstMoveRes.status).toBe(200);
+    const firstMove = await firstMoveRes.json();
+    expect(firstMove.award.xp_delta).toBe(30);
+    expect(firstMove.award.coins_delta).toBe(15);
+    expect(firstMove.profile.xp_total).toBe(30);
+    expect(firstMove.profile.eco_coins_balance).toBe(40); // 25 seed + 15 earned
+    expect(firstMove.profile.earned_badge_ids).toContain('badge_first_save');
+    expect(firstMove.profile.earned_badge_ids).toContain('badge_pizza_pro');
+
+    const replayRes = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'record_verified_action',
+        site_id: SITE_SF_1,
+        event_type: 'mistake_prevented',
+        item_id: 'greasy_pizza_box',
+        idempotency_key: 'move-pizza-1',
+      }),
+      mock.client,
+      { nowIso: day1 }
+    );
+    const replay = await replayRes.json();
+    expect(replay.idempotent_replay).toBe(true);
+    expect(replay.award).toBeNull();
+    expect(replay.profile.xp_total).toBe(30);
+    expect(replay.profile.eco_coins_balance).toBe(40);
+
+    // 2. Daily cap: 4 more mistake_prevented -> reach 5/day, then 6th is capped
+    for (let i = 2; i <= 5; i += 1) {
+      const r = await handleGamificationRequest(
+        makeJsonReq({
+          action: 'record_verified_action',
+          site_id: SITE_SF_1,
+          event_type: 'mistake_prevented',
+          item_id: `item_${i}`,
+          idempotency_key: `move-cap-${i}`,
+        }),
+        mock.client,
+        { nowIso: day1 }
+      );
+      expect(r.status).toBe(200);
+    }
+    const cappedRes = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'record_verified_action',
+        site_id: SITE_SF_1,
+        event_type: 'mistake_prevented',
+        item_id: 'item_6',
+        idempotency_key: 'move-cap-6',
+      }),
+      mock.client,
+      { nowIso: day1 }
+    );
+    const cappedJson = await cappedRes.json();
+    expect(cappedJson.capped).toBe(true);
+    expect(cappedJson.award).toBeNull();
+
+    // 3. Equipping an unlocked-locked skin returns 403 VW_FORBIDDEN
+    const lockedEquipRes = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'equip_cosmetic',
+        slot: 'skin',
+        item_id: 'skin_sf_eucalyptus',
+        expected_version: cappedJson.profile.expected_version,
+      }),
+      mock.client,
+      { nowIso: day1 }
+    );
+    expect(lockedEquipRes.status).toBe(403);
+
+    // 4. Buying an unaffordable item returns 400 VW_INSUFFICIENT_COINS
+    const poorBuyRes = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'purchase_shop_item',
+        item_id: 'perk_coffee_voucher',
+        expected_version: cappedJson.profile.expected_version,
+        idempotency_key: 'buy-coffee-fail',
+      }),
+      mock.client,
+      { nowIso: day1 }
+    );
+    expect(poorBuyRes.status).toBe(400);
+    const poorBuyErr = await poorBuyRes.json();
+    expect(poorBuyErr.error.code).toBe('VW_INSUFFICIENT_COINS');
+
+    // 5. Buying skin_golden_gate (40 coins) deducts EcoCoins and NEVER changes xp_total/level
+    const xpBeforePurchase = cappedJson.profile.xp_total;
+    const coinsBeforePurchase = cappedJson.profile.eco_coins_balance;
+    const buySkinRes = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'purchase_shop_item',
+        item_id: 'skin_golden_gate',
+        expected_version: cappedJson.profile.expected_version,
+        idempotency_key: 'buy-gg-skin-1',
+        auto_equip: true,
+      }),
+      mock.client,
+      { nowIso: day1 }
+    );
+    expect(buySkinRes.status).toBe(200);
+    const buySkin = await buySkinRes.json();
+    expect(buySkin.profile.xp_total).toBe(xpBeforePurchase);
+    expect(buySkin.profile.level).toBe(cappedJson.profile.level);
+    expect(buySkin.profile.eco_coins_balance).toBe(coinsBeforePurchase - 40);
+    expect(buySkin.profile.active_skin_id).toBe('skin_golden_gate');
+    expect(buySkin.profile.unlocked_item_ids).toContain('skin_golden_gate');
+
+    // 6. Consecutive day streak increments (Day 1 -> Day 2) then 1-day skip (Day 2 -> Day 4) consumes Streak Shield & preserves streak!
+    const day2Res = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'record_verified_action',
+        site_id: SITE_SF_1,
+        event_type: 'clean_sort_verified',
+        item_id: 'empty_glass_bottle',
+        idempotency_key: 'day2-sort',
+      }),
+      mock.client,
+      { nowIso: '2026-12-02T18:00:00Z' }
+    );
+    const day2 = await day2Res.json();
+    expect(day2.profile.current_streak_days).toBe(2);
+    expect(day2.profile.streak_shields_count).toBe(1);
+
+    const day4Res = await handleGamificationRequest(
+      makeJsonReq({
+        action: 'record_verified_action',
+        site_id: SITE_SF_1,
+        event_type: 'clean_sort_verified',
+        item_id: 'aluminum_can',
+        idempotency_key: 'day4-sort-after-skip',
+      }),
+      mock.client,
+      { nowIso: '2026-12-04T18:00:00Z' }
+    );
+    const day4 = await day4Res.json();
+    expect(day4.award.streak_shield_consumed).toBe(true);
+    expect(day4.profile.streak_shields_count).toBe(0);
+    expect(day4.profile.current_streak_days).toBe(3);
+    expect(day4.profile.earned_badge_ids).toContain('badge_streak_3');
   });
 });

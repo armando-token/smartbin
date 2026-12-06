@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ChevronDown,
+  Coins,
+  Flame,
+  Home,
   LocateFixed,
   LogOut,
   MapPin,
@@ -12,14 +16,14 @@ import {
   Sun,
 } from 'lucide-react';
 import type { AuthMeResponse, HealthReadyResponse, Site } from '@veriwaste/contracts';
-import type { DetectedLocationContext } from '../api/client';
+import type { DetectedLocationContext, PulseSummaryResponse } from '../api/client';
 import type { LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { TRANSLATIONS, type Locale } from '../i18n/translations';
 import { normalizeJurisdiction } from '../utils/sortGuidance';
 import type { UiTheme } from '../utils/theme';
 import { OverflowMenu } from './ui/OverflowMenu';
 
-export type PrimaryTabId = 'capture' | 'review';
+export type PrimaryTabId = 'capture' | 'pulse' | 'review';
 export type PortalViewId = PrimaryTabId;
 export type DemoPersonaMode = 'worker' | 'supervisor';
 
@@ -27,6 +31,10 @@ interface TopBarProps {
   session: AuthMeResponse;
   activeTab: PrimaryTabId;
   onSelectTab: (tab: PrimaryTabId) => void;
+  canGoBack?: boolean;
+  isHome?: boolean;
+  onGoBack?: () => void;
+  onGoHome?: () => void;
   sites: Site[];
   selectedSiteId: string;
   onRequestSiteChange: (siteId: string) => void;
@@ -43,6 +51,7 @@ interface TopBarProps {
   browserOnline: boolean;
   pendingQueueCount: number;
   openTaskCount?: number | null;
+  pulseSummary?: PulseSummaryResponse | null;
   demoPresenterEnabled?: boolean;
   demoPersona?: DemoPersonaMode | null;
   onSelectDemoPersona?: (persona: DemoPersonaMode) => void;
@@ -56,6 +65,11 @@ interface TopBarProps {
 export function TopBar({
   session,
   activeTab,
+  onSelectTab,
+  canGoBack = false,
+  isHome = true,
+  onGoBack,
+  onGoHome,
   sites,
   selectedSiteId,
   onRequestSiteChange,
@@ -70,6 +84,7 @@ export function TopBar({
   healthReady,
   healthError,
   browserOnline,
+  pulseSummary = null,
   demoPresenterEnabled = false,
   demoPersona = null,
   onSelectDemoPersona,
@@ -99,7 +114,12 @@ export function TopBar({
   const isLiveActive =
     livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking';
 
-  const viewTitle = activeTab === 'capture' ? 'Sort & Capture' : 'Supervisor Review';
+  const viewTitle =
+    activeTab === 'capture'
+      ? 'Sort & Capture'
+      : activeTab === 'pulse'
+        ? 'Pulse & Rewards'
+        : 'Supervisor Review';
 
   useEffect(() => {
     if (!locMenuOpen) return;
@@ -130,6 +150,31 @@ export function TopBar({
   return (
     <header className="topbar sb-calm-topbar">
       <div className="sb-topbar-left">
+        {canGoBack && onGoBack && (
+          <button
+            type="button"
+            className="sb-nav-back-btn"
+            onClick={onGoBack}
+            aria-label="Go back"
+            title="Back to previous screen"
+            data-testid="topbar-back-btn"
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span className="sb-desktop-only">Back</span>
+          </button>
+        )}
+        {!isHome && onGoHome && (
+          <button
+            type="button"
+            className="sb-nav-home-btn"
+            onClick={onGoHome}
+            aria-label="Main menu"
+            title="Return to Main Screen"
+            data-testid="topbar-home-btn"
+          >
+            <Home size={15} aria-hidden="true" />
+          </button>
+        )}
         <span
           className={`sb-health-dot ${healthDotClass}`}
           data-testid={session.org.is_synthetic ? 'synthetic-demo-badge' : 'system-state-tag'}
@@ -246,6 +291,24 @@ export function TopBar({
       <div className="sb-topbar-right">
         {!browserOnline && <span className="badge-warn">Offline</span>}
 
+        {pulseSummary && (
+          <button
+            type="button"
+            className={`sb-pulse-pill ${activeTab === 'pulse' ? 'active' : ''}`}
+            onClick={() => onSelectTab('pulse')}
+            data-testid="topbar-pulse-pill"
+            title="Open SmartBin Pulse & Rewards"
+          >
+            <Flame size={12} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+            <span className="tabular-nums">{pulseSummary.profile.current_streak_days}</span>
+            <span className="sb-pulse-pill-lvl tabular-nums">
+              · Lv {pulseSummary.profile.level}
+            </span>
+            <Coins size={12} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+            <span className="tabular-nums">{pulseSummary.profile.eco_coins_balance}</span>
+          </button>
+        )}
+
         {onStartLive && (
           <button
             type="button"
@@ -271,7 +334,7 @@ export function TopBar({
             data-testid="open-ask-panel-btn"
           >
             <MessageSquare size={14} aria-hidden="true" />
-            <span>Ask</span>
+            <span className="sb-ask-pill-label">Ask</span>
           </button>
         )}
 
@@ -291,13 +354,15 @@ export function TopBar({
                 ? [
                     {
                       id: 'mobile-demo-worker',
-                      label: `Demo view: Worker${demoPersona === 'worker' ? ' ✓' : ''}`,
+                      label: `Worker · Day mode${demoPersona === 'worker' ? ' ✓' : ''}`,
+                      icon: <Sun size={15} />,
                       dividerBefore: true,
                       onClick: () => onSelectDemoPersona('worker'),
                     },
                     {
                       id: 'mobile-demo-supervisor',
-                      label: `Demo view: Supervisor${demoPersona === 'supervisor' ? ' ✓' : ''}`,
+                      label: `Supervisor · Night mode${demoPersona === 'supervisor' ? ' ✓' : ''}`,
+                      icon: <Moon size={15} />,
                       onClick: () => onSelectDemoPersona('supervisor'),
                     },
                   ]

@@ -1,0 +1,101 @@
+{
+  "name": "GamificationEventLedger",
+  "description": "Append-only immutable audit ledger of SmartBin Pulse XP/EcoCoins awards, shop purchases, and shield consumptions.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical ledger entry UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "User UUID"
+    },
+    "site_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Site UUID (optional for account-wide shop events)"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Unique idempotency key per (org_id, user_id)"
+    },
+    "event_type": {
+      "type": "string",
+      "description": "Verified gamification event type",
+      "enum": [
+        "mistake_prevented",
+        "clean_sort_verified",
+        "vision_scan_verified",
+        "clean_photo_confirmed",
+        "corrective_action_closed",
+        "daily_quest_claimed",
+        "streak_milestone",
+        "block_quest_bonus",
+        "shop_purchase",
+        "streak_shield_consumed"
+      ]
+    },
+    "xp_delta": {
+      "type": "integer",
+      "description": "XP awarded (never negative)"
+    },
+    "coins_delta": {
+      "type": "integer",
+      "description": "EcoCoins awarded (positive) or spent (negative)"
+    },
+    "item_id": {
+      "type": "string",
+      "description": "Sorted item ID or purchased shop item ID"
+    },
+    "source_ref_id": {
+      "type": "string",
+      "description": "Source record ID (BinPhotoEvidence.vw_id or CorrectiveAction.vw_id)"
+    },
+    "civil_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Civil date in America/Los_Angeles (YYYY-MM-DD)"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional structured context"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Event timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "user_id",
+    "idempotency_key",
+    "event_type",
+    "xp_delta",
+    "coins_delta",
+    "civil_date"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

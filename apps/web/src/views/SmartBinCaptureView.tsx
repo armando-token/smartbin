@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -26,10 +26,12 @@ import {
   type Site,
   type WasteStream,
 } from '@veriwaste/contracts';
-import { apiClient, ApiClientError, type CameraVisionResult, type DetectedLocationContext } from '../api/client';
+import { apiClient, ApiClientError, type CameraVisionResult, type DetectedLocationContext, type GamificationAwardDto } from '../api/client';
 import { speakAssistantText, unlockLiveAudio } from '../assistant/liveAudioPlayer';
+import type { LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import type { AiStripStatus } from '../components/AiStatusStrip';
 import type { ActivityFeedItem } from '../components/SlideOverDrawer';
+import { SortingVerdictSignal, type VerdictSignalState } from '../components/SortingVerdictSignal';
 import { DisclosureCard } from '../components/ui/DisclosureCard';
 import {
   getMaterialLabel,
@@ -55,6 +57,7 @@ import {
   SORTING_RULES,
   type SortingDestination,
 } from '../utils/sortGuidance';
+import { playFineAlertBeep, playGreenSuccessChime } from '../utils/verdictSound';
 import {
   EVIDENCE_PHASES_LIST,
   FILL_BANDS_LIST,
@@ -77,7 +80,8 @@ interface SmartBinCaptureViewProps {
   initialTab?: CaptureViewTab;
   navigationRequest?: { tab: CaptureViewTab; nonce: number } | null;
   onQueueCountChange: (count: number) => void;
-  onEvidenceConfirmed?: () => void;
+  onEvidenceConfirmed?: (award?: GamificationAwardDto | null) => void;
+  onGamificationReward?: (award: GamificationAwardDto | null, message?: string) => void;
   onUnsavedChange?: (flowLabel: string | null) => void;
   onAiStatus?: (status: AiStripStatus, citations?: ActivityFeedItem['citations']) => void;
   latestVision?: CameraVisionResult | null;
@@ -85,8 +89,12 @@ interface SmartBinCaptureViewProps {
   onStartLiveWithCamera?: (vision?: CameraVisionResult | null) => void;
   onCameraLiveActiveChange?: (active: boolean) => void;
   liveActive?: boolean;
+  livePhase?: LiveVoicePhase;
   liveAutoFillCommand?: LiveAutoFillCommand | null;
   cameraScanRequestNonce?: number;
+  captureLiveFrameRef?: MutableRefObject<(() => Promise<CameraVisionResult | null>) | null>;
+  startCameraRef?: MutableRefObject<(() => Promise<boolean>) | null>;
+  onUploadedPhotoChange?: (meta: { loaded: boolean; fileName: string | null }) => void;
 }
 
 const INTENDED_STREAM_OPTIONS: readonly {
@@ -102,7 +110,7 @@ const INTENDED_STREAM_OPTIONS: readonly {
   { value: null, labelEn: 'Not confirmed', labelEs: 'Sin confirmar' },
 ];
 
-const MAX_AUTO_SCANS_PER_SESSION = 12;
+const MAX_AUTO_SCANS_PER_SESSION = 24;
 
 function DestinationIcon({ destination }: { destination: SortingDestination | 'abstain' }) {
   if (destination === 'recycling') return <Recycle size={20} aria-hidden="true" />;
@@ -154,6 +162,7 @@ export function SmartBinCaptureView({
   browserOnline,
   onQueueCountChange,
   onEvidenceConfirmed,
+  onGamificationReward,
   onUnsavedChange,
   onAiStatus,
   latestVision = null,
@@ -161,8 +170,12 @@ export function SmartBinCaptureView({
   onStartLiveWithCamera,
   onCameraLiveActiveChange,
   liveActive = false,
+  livePhase = 'off',
   liveAutoFillCommand = null,
   cameraScanRequestNonce = 0,
+  captureLiveFrameRef,
+  startCameraRef,
+  onUploadedPhotoChange,
 }: SmartBinCaptureViewProps) {
   const t = TRANSLATIONS[locale];
   const allowCapture = canCaptureEvidence(session.role);
@@ -211,6 +224,10 @@ export function SmartBinCaptureView({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [intendedStream, setIntendedStream] = useState<WasteStream | null>(null);
   const [showAllIntended, setShowAllIntended] = useState(false);
+  const [rewardBusyKey, setRewardBusyKey] = useState<string | null>(null);
+  const [rewardedKeys, setRewardedKeys] = useState<Record<string, boolean>>({});
+  const [rescuedVisionKeys, setRescuedVisionKeys] = useState<Record<string, boolean>>({});
+  const [rescuedManualItemId, setRescuedManualItemId] = useState<string | null>(null);
 
   // Background silent retry queue (only surfaced if an upload failed offline)
   const [pendingQueue, setPendingQueue] = useState<OfflinePendingCapture[]>([]);
@@ -247,6 +264,13 @@ export function SmartBinCaptureView({
   useEffect(() => {
     onCameraLiveActiveChange?.(webcamActive);
   }, [webcamActive, onCameraLiveActiveChange]);
+
+  useEffect(() => {
+    onUploadedPhotoChange?.({
+      loaded: Boolean(capturedFile),
+      fileName: capturedFile ? capturedFileName : null,
+    });
+  }, [capturedFile, capturedFileName, onUploadedPhotoChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -355,8 +379,8 @@ export function SmartBinCaptureView({
   );
 
   const analyzePhotoBlob = useCallback(
-    async (blob: Blob, speakWhenIdle: boolean) => {
-      if (!selectedSite || visionBusyRef.current) return;
+    async (blob: Blob, speakWhenIdle: boolean): Promise<CameraVisionResult | null> => {
+      if (!selectedSite || visionBusyRef.current) return null;
       visionBusyRef.current = true;
       setVisionAnalyzing(true);
       setVisionError(null);
@@ -377,9 +401,18 @@ export function SmartBinCaptureView({
         });
         onVisionResult?.(result);
         applyVisionToForm(result);
+        if (result.is_wrong_bin) {
+          playFineAlertBeep();
+        } else if (
+          !result.abstained &&
+          result.recommended_bin !== 'abstain' &&
+          result.visible_bin_stream === result.recommended_bin
+        ) {
+          playGreenSuccessChime();
+        }
         onAiStatus?.({
           state: 'idle',
-          stepLabel: result.is_wrong_bin ? 'MOVE BIN' : 'AI READY',
+          stepLabel: result.is_wrong_bin ? 'FINE ALERT' : 'AI READY',
           message: result.headline,
         });
         if (speakWhenIdle && !liveActive && result.spoken_feedback) {
@@ -388,6 +421,7 @@ export function SmartBinCaptureView({
             synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
           });
         }
+        return result;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Camera AI analysis failed';
         setVisionError(msg);
@@ -396,12 +430,13 @@ export function SmartBinCaptureView({
           stepLabel: 'VISION ERROR',
           message: msg,
         });
+        return null;
       } finally {
         visionBusyRef.current = false;
         setVisionAnalyzing(false);
       }
     },
-    [applyVisionToForm, liveActive, locale, onAiStatus, onVisionResult, selectedSite]
+    [applyVisionToForm, activeGpsLocation, liveActive, locale, onAiStatus, onVisionResult, selectedSite]
   );
 
   function setAttachedPhoto(blob: Blob, fileName: string) {
@@ -425,14 +460,14 @@ export function SmartBinCaptureView({
     void analyzePhotoBlob(file, true);
   }
 
-  async function startWebcamPreview() {
+  const startWebcamPreview = useCallback(async (): Promise<boolean> => {
     unlockLiveAudio();
     setCaptureError(null);
     setVisionError(null);
     beginCaptureTimerIfNeeded();
     if (!navigator.mediaDevices?.getUserMedia) {
       setCaptureError('Live camera unavailable on this browser; use Take / Upload Photo instead.');
-      return;
+      return false;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -447,12 +482,14 @@ export function SmartBinCaptureView({
           void captureVideoRef.current.play().catch(() => {});
         }
       }, 20);
+      return true;
     } catch (err) {
       setCaptureError(
         `Camera permission error: ${err instanceof Error ? err.message : 'unavailable'}`
       );
+      return false;
     }
-  }
+  }, []);
 
   function stopWebcamPreview() {
     setAutoScanEnabled(false);
@@ -464,9 +501,26 @@ export function SmartBinCaptureView({
   }
 
   const captureAndAnalyzeWebcamFrame = useCallback(
-    async (stopAfterScan: boolean, speakVerdict: boolean) => {
+    async (stopAfterScan: boolean, speakVerdict: boolean): Promise<CameraVisionResult | null> => {
       const video = captureVideoRef.current;
-      if (!video || visionBusyRef.current) return;
+      if (!video || visionBusyRef.current) return null;
+
+      // Wait briefly if live video stream is still warming up its first frame
+      if (video.readyState < 2 || video.videoWidth === 0) {
+        await new Promise<void>((resolve) => {
+          const deadline = window.setTimeout(resolve, 1500);
+          const checkReady = () => {
+            if (video.readyState >= 2 && video.videoWidth > 0) {
+              window.clearTimeout(deadline);
+              resolve();
+            } else {
+              window.setTimeout(checkReady, 80);
+            }
+          };
+          checkReady();
+        });
+      }
+
       const srcW = video.videoWidth || 1280;
       const srcH = video.videoHeight || 720;
       const scale = Math.min(1, 768 / Math.max(srcW, srcH, 1));
@@ -474,37 +528,77 @@ export function SmartBinCaptureView({
       canvas.width = Math.max(1, Math.round(srcW * scale));
       canvas.height = Math.max(1, Math.round(srcH * scale));
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) return null;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
       );
-      if (!blob) return;
+      if (!blob) return null;
 
       setAttachedPhoto(blob, `bin_${binId || 'live'}_${Date.now()}.jpg`);
       if (stopAfterScan) {
         stopWebcamPreview();
       }
-      await analyzePhotoBlob(blob, speakVerdict);
+      return await analyzePhotoBlob(blob, speakVerdict);
     },
     [analyzePhotoBlob, binId]
   );
 
-  // Periodic Auto-Scan loop when toggled ON during live camera preview
+  // Register live frame capture & camera launch refs so ChatGPT LIVE can inspect frames on demand
   useEffect(() => {
-    if (!webcamActive || !autoScanEnabled) return;
+    if (!startCameraRef) return;
+    startCameraRef.current = () => startWebcamPreview();
+    return () => {
+      startCameraRef.current = null;
+    };
+  }, [startCameraRef, startWebcamPreview]);
+
+  useEffect(() => {
+    if (!captureLiveFrameRef) return;
+    captureLiveFrameRef.current = webcamActive
+      ? () => captureAndAnalyzeWebcamFrame(false, false)
+      : null;
+    return () => {
+      captureLiveFrameRef.current = null;
+    };
+  }, [captureLiveFrameRef, webcamActive, captureAndAnalyzeWebcamFrame]);
+
+  // Continuous Smart Watch: runs automatically when BOTH Start Live Camera AND ChatGPT LIVE are active (or manual Auto-Scan ON)
+  useEffect(() => {
+    const watchingViaLive = webcamActive && liveActive;
+    if (!webcamActive || (!autoScanEnabled && !watchingViaLive)) return;
+
+    let initialTimer: number | null = null;
+    if (watchingViaLive && !visionBusyRef.current) {
+      const lastMs = latestVision ? Date.parse(latestVision.analyzed_at) : 0;
+      const recentlyScanned = Number.isFinite(lastMs) && Date.now() - lastMs < 3000;
+      if (!recentlyScanned) {
+        initialTimer = window.setTimeout(() => {
+          if (document.visibilityState !== 'hidden' && !visionBusyRef.current && livePhase !== 'speaking') {
+            autoScanCountRef.current += 1;
+            void captureAndAnalyzeWebcamFrame(false, false);
+          }
+        }, 650);
+      }
+    }
+
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden' || visionBusyRef.current) return;
+      if (watchingViaLive && livePhase === 'speaking') return;
       if (autoScanCountRef.current >= MAX_AUTO_SCANS_PER_SESSION) {
         setAutoScanEnabled(false);
         return;
       }
       autoScanCountRef.current += 1;
       void captureAndAnalyzeWebcamFrame(false, false);
-    }, 4500);
-    return () => window.clearInterval(timer);
-  }, [webcamActive, autoScanEnabled, captureAndAnalyzeWebcamFrame]);
+    }, watchingViaLive ? 5000 : 4500);
+
+    return () => {
+      if (initialTimer !== null) window.clearTimeout(initialTimer);
+      window.clearInterval(timer);
+    };
+  }, [webcamActive, autoScanEnabled, liveActive, livePhase, latestVision?.analyzed_at, captureAndAnalyzeWebcamFrame]);
 
   // Trigger camera scan when requested from AskSmartBin LIVE Voice drawer
   const lastScanNonceRef = useRef(0);
@@ -554,11 +648,42 @@ export function SmartBinCaptureView({
       setLiveAutoFillNotice(`Auto-filled from LIVE Voice: ${appliedParts.join(' · ')}`);
     }
 
+    if (liveAutoFillCommand.triggerStartCamera && !webcamActive) {
+      void startWebcamPreview();
+    }
+
     if (liveAutoFillCommand.triggerScanCamera) {
       if (webcamActive) {
         void captureAndAnalyzeWebcamFrame(false, false);
       } else {
-        setLiveAutoFillNotice('Tap Start Live Camera so ChatGPT LIVE can scan the bin.');
+        setLiveAutoFillNotice('Starting or waiting for Live Camera so ChatGPT LIVE can inspect it…');
+      }
+    }
+
+    if (liveAutoFillCommand.triggerMovedToRightBin && selectedSite) {
+      if (latestVision && !latestVision.abstained) {
+        void handleConfirmSortReward({
+          key: `vision:${latestVision.analyzed_at}`,
+          eventType: 'vision_scan_verified',
+          itemId: latestVision.matched_sf_rule_id ?? latestVision.detected_item,
+          metadata: {
+            mistake_prevented: latestVision.is_wrong_bin,
+            recommended_bin: latestVision.recommended_bin,
+            material_codes: latestVision.material_codes,
+          },
+          successLabel: 'Moved to recommended bin via LIVE Voice!',
+          moveToStream:
+            latestVision.recommended_bin !== 'abstain' ? latestVision.recommended_bin : undefined,
+        });
+      } else if (guidance.kind === 'guided') {
+        void handleConfirmSortReward({
+          key: `move:${guidance.rule.itemId}:${intendedStream ?? ''}`,
+          eventType: guidance.comparison === 'move' ? 'mistake_prevented' : 'clean_sort_verified',
+          itemId: guidance.rule.itemId,
+          metadata: { to_stream: guidance.rule.destination },
+          successLabel: 'Sorted correctly via LIVE Voice!',
+          moveToStream: guidance.rule.destination,
+        });
       }
     }
 
@@ -737,7 +862,7 @@ export function SmartBinCaptureView({
         stepLabel: 'CONFIRMED',
         message: `Evidence ${confirmed.evidence.id.slice(0, 8)} saved for ${selectedSite.name}.`,
       });
-      onEvidenceConfirmed?.();
+      onEvidenceConfirmed?.(confirmed.gamification_award ?? null);
       resetCaptureForm(true);
     } catch (err) {
       if (err instanceof TypeError) {
@@ -768,6 +893,54 @@ export function SmartBinCaptureView({
       }
     } finally {
       setSyncingQueue(false);
+    }
+  }
+
+  async function handleConfirmSortReward(params: {
+    key: string;
+    eventType: 'mistake_prevented' | 'clean_sort_verified' | 'vision_scan_verified';
+    itemId: string;
+    metadata?: Record<string, unknown>;
+    successLabel: string;
+    moveToStream?: WasteStream;
+  }) {
+    if (!selectedSite || rewardBusyKey || rewardedKeys[params.key]) return;
+    setRewardBusyKey(params.key);
+    setCaptureError(null);
+    try {
+      const res = await apiClient.recordGamificationAction({
+        siteId: selectedSite.id,
+        eventType: params.eventType,
+        itemId: params.itemId,
+        metadata: params.metadata,
+      });
+      setRewardedKeys((prev) => ({ ...prev, [params.key]: true }));
+      if (params.key.startsWith('vision:') && params.metadata?.mistake_prevented === true) {
+        setRescuedVisionKeys((prev) => ({ ...prev, [params.key]: true }));
+      }
+      if (params.eventType === 'mistake_prevented') {
+        setRescuedManualItemId(params.itemId);
+      }
+      playGreenSuccessChime();
+      if (params.moveToStream) {
+        setIntendedStream(params.moveToStream);
+        setBinStream(params.moveToStream);
+      }
+      if (res.capped) {
+        onGamificationReward?.(null, res.reason ?? 'Verified sort recorded for site accuracy.');
+      } else if (res.award) {
+        onGamificationReward?.(res.award, params.successLabel);
+      }
+    } catch (err) {
+      setCaptureError(
+        err instanceof ApiClientError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : 'Unable to credit sorting reward'
+      );
+    } finally {
+      setRewardBusyKey(null);
     }
   }
 
@@ -872,13 +1045,18 @@ export function SmartBinCaptureView({
                 {webcamActive ? (
                   <div className="sb-camera-stage" data-testid="camera-hero-stage">
                     <video ref={captureVideoRef} muted playsInline autoPlay />
-                    <span className="sb-camera-pill-overlay">
+                    <span
+                      className="sb-camera-pill-overlay"
+                      data-testid={liveActive ? 'live-camera-linked-pill' : undefined}
+                    >
                       <Sparkles size={12} aria-hidden="true" />
                       {visionAnalyzing
                         ? 'Scanning frame…'
-                        : autoScanEnabled
-                        ? 'Live Camera · Auto-Scan ON'
-                        : 'Live Camera Ready'}
+                        : liveActive
+                          ? 'LIVE Vision Linked · Watching'
+                          : autoScanEnabled
+                            ? 'Live Camera · Auto-Scan ON'
+                            : 'Live Camera Ready'}
                     </span>
                     <div className="reticle" aria-hidden="true">
                       <span className="c tl" />
@@ -1016,85 +1194,139 @@ export function SmartBinCaptureView({
                   </div>
                 )}
 
-                {latestVision && (
-                  <div
-                    className={`sb-dest-banner ${
-                      latestVision.abstained
-                        ? 'sb-dest-abstain'
-                        : `sb-dest-${latestVision.recommended_bin}`
-                    }`}
-                    data-testid="camera-vision-verdict"
-                  >
-                    <div className="sb-dest-head">
-                      <span className="sb-dest-icon">
-                        {latestVision.abstained ? (
-                          <AlertTriangle size={20} aria-hidden="true" />
-                        ) : (
-                          <DestinationIcon destination={latestVision.recommended_bin} />
-                        )}
-                      </span>
-                      <div className="sb-dest-copy" style={{ flex: 1 }}>
-                        <div className="sb-dest-title" data-testid="camera-vision-headline">
-                          {latestVision.headline}
-                        </div>
-                        <div className="sb-dest-condition">
-                          {latestVision.action_instruction}
-                        </div>
-                        <div className="sb-vision-badge-row" style={{ marginTop: 6 }}>
-                          <span className="sb-autofill-chip">
-                            Detected: {latestVision.detected_item}
-                          </span>
-                          <span className="sb-autofill-chip">
-                            Seen bin: {latestVision.visible_bin_stream}
-                          </span>
-                          <span className="sb-autofill-chip">
-                            Confidence: {Math.round(latestVision.confidence * 100)}%
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="vw-btn vw-btn-xs vw-btn-secondary"
-                        data-testid="camera-vision-speak-btn"
-                        onClick={() => {
-                          unlockLiveAudio();
-                          void speakAssistantText(latestVision.spoken_feedback, {
-                            locale,
-                            synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
-                          });
-                        }}
-                      >
-                        <Volume2 size={12} aria-hidden="true" />
-                        Speak
-                      </button>
-                    </div>
+                {latestVision && (() => {
+                  const visionKey = `vision:${latestVision.analyzed_at}`;
+                  const visionRescued = Boolean(rescuedVisionKeys[visionKey]);
+                  const visionCredited = Boolean(rewardedKeys[visionKey]);
+                  const visionSignalState: VerdictSignalState = latestVision.abstained
+                    ? 'caution'
+                    : latestVision.is_wrong_bin && !visionRescued
+                    ? 'danger'
+                    : visionRescued ||
+                      visionCredited ||
+                      latestVision.visible_bin_stream === latestVision.recommended_bin
+                    ? 'safe'
+                    : 'caution';
 
-                    {latestVision.is_wrong_bin && (
-                      <div className="sb-comparison-alert is-move" data-testid="camera-vision-move-alert">
-                        <AlertTriangle size={16} aria-hidden="true" />
-                        <span>
-                          Wrong bin spotted ({latestVision.visible_bin_stream}) — move item to{' '}
-                          {latestVision.recommended_bin} before disposal.
+                  return (
+                    <div
+                      className={`sb-dest-banner ${
+                        latestVision.abstained
+                          ? 'sb-dest-abstain'
+                          : `sb-dest-${latestVision.recommended_bin}`
+                      }`}
+                      data-testid="camera-vision-verdict"
+                    >
+                      <SortingVerdictSignal
+                        state={visionSignalState}
+                        rescued={visionRescued}
+                        locale={locale}
+                        itemLabel={latestVision.detected_item}
+                        wrongBinStream={latestVision.visible_bin_stream}
+                        recommendedBin={latestVision.recommended_bin}
+                        abstainReason={latestVision.abstain_reason}
+                        testIdPrefix="camera-verdict"
+                        alertTestId={latestVision.is_wrong_bin ? 'camera-vision-move-alert' : undefined}
+                        actionRewardTestId={
+                          !latestVision.abstained && selectedSite
+                            ? latestVision.is_wrong_bin
+                              ? 'vision-mistake-prevented-btn'
+                              : 'vision-clean-sort-btn'
+                            : undefined
+                        }
+                        actionRewardBusy={rewardBusyKey === visionKey}
+                        actionRewardDone={visionCredited}
+                        actionRewardLabel={
+                          latestVision.is_wrong_bin
+                            ? `I moved it to ${latestVision.recommended_bin} — Dodge $1,000/day fine! (+35 XP · +20 🪙)`
+                            : 'Confirm clean sort & Go Green (+35 XP · +20 🪙)'
+                        }
+                        onConfirmAction={
+                          !latestVision.abstained && selectedSite
+                            ? () =>
+                                void handleConfirmSortReward({
+                                  key: visionKey,
+                                  eventType: 'vision_scan_verified',
+                                  itemId:
+                                    latestVision.matched_sf_rule_id ?? latestVision.detected_item,
+                                  metadata: {
+                                    mistake_prevented: latestVision.is_wrong_bin,
+                                    recommended_bin: latestVision.recommended_bin,
+                                    material_codes: latestVision.material_codes,
+                                  },
+                                  successLabel: latestVision.is_wrong_bin
+                                    ? 'Fine dodged — moved to recommended SF bin!'
+                                    : 'Vision sort verified!',
+                                  moveToStream:
+                                    latestVision.recommended_bin !== 'abstain'
+                                      ? latestVision.recommended_bin
+                                      : undefined,
+                                })
+                            : undefined
+                        }
+                      />
+
+                      <div className="sb-dest-head">
+                        <span className="sb-dest-icon">
+                          {latestVision.abstained ? (
+                            <AlertTriangle size={20} aria-hidden="true" />
+                          ) : (
+                            <DestinationIcon destination={latestVision.recommended_bin} />
+                          )}
                         </span>
-                      </div>
-                    )}
-
-                    {latestVision.source_url && (
-                      <div className="sb-dest-meta">
-                        <a
-                          href={latestVision.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="sb-source-link"
-                          data-testid="camera-vision-source-link"
+                        <div className="sb-dest-copy" style={{ flex: 1 }}>
+                          <div className="sb-dest-title" data-testid="camera-vision-headline">
+                            {latestVision.headline}
+                          </div>
+                          <div className="sb-dest-condition">
+                            {latestVision.action_instruction}
+                          </div>
+                          <div className="sb-vision-badge-row" style={{ marginTop: 6 }}>
+                            <span className="sb-autofill-chip">
+                              Detected: {latestVision.detected_item}
+                            </span>
+                            <span className="sb-autofill-chip">
+                              Seen bin: {latestVision.visible_bin_stream}
+                            </span>
+                            <span className="sb-autofill-chip">
+                              Confidence: {Math.round(latestVision.confidence * 100)}%
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="vw-btn vw-btn-xs vw-btn-secondary"
+                          data-testid="camera-vision-speak-btn"
+                          onClick={() => {
+                            unlockLiveAudio();
+                            void speakAssistantText(latestVision.spoken_feedback, {
+                              locale,
+                              synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
+                            });
+                          }}
                         >
-                          {latestVision.source_label ?? 'SF Environment Rule'}
-                          <ExternalLink size={12} aria-hidden="true" />
-                        </a>
+                          <Volume2 size={12} aria-hidden="true" />
+                          Speak
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      {latestVision.source_url && (
+                        <div className="sb-dest-meta">
+                          <a
+                            href={latestVision.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sb-source-link"
+                            data-testid="camera-vision-source-link"
+                          >
+                            {latestVision.source_label ?? 'SF Environment Rule'}
+                            <ExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {captureError && (
                   <div className="vw-alert-danger" data-testid="capture-error-banner">
@@ -1349,6 +1581,7 @@ export function SmartBinCaptureView({
                       onClick={() => {
                         setSelectedItemId(null);
                         setIntendedStream(null);
+                        setRescuedManualItemId(null);
                       }}
                     >
                       <RotateCcw size={12} aria-hidden="true" />
@@ -1367,12 +1600,24 @@ export function SmartBinCaptureView({
                         className={`sb-choice-chip ${active ? 'is-active' : ''}`}
                         aria-pressed={active}
                         data-testid={`guidance-item-${rule.itemId}`}
-                        onClick={() => setSelectedItemId(rule.itemId)}
+                        onClick={() => {
+                          setSelectedItemId(rule.itemId);
+                          setRescuedManualItemId(null);
+                          if (intendedStream && intendedStream !== 'mixed' && intendedStream !== 'unknown') {
+                            if (intendedStream === rule.destination) {
+                              playGreenSuccessChime();
+                            } else {
+                              playFineAlertBeep();
+                            }
+                          }
+                        }}
                       >
-                        {rule.itemId === 'empty_glass_bottle' ? (
+                        {rule.destination === 'recycling' ? (
                           <Recycle size={15} aria-hidden="true" />
-                        ) : (
+                        ) : rule.destination === 'compost' ? (
                           <Leaf size={15} aria-hidden="true" />
+                        ) : (
+                          <Trash2 size={15} aria-hidden="true" />
                         )}
                         <span>{rule.labels[locale]}</span>
                       </button>
@@ -1403,7 +1648,18 @@ export function SmartBinCaptureView({
                           }`}
                           aria-pressed={active}
                           data-testid={`guidance-intended-${opt.value ?? 'unconfirmed'}`}
-                          onClick={() => setIntendedStream(opt.value)}
+                          onClick={() => {
+                            setIntendedStream(opt.value);
+                            setRescuedManualItemId(null);
+                            const matchedRule = SORTING_RULES.find((r) => r.itemId === selectedItemId);
+                            if (matchedRule && opt.value && opt.value !== 'mixed' && opt.value !== 'unknown') {
+                              if (opt.value === matchedRule.destination) {
+                                playGreenSuccessChime();
+                              } else {
+                                playFineAlertBeep();
+                              }
+                            }
+                          }}
                         >
                           {locale === 'es' ? opt.labelEs : opt.labelEn}
                         </button>
@@ -1433,62 +1689,123 @@ export function SmartBinCaptureView({
                     </div>
                   )}
 
-                  {guidance.kind === 'guided' && (
-                    <div
-                      className={`sb-dest-banner sb-dest-${guidance.rule.destination}`}
-                      data-testid={`guidance-destination-${guidance.rule.destination}`}
-                    >
-                      <div className="sb-dest-head">
-                        <span className="sb-dest-icon">
-                          <DestinationIcon destination={guidance.rule.destination} />
-                        </span>
-                        <div className="sb-dest-copy">
-                          <div className="sb-dest-title" data-testid="guidance-destination-text">
-                            {formatSortingDestinationCopy(guidance.rule.destination, locale)}
-                          </div>
-                          <div className="sb-dest-condition">{guidance.rule.conditionNotes[locale]}</div>
-                        </div>
-                      </div>
+                  {guidance.kind === 'guided' && (() => {
+                    const manualSignalState: VerdictSignalState =
+                      guidance.comparison === 'move'
+                        ? 'danger'
+                        : guidance.comparison === 'correct'
+                        ? 'safe'
+                        : 'caution';
+                    const isManualMove = guidance.comparison === 'move';
+                    const isManualCorrect = guidance.comparison === 'correct';
+                    const manualRewardKey = isManualMove
+                      ? `move:${guidance.rule.itemId}:${intendedStream ?? ''}`
+                      : `clean:${guidance.rule.itemId}`;
+                    const manualRescued =
+                      isManualCorrect && rescuedManualItemId === guidance.rule.itemId;
 
-                      {guidance.comparison === 'move' && (
-                        <div className="sb-comparison-alert is-move" data-testid="guidance-comparison-move">
-                          <AlertTriangle size={16} aria-hidden="true" />
-                          <span>{formatSortingComparisonCopy(guidance, intendedStream, locale)}</span>
-                        </div>
-                      )}
+                    return (
+                      <div
+                        className={`sb-dest-banner sb-dest-${guidance.rule.destination}`}
+                        data-testid={`guidance-destination-${guidance.rule.destination}`}
+                      >
+                        <SortingVerdictSignal
+                          state={manualSignalState}
+                          rescued={manualRescued}
+                          locale={locale}
+                          itemLabel={guidance.rule.labels[locale]}
+                          wrongBinStream={intendedStream}
+                          recommendedBin={guidance.rule.destination}
+                          testIdPrefix="manual-verdict"
+                          alertTestId={
+                            isManualMove
+                              ? 'guidance-comparison-move'
+                              : isManualCorrect
+                              ? 'guidance-comparison-correct'
+                              : 'guidance-comparison-unconfirmed'
+                          }
+                          actionRewardTestId={
+                            selectedSite && (isManualMove || isManualCorrect)
+                              ? isManualMove
+                                ? 'guidance-mistake-prevented-btn'
+                                : 'guidance-clean-sort-btn'
+                              : undefined
+                          }
+                          actionRewardBusy={rewardBusyKey === manualRewardKey}
+                          actionRewardDone={Boolean(rewardedKeys[manualRewardKey])}
+                          actionRewardLabel={
+                            isManualMove
+                              ? `I moved it to ${guidance.rule.destination} — Dodge $1,000/day fine! (+30 XP · +15 🪙)`
+                              : 'Sorted into right bin (+15 XP · +8 🪙)'
+                          }
+                          onConfirmAction={
+                            selectedSite && (isManualMove || isManualCorrect)
+                              ? () =>
+                                  void handleConfirmSortReward(
+                                    isManualMove
+                                      ? {
+                                          key: manualRewardKey,
+                                          eventType: 'mistake_prevented',
+                                          itemId: guidance.rule.itemId,
+                                          metadata: {
+                                            from_stream: intendedStream,
+                                            to_stream: guidance.rule.destination,
+                                          },
+                                          successLabel: 'Fine dodged — sorted correctly!',
+                                          moveToStream: guidance.rule.destination,
+                                        }
+                                      : {
+                                          key: manualRewardKey,
+                                          eventType: 'clean_sort_verified',
+                                          itemId: guidance.rule.itemId,
+                                          metadata: {
+                                            to_stream: guidance.rule.destination,
+                                          },
+                                          successLabel: 'Verified clean sort!',
+                                        }
+                                  )
+                              : undefined
+                          }
+                        />
 
-                      {guidance.comparison === 'correct' && (
-                        <div className="sb-comparison-alert is-correct" data-testid="guidance-comparison-correct">
-                          <CheckCircle2 size={16} aria-hidden="true" />
-                          <span>{formatSortingComparisonCopy(guidance, intendedStream, locale)}</span>
-                        </div>
-                      )}
-
-                      {guidance.comparison === 'not_confirmed' && (
-                        <div className="sb-comparison-note" data-testid="guidance-comparison-unconfirmed">
-                          {t.intendedBinUnconfirmed}
-                        </div>
-                      )}
-
-                      <div className="sb-dest-meta">
-                        <a
-                          href={guidance.rule.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="sb-source-link"
-                          data-testid="guidance-source-link"
-                        >
-                          {guidance.rule.sourceLinkLabel}
-                          <ExternalLink size={12} aria-hidden="true" />
-                        </a>
-                        {matchingSiteBins.length > 0 && (
-                          <span className="muted" style={{ fontSize: 11.5 }}>
-                            Site bin: {matchingSiteBins.map((b) => b.bin_id).join(', ')}
+                        <div className="sb-dest-head">
+                          <span className="sb-dest-icon">
+                            <DestinationIcon destination={guidance.rule.destination} />
                           </span>
+                          <div className="sb-dest-copy">
+                            <div className="sb-dest-title" data-testid="guidance-destination-text">
+                              {formatSortingDestinationCopy(guidance.rule.destination, locale)}
+                            </div>
+                            <div className="sb-dest-condition">{guidance.rule.conditionNotes[locale]}</div>
+                          </div>
+                        </div>
+
+                        {formatSortingComparisonCopy(guidance, intendedStream, locale) && (
+                          <div className="sb-comparison-note">
+                            {formatSortingComparisonCopy(guidance, intendedStream, locale)}
+                          </div>
                         )}
+
+                        <div className="sb-dest-meta">
+                          <a
+                            href={guidance.rule.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sb-source-link"
+                            data-testid="guidance-source-link"
+                          >
+                            {guidance.rule.sourceLinkLabel}
+                            <ExternalLink size={12} aria-hidden="true" />
+                          </a>
+                          {matchingSiteBins.length > 0 && (
+                            <span className="muted" style={{ fontSize: 11.5 }}>
+                              Site bin: {matchingSiteBins.map((b) => b.bin_id).join(', ')}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             )}

@@ -20,6 +20,7 @@ export const ERROR_CODES = [
   'VW_CHANNEL_DISABLED',
   'VW_UPLOAD_TOKEN_EXPIRED',
   'VW_UPLOAD_INTEGRITY_ERROR',
+  'VW_INSUFFICIENT_COINS',
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -43,6 +44,7 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   VW_CHANNEL_DISABLED: 403,
   VW_UPLOAD_TOKEN_EXPIRED: 410,
   VW_UPLOAD_INTEGRITY_ERROR: 400,
+  VW_INSUFFICIENT_COINS: 400,
 };
 
 export const ApiErrorPayloadSchema = z.object({

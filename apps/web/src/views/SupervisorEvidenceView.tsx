@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Eye, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, Home, RefreshCw, ShieldAlert } from 'lucide-react';
 import {
   canEditRsco,
   type AuthMeResponse,
   type BinPhotoEvidence,
   type Site,
 } from '@veriwaste/contracts';
-import { apiClient, ApiClientError, type ExtendedRscoSummary } from '../api/client';
+import { apiClient, ApiClientError, type ExtendedRscoSummary, type GamificationAwardDto } from '../api/client';
 import type { AiStripStatus } from '../components/AiStatusStrip';
 import { DocumentLightbox } from '../components/DocumentLightbox';
 import type { ActivityFeedItem } from '../components/SlideOverDrawer';
@@ -22,6 +22,9 @@ interface SupervisorEvidenceViewProps {
   refreshNonce?: number;
   initialSummary?: ExtendedRscoSummary | null;
   onOpenTasksCountChange?: (count: number) => void;
+  onActionClosed?: (award?: GamificationAwardDto | null) => void;
+  onGoBack?: () => void;
+  onGoHome?: () => void;
   onAiStatus?: (status: AiStripStatus, citations?: ActivityFeedItem['citations']) => void;
 }
 
@@ -33,6 +36,9 @@ export function SupervisorEvidenceView({
   refreshNonce = 0,
   initialSummary = null,
   onOpenTasksCountChange,
+  onActionClosed,
+  onGoBack,
+  onGoHome,
   onAiStatus,
 }: SupervisorEvidenceViewProps) {
   const t = TRANSLATIONS[locale];
@@ -149,11 +155,13 @@ export function SupervisorEvidenceView({
       [actionId]: { ...draft, busy: true },
     }));
     try {
-      const updated = await apiClient.closeCorrectiveAction(actionId, {
+      const updated = (await apiClient.closeCorrectiveAction(actionId, {
         followup_photo_id: draft.followup_photo_id,
         closure_notes: draft.closure_notes.trim(),
         verify: true,
-      });
+      })) as Awaited<ReturnType<typeof apiClient.closeCorrectiveAction>> & {
+        gamification_award?: GamificationAwardDto | null;
+      };
       setNotice(
         `Corrective action ${updated.id.slice(0, 8)} marked ${updated.status}${
           updated.followup_photo_id ? ` (follow-up ${updated.followup_photo_id.slice(0, 8)})` : ''
@@ -164,6 +172,7 @@ export function SupervisorEvidenceView({
         stepLabel: 'ACTION VERIFIED',
         message: `Corrective action ${updated.id.slice(0, 8)} closed (${updated.status}).`,
       });
+      onActionClosed?.(updated.gamification_award ?? null);
       await refreshSiteEvidence();
     } catch (err) {
       setError(
@@ -194,16 +203,40 @@ export function SupervisorEvidenceView({
                   : 'Authorized site evidence & corrective actions'}
               </div>
             </div>
-            <button
-              type="button"
-              className="vw-btn vw-btn-ghost vw-btn-sm"
-              disabled={loading}
-              data-testid="supervisor-refresh-btn"
-              onClick={() => void refreshSiteEvidence()}
-            >
-              <RefreshCw size={13} aria-hidden="true" />
-              {loading ? 'Refreshing…' : 'Refresh'}
-            </button>
+            <div className="vw-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {onGoBack && (
+                <button
+                  type="button"
+                  className="vw-btn vw-btn-secondary vw-btn-sm"
+                  data-testid="supervisor-back-btn"
+                  onClick={onGoBack}
+                >
+                  <ArrowLeft size={13} aria-hidden="true" />
+                  Back
+                </button>
+              )}
+              {onGoHome && (
+                <button
+                  type="button"
+                  className="vw-btn vw-btn-ghost vw-btn-sm"
+                  data-testid="supervisor-home-btn"
+                  onClick={onGoHome}
+                >
+                  <Home size={13} aria-hidden="true" />
+                  Main Menu
+                </button>
+              )}
+              <button
+                type="button"
+                className="vw-btn vw-btn-ghost vw-btn-sm"
+                disabled={loading}
+                data-testid="supervisor-refresh-btn"
+                onClick={() => void refreshSiteEvidence()}
+              >
+                <RefreshCw size={13} aria-hidden="true" />
+                {loading ? 'Refreshing…' : 'Refresh'}
+              </button>
+            </div>
           </div>
 
           {evidenceList.length === 0 && correctiveActions.length === 0 ? (

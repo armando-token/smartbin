@@ -305,29 +305,68 @@ describe('useLiveVoiceConversation WebRTC readiness gate and watchdog', () => {
       '../src/assistant/useLiveVoiceConversation'
     );
 
+    const capturedCreatePayloads: Array<Record<string, unknown>> = [];
+    let scanCalledBeforeSession = false;
+
     const renderHook = () => {
       reactMock.resetHookCursor();
       return useLiveVoiceConversation({
         locale: 'en',
         onFinalTranscript: async () => null,
-        createWebRtcSession: async () => ({
-          sessionId: 'sess-test-1',
-          sdp: 'v=0\r\nfake-answer\r\n',
-          expiresAt: '2026-12-06T00:00:00Z',
-          environment: 'live',
-          voiceModel: 'gpt_live_1',
-          voice: 'cedar',
-        }),
+        getCameraLiveActive: () => true,
+        getUploadedPhotoName: () => 'live_bin.jpg',
+        getActiveTab: () => 'capture',
+        prepareFreshCameraVision: async () => {
+          scanCalledBeforeSession = true;
+          return {
+            detected_item: 'Empty glass bottle',
+            matched_sf_rule_id: 'empty_glass_bottle',
+            visible_bin_stream: 'compost',
+            recommended_bin: 'recycling',
+            matched_bin_id: 'BIN-C1',
+            is_wrong_bin: true,
+            confidence: 0.95,
+            fill_band: '25_50',
+            quality_status: 'ok',
+            material_codes: ['CONTAM_GLASS_IN_COMPOST'],
+            headline: 'Move glass bottle to Blue Recycling',
+            action_instruction: 'Move empty glass bottle to recycling.',
+            spoken_feedback: 'Move empty glass bottle to blue recycling.',
+            source_url: 'https://www.sfenvironment.org/sfrecycles/item/glass-bottles-empty',
+            source_label: 'SF Environment',
+            abstained: false,
+            abstain_reason: null,
+            model: 'gemini',
+            analyzed_at: '2026-12-05T23:00:00Z',
+          };
+        },
+        createWebRtcSession: async (params) => {
+          capturedCreatePayloads.push(params as unknown as Record<string, unknown>);
+          return {
+            sessionId: 'sess-test-1',
+            sdp: 'v=0\r\nfake-answer\r\n',
+            expiresAt: '2026-12-06T00:00:00Z',
+            environment: 'live',
+            voiceModel: 'gpt_live_1',
+            voice: 'cedar',
+          };
+        },
         endWebRtcSession: async () => {},
       });
     };
 
-    // Session 1: verify STUN config + thinking -> listening only after dc.onopen
+    // Session 1: verify STUN config, pre-session fresh camera vision capture, & thinking -> listening after dc.onopen
     let hook = renderHook();
     hook.startLive();
     await vi.advanceTimersByTimeAsync(10);
     hook = renderHook();
 
+    expect(scanCalledBeforeSession).toBe(true);
+    expect(capturedCreatePayloads[0]?.cameraLiveActive).toBe(true);
+    expect(capturedCreatePayloads[0]?.uploadedPhotoName).toBe('live_bin.jpg');
+    expect((capturedCreatePayloads[0]?.cameraVision as { detected_item?: string })?.detected_item).toBe(
+      'Empty glass bottle'
+    );
     expect(pcConfigs[0]?.iceServers?.[0]?.urls).toContain('stun:stun.l.google.com:19302');
     expect(hook.phase).toBe('thinking');
     expect(hook.voiceEngineLabel).toBe('Connecting LIVE audio…');

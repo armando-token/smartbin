@@ -1,4 +1,4 @@
-import { Camera, ClipboardCheck } from 'lucide-react';
+import { Camera, ClipboardCheck, Flame } from 'lucide-react';
 import type { Locale } from '../i18n/translations';
 import type { PrimaryTabId } from './TopBar';
 
@@ -7,6 +7,7 @@ interface BottomActionBarProps {
   locale: Locale;
   pendingQueueCount: number;
   openTaskCount?: number | null;
+  pulseBadge?: boolean;
   onSelectTab: (tab: PrimaryTabId) => void;
 }
 
@@ -14,6 +15,7 @@ export function BottomActionBar({
   activeTab,
   pendingQueueCount,
   openTaskCount = 0,
+  pulseBadge = false,
   onSelectTab,
 }: BottomActionBarProps) {
   return (
@@ -34,6 +36,19 @@ export function BottomActionBar({
           {pendingQueueCount > 0 && <span className="vw-tab-badge">{pendingQueueCount}</span>}
         </span>
         <span>Sort &amp; Capture</span>
+      </button>
+
+      <button
+        type="button"
+        className={`vw-mobile-tab ${activeTab === 'pulse' ? 'active' : ''}`}
+        onClick={() => onSelectTab('pulse')}
+        data-testid="nav-tab-pulse"
+      >
+        <span className="vw-tab-icon-wrap">
+          <Flame size={20} aria-hidden="true" />
+          {pulseBadge && <span className="vw-tab-badge">!</span>}
+        </span>
+        <span>Pulse</span>
       </button>
 
       <button

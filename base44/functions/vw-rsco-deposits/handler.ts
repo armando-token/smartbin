@@ -11,6 +11,10 @@ import {
   evaluateRscoAccount,
 } from '../../shared/domain/index.ts';
 import {
+  applyGamificationEventToStores,
+  type EntityStoreLike,
+} from '../../shared/domain/gamification.ts';
+import {
   conditionalUpdateVersioned,
   filterAllByQuery,
   findOneByVwId,
@@ -274,7 +278,47 @@ export async function handleRscoDepositsRequest(
             )
           : await srv.entities.CorrectiveAction.update(String(caRow.id), patch);
 
-      return toJson(mapCorrectiveActionDto(updated));
+      let gamificationAward = null;
+      if (parsed.followup_photo_id) {
+        try {
+          const siteRow = await findOneByVwId(srv.entities.Site, siteId, session.org_id);
+          const siteTz =
+            siteRow && typeof siteRow.timezone === 'string' && siteRow.timezone
+              ? siteRow.timezone
+              : session.org_timezone;
+          const res = await applyGamificationEventToStores(
+            {
+              profileStore: srv.entities.GamificationProfile as unknown as EntityStoreLike,
+              ledgerStore: srv.entities.GamificationEventLedger as unknown as EntityStoreLike,
+            },
+            {
+              orgId: session.org_id,
+              userId: session.user_id,
+              displayName: session.display_name,
+              siteId,
+              eventType: 'corrective_action_closed',
+              idempotencyKey: `ca_close:${actionId}`,
+              sourceRefId: actionId,
+              metadata: {
+                followup_photo_id: parsed.followup_photo_id,
+                stream: String(caRow.stream ?? ''),
+              },
+              timezone: siteTz,
+              nowIso: now,
+              enforceClientCaps: false,
+            }
+          );
+          gamificationAward = res.award;
+        } catch {
+          // Non-blocking: corrective action closure must succeed
+        }
+      }
+
+      const dto = mapCorrectiveActionDto(updated);
+      return toJson({
+        ...dto,
+        ...(gamificationAward ? { gamification_award: gamificationAward } : {}),
+      });
     }
 
     throw new VeriWasteError('VW_VALIDATION_ERROR', `Unsupported action "${action}"`);

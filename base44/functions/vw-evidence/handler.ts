@@ -8,6 +8,10 @@ import {
 } from '../../shared/contracts/index.ts';
 import { utcIsoToLocalCivilDate } from '../../shared/domain/index.ts';
 import {
+  applyGamificationEventToStores,
+  type EntityStoreLike,
+} from '../../shared/domain/gamification.ts';
+import {
   assertValidStoredObject,
   conditionalUpdateVersioned,
   filterAllByQuery,
@@ -227,9 +231,46 @@ export async function handleEvidenceRequest(
         }
       }
 
+      let gamificationAward = null;
+      if (confirmationStatus === 'confirmed' && parsed.quality_status === 'ok' && !hasContam && !hasOverflow) {
+        try {
+          const siteRow = await findOneByVwId(srv.entities.Site, siteId, session.org_id);
+          const siteTz =
+            siteRow && typeof siteRow.timezone === 'string' && siteRow.timezone
+              ? siteRow.timezone
+              : session.org_timezone;
+          const res = await applyGamificationEventToStores(
+            {
+              profileStore: srv.entities.GamificationProfile as unknown as EntityStoreLike,
+              ledgerStore: srv.entities.GamificationEventLedger as unknown as EntityStoreLike,
+            },
+            {
+              orgId: session.org_id,
+              userId: session.user_id,
+              displayName: session.display_name,
+              siteId,
+              eventType: 'clean_photo_confirmed',
+              idempotencyKey: `ev_confirm:${evidenceId}`,
+              sourceRefId: evidenceId,
+              metadata: {
+                bin_id: String(evRow.bin_id ?? ''),
+                stream: String(evRow.stream ?? ''),
+              },
+              timezone: siteTz,
+              nowIso: now,
+              enforceClientCaps: false,
+            }
+          );
+          gamificationAward = res.award;
+        } catch {
+          // Non-blocking: evidence confirmation must still succeed even if bonus fails
+        }
+      }
+
       return toJson({
         evidence: mapBinPhotoEvidenceDto(updated),
         invalidated_dispute_ids: [],
+        ...(gamificationAward ? { gamification_award: gamificationAward } : {}),
       });
     }
 

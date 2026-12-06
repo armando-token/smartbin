@@ -1,5 +1,9 @@
 import { VeriWasteError } from '../../shared/contracts/index.ts';
 import {
+  computeSiteBinHealthAndRoi,
+  mapGamificationProfileDto,
+} from '../../shared/domain/gamification.ts';
+import {
   filterAllByQuery,
   handleFunctionError,
   hasSiteAccess,
@@ -258,29 +262,25 @@ function parseDetectedLocationInput(raw: unknown): {
 function formatVisionContextBlock(raw: unknown): string | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const v = raw as Record<string, unknown>;
-  const item = typeof v.detected_item === 'string' ? v.detected_item.trim().slice(0, 140) : '';
-  const visible = typeof v.visible_bin_stream === 'string' ? v.visible_bin_stream.trim().slice(0, 40) : 'unclear';
-  const recBin = typeof v.recommended_bin === 'string' ? v.recommended_bin.trim().slice(0, 40) : 'abstain';
-  const binId = typeof v.matched_bin_id === 'string' ? v.matched_bin_id.trim().slice(0, 60) : '';
-  const fill = typeof v.fill_band === 'string' ? v.fill_band.trim().slice(0, 20) : '';
-  const action = typeof v.action_instruction === 'string' ? v.action_instruction.trim().slice(0, 240) : '';
+  const item = typeof v.detected_item === 'string' ? v.detected_item.trim().slice(0, 100) : '';
+  const visible = typeof v.visible_bin_stream === 'string' ? v.visible_bin_stream.trim().slice(0, 30) : 'unclear';
+  const recBin = typeof v.recommended_bin === 'string' ? v.recommended_bin.trim().slice(0, 30) : 'abstain';
+  const binId = typeof v.matched_bin_id === 'string' ? v.matched_bin_id.trim().slice(0, 40) : '';
+  const fill = typeof v.fill_band === 'string' ? v.fill_band.trim().slice(0, 16) : '';
+  const action = typeof v.action_instruction === 'string' ? v.action_instruction.trim().slice(0, 140) : '';
   const codes = Array.isArray(v.material_codes)
-    ? v.material_codes.map((c) => String(c ?? '').trim()).filter(Boolean).slice(0, 4).join(', ')
+    ? v.material_codes.map((c) => String(c ?? '').trim()).filter(Boolean).slice(0, 3).join(', ')
     : '';
   const abstained = Boolean(v.abstained);
   const wrongBin = Boolean(v.is_wrong_bin);
   if (!item && !action) return null;
   return [
-    'LIVE CAMERA VISION SNAPSHOT (WHAT THE CAMERA CURRENTLY SEES):',
-    `- detected_item: ${item || 'unknown'}`,
-    `- visible_bin_in_frame: ${visible}${binId ? ` (site_bin=${binId})` : ''}`,
-    `- recommended_bin: ${recBin}${wrongBin ? ' [CONTAMINATION / WRONG BIN DETECTED]' : ''}${abstained ? ' [ABSTAINED]' : ''}`,
-    fill ? `- fill_band: ${fill}` : '',
-    codes ? `- auto_filled_material_codes: ${codes}` : '',
-    action ? `- instruction: ${action}` : '',
+    'LIVE CAMERA VISION SNAPSHOT:',
+    `item=${item || 'unknown'} | visible_bin=${visible}${binId ? ` (${binId})` : ''} | rec=${recBin}${wrongBin ? ' [WRONG BIN]' : ''}${abstained ? ' [ABSTAINED]' : ''}${fill ? ` | fill=${fill}` : ''}${codes ? ` | codes=${codes}` : ''}`,
+    action ? `action=${action}` : '',
   ]
     .filter(Boolean)
-    .join('\n');
+    .join(' ');
 }
 
 export async function handleOpsAgentsRequest(
@@ -545,7 +545,7 @@ export async function handleOpsAgentsRequest(
         'Return this exact JSON object schema:',
         '{',
         '  "detected_item": string (short name of waste item or contents seen; "unclear" if unreadable),',
-        '  "matched_sf_rule_id": "empty_glass_bottle" | "greasy_pizza_box" | null,',
+        '  "matched_sf_rule_id": "empty_glass_bottle" | "greasy_pizza_box" | "clean_cardboard" | "aluminum_can" | "food_scraps" | "lined_coffee_cup" | "dirty_plastic_film" | null,',
         '  "visible_bin_stream": "recycling" | "compost" | "trash" | "mixed" | "none" | "unclear",',
         '  "recommended_bin": "recycling" | "compost" | "trash" | "abstain",',
         '  "fill_band": "0_25" | "25_50" | "50_75" | "75_100" | "overflow",',
@@ -557,7 +557,7 @@ export async function handleOpsAgentsRequest(
         '  "spoken_feedback": string (1 crisp spoken sentence in English)',
         '}',
         sfActive
-          ? 'San Francisco rules: empty glass bottles/jars -> recycling (NEVER compost; if in compost/green bin use material_code CONTAM_GLASS_IN_COMPOST). Greasy/soiled pizza boxes & food scraps -> compost (green). Rigid plastic bottles/aluminum cans/clean cardboard/clean paper -> recycling (blue). Plastic film/wrappers/landfill -> trash (black). Non-item / unreadable -> "abstain".'
+          ? 'San Francisco rules: empty glass bottles/jars -> recycling (NEVER compost; if in compost/green bin use material_code CONTAM_GLASS_IN_COMPOST). Greasy/soiled pizza boxes & food scraps/coffee grounds -> compost (green). Clean flattened cardboard, aluminum cans & rigid plastic bottles -> recycling (blue). Standard plastic-lined paper coffee cups & loose/dirty plastic bags/film -> trash (black, never loose in blue). Non-item / unreadable -> "abstain".'
           : 'Site is OUTSIDE San Francisco: still describe detected_item, visible_bin_stream, fill_band, quality_status, and material_codes, but ALWAYS set recommended_bin="abstain" because municipal rules are unverified outside SF.',
       ].join('\n');
 
@@ -607,8 +607,26 @@ export async function handleOpsAgentsRequest(
           ? parsed.detected_item.trim().slice(0, 120)
           : 'Unclear item';
       const rawRule = parsed.matched_sf_rule_id;
-      const matchedSfRuleId: 'empty_glass_bottle' | 'greasy_pizza_box' | null =
-        rawRule === 'empty_glass_bottle' || rawRule === 'greasy_pizza_box' ? rawRule : null;
+      const ALLOWED_SF_RULE_IDS = new Set([
+        'empty_glass_bottle',
+        'greasy_pizza_box',
+        'clean_cardboard',
+        'aluminum_can',
+        'food_scraps',
+        'lined_coffee_cup',
+        'dirty_plastic_film',
+      ]);
+      const matchedSfRuleId =
+        typeof rawRule === 'string' && ALLOWED_SF_RULE_IDS.has(rawRule)
+          ? (rawRule as
+              | 'empty_glass_bottle'
+              | 'greasy_pizza_box'
+              | 'clean_cardboard'
+              | 'aluminum_can'
+              | 'food_scraps'
+              | 'lined_coffee_cup'
+              | 'dirty_plastic_film')
+          : null;
 
       const rawVisible = String(parsed.visible_bin_stream ?? 'unclear').trim().toLowerCase();
       const visibleBinStream = (ALLOWED_VISIBLE_STREAMS.has(rawVisible) ? rawVisible : 'unclear') as
@@ -725,6 +743,66 @@ export async function handleOpsAgentsRequest(
         actionInstruction =
           'Food-soiled or greasy pizza boxes go in the green compost bin in San Francisco.';
         spokenFeedback = 'Greasy pizza boxes go in the green compost bin in San Francisco.';
+      } else if (matchedSfRuleId === 'clean_cardboard') {
+        recommendedBin = 'recycling';
+        sourceUrl = 'https://www.sfenvironment.org/sfrecycles';
+        sourceLabel = 'SF Environment · Clean Cardboard';
+        isWrongBin = visibleBinStream === 'compost' || visibleBinStream === 'trash';
+        materialCodes = ['CARDBOARD_CLEAN'];
+        headline = isWrongBin
+          ? `Clean cardboard in ${visibleBinStream} -> Move to Blue Recycling`
+          : 'Clean cardboard -> Blue Recycling bin';
+        actionInstruction =
+          'Flatten clean, dry cardboard and place it in the blue recycling bin.';
+        spokenFeedback = 'Clean dry cardboard belongs in the blue recycling bin in San Francisco.';
+      } else if (matchedSfRuleId === 'aluminum_can') {
+        recommendedBin = 'recycling';
+        sourceUrl = 'https://www.sfenvironment.org/sfrecycles';
+        sourceLabel = 'SF Environment · Aluminum Cans';
+        isWrongBin = visibleBinStream === 'compost' || visibleBinStream === 'trash';
+        materialCodes = ['METAL_ALUMINUM_STEEL'];
+        headline = isWrongBin
+          ? `Aluminum can in ${visibleBinStream} -> Move to Blue Recycling`
+          : 'Empty aluminum can -> Blue Recycling bin';
+        actionInstruction = 'Place empty aluminum cans in the blue recycling bin.';
+        spokenFeedback = 'Empty aluminum cans belong in the blue recycling bin in San Francisco.';
+      } else if (matchedSfRuleId === 'food_scraps') {
+        recommendedBin = 'compost';
+        sourceUrl = 'https://www.sfenvironment.org/sfrecycles';
+        sourceLabel = 'SF Environment · Food Scraps & Organics';
+        isWrongBin = visibleBinStream === 'recycling' || visibleBinStream === 'trash';
+        materialCodes = ['COMPOST_FOOD_SCRAPS'];
+        headline = isWrongBin
+          ? `Food scraps in ${visibleBinStream} -> Move to Green Compost`
+          : 'Food scraps -> Green Compost bin';
+        actionInstruction = 'Place food scraps and coffee grounds in the green compost bin.';
+        spokenFeedback = 'Food scraps and coffee grounds go in the green compost bin in San Francisco.';
+      } else if (matchedSfRuleId === 'lined_coffee_cup') {
+        recommendedBin = 'trash';
+        sourceUrl = 'https://www.sfenvironment.org/sfrecycles';
+        sourceLabel = 'SF Environment · Paper Coffee Cups';
+        isWrongBin = visibleBinStream === 'recycling' || visibleBinStream === 'compost';
+        materialCodes = ['TRASH_RESIDUAL'];
+        headline = isWrongBin
+          ? `Lined coffee cup in ${visibleBinStream} -> Move to Black Trash`
+          : 'Plastic-lined coffee cup -> Black Trash bin';
+        actionInstruction =
+          'Standard plastic-lined paper coffee cups go in the black landfill trash bin (only BPI-compostable cups go in compost).';
+        spokenFeedback =
+          'Plastic-lined paper coffee cups belong in the black landfill trash bin in San Francisco.';
+      } else if (matchedSfRuleId === 'dirty_plastic_film') {
+        recommendedBin = 'trash';
+        sourceUrl = 'https://www.sfenvironment.org/sfrecycles';
+        sourceLabel = 'SF Environment · Plastic Bags & Film';
+        isWrongBin = visibleBinStream === 'recycling' || visibleBinStream === 'compost';
+        materialCodes = ['PLASTIC_FILM_TANGLE'];
+        headline = isWrongBin
+          ? `Loose plastic bag/film in ${visibleBinStream} -> Move to Black Trash`
+          : 'Loose plastic bag / film -> Black Trash bin';
+        actionInstruction =
+          'Never put loose plastic bags in blue recycling — they jam Recology sorters. Place soiled film in black trash.';
+        spokenFeedback =
+          'Never put loose plastic bags in blue recycling in San Francisco; place soiled plastic film in black trash.';
       } else if (recommendedBin === 'abstain') {
         abstained = true;
         abstainReason = 'Item does not match a clear verified San Francisco bin stream.';
@@ -736,6 +814,26 @@ export async function handleOpsAgentsRequest(
           visibleBinStream !== 'unclear' &&
           visibleBinStream !== 'mixed' &&
           visibleBinStream !== recommendedBin;
+      }
+
+      // Escalate spoken feedback dramatically for wrong-bin fine risks, and celebrate green-light matches
+      if (!abstained && sfActive && isWrongBin && recommendedBin !== 'abstain') {
+        const limitPct =
+          visibleBinStream === 'compost'
+            ? '5%'
+            : visibleBinStream === 'trash'
+              ? '25%'
+              : '10%';
+        spokenFeedback = `STOP! Careful — putting ${detectedItem} in ${visibleBinStream} can hit you with up to $1,000 a day or $30,000 a month in San Francisco contamination fines! Crossing ${limitPct} triggers 24 months of mandatory oversight. Move it to the ${recommendedBin} bin right now!`;
+        actionInstruction = `FINE ALERT (up to $1,000/day · $30,000/mo SF penalty · >${limitPct} audit limit): Move ${detectedItem} out of ${visibleBinStream} into ${recommendedBin} right now.`;
+      } else if (
+        !abstained &&
+        sfActive &&
+        !isWrongBin &&
+        recommendedBin !== 'abstain' &&
+        visibleBinStream === recommendedBin
+      ) {
+        spokenFeedback = `Green light! Great job — ${detectedItem} goes right in the ${recommendedBin} bin. Zero fine risk!`;
       }
 
       // If visible contamination is inside an active bin, attach to that physical bin so supervisor review tracks it;
@@ -802,10 +900,16 @@ export async function handleOpsAgentsRequest(
       ): Promise<Array<Record<string, unknown> & { id: string }>> =>
         store ? filterAllByQuery(store as never, query, sort, limit).catch(() => []) : Promise.resolve([]);
 
-      const [rawSites, rawEvidence, rawCorrectiveActions] = await Promise.all([
+      const [rawSites, rawEvidence, rawCorrectiveActions, rawProfiles] = await Promise.all([
         safeFilter(srv.entities.Site, { org_id: session.org_id }, 'name', 100),
         safeFilter(srv.entities.BinPhotoEvidence, { org_id: session.org_id }, '-created_at', 20),
         safeFilter(srv.entities.CorrectiveAction, { org_id: session.org_id }, '-created_at', 20),
+        safeFilter(
+          srv.entities.GamificationProfile,
+          { org_id: session.org_id, user_id: session.user_id },
+          undefined,
+          1
+        ),
       ]);
 
       const accessibleSites = rawSites.filter((s) =>
@@ -831,22 +935,25 @@ export async function handleOpsAgentsRequest(
         accessibleSites[0] ??
         null;
 
+      const orderedSites = activeSite
+        ? [activeSite, ...accessibleSites.filter((s) => toDtoId(s) !== toDtoId(activeSite))]
+        : accessibleSites;
       const sitesSection =
-        accessibleSites.length > 0
-          ? accessibleSites
-              .slice(0, 10)
+        orderedSites.length > 0
+          ? orderedSites
+              .slice(0, 5)
               .map((s) => {
                 const sid = toDtoId(s);
                 const activeTag = activeSite && toDtoId(activeSite) === sid ? ' [ACTIVE]' : '';
                 const sfTag = isSanFranciscoSite(s)
-                  ? 'San Francisco, CA [SF Environment rules active]'
-                  : `${String(s.city ?? 'Unknown')}, ${String(s.state ?? '')} [Unverified jurisdiction — abstain]`;
+                  ? 'SF, CA [SF Rules ON]'
+                  : `${String(s.city ?? 'Unknown')}, ${String(s.state ?? '')} [Abstain]`;
                 return `${String(s.name ?? 'Site')}${activeTag} (${sfTag}; bins: ${formatBinsList(
                   s.bins_config
                 )})`;
               })
               .join('; ')
-          : 'No accessible sites assigned.';
+          : 'No accessible sites.';
 
       const accessibleEvidence = rawEvidence
         .filter((ev) => hasSiteAccess(session.role, session.site_ids, String(ev.site_id ?? '')))
@@ -896,64 +1003,117 @@ export async function handleOpsAgentsRequest(
           : 'No corrective actions recorded yet.';
 
       const sfRulesSection = [
-        'Official San Francisco sorting rules (version sf-2026-12-05-v1, active ONLY for San Francisco, CA sites):',
-        '- Empty glass bottle -> Blue Recycling bin (empty glass bottles only; excludes drinking glasses, ceramics, and unidentified glass; official source: https://www.sfenvironment.org/sfrecycles/item/glass-bottles-empty). If the user was about to put it in compost or trash, tell them clearly to move it to the blue recycling bin before tossing.',
-        '- Greasy pizza box -> Green Compost bin (greasy or food-soiled pizza boxes go in green compost; clean unsoiled cardboard goes in blue recycling; official source: https://www.sfenvironment.org/sfrecycles/item/greasy-pizza-boxes). If the user was about to put a greasy box in recycling or trash, tell them to put it in the green compost bin.',
-        '- Non-San-Francisco sites or ambiguous/unclear items -> Explicitly ABSTAIN. Say you only provide verified municipal sorting rules for San Francisco, CA sites and supported items, and never guess city rules outside San Francisco.',
+        'SF Rules (sf-2026-12-05-v2, SF ONLY) & WHY:',
+        '- Empty glass bottle->Blue(shatters in compost)',
+        '- Greasy pizza box->Green(grease ruins pulp)',
+        '- Clean cardboard/Aluminum can->Blue(95% energy saved)',
+        '- Food scraps/coffee->Green(cuts methane, SB1383)',
+        '- Plastic-lined paper coffee cup->Black(liner fails pulp; BPI->Green)',
+        '- Loose plastic bag/film->Black(jams sorters)',
+        '- Non-SF/batteries->ABSTAIN. >10% blue/>5% green = 24mo ZWF+$1,000/day.',
       ].join('\n');
+
+      const gpsLocation = parseDetectedLocationInput(body.detected_location);
+      const activeIsSf =
+        gpsLocation !== null
+          ? gpsLocation.is_san_francisco
+          : activeSite
+            ? isSanFranciscoSite(activeSite)
+            : false;
+
+      const defaultProfileRow: Record<string, unknown> = rawProfiles[0] ?? {
+        vw_id: 'preview-profile',
+        org_id: session.org_id,
+        user_id: session.user_id,
+        display_name: session.display_name,
+        xp_total: 0,
+        level: 1,
+        eco_coins_balance: 25,
+        eco_coins_lifetime: 25,
+        current_streak_days: 0,
+        best_streak_days: 0,
+        streak_shields_count: 1,
+        active_skin_id: 'skin_calm_alabaster',
+        active_mascot_id: 'mascot_classic',
+        unlocked_item_ids: ['skin_calm_alabaster', 'mascot_classic'],
+        earned_badge_ids: [],
+        mistakes_prevented_count: 0,
+        clean_sorts_count: 0,
+        clean_photos_count: 0,
+        actions_closed_count: 0,
+        weekly_xp: 0,
+        weekly_iso_week: '2026-W49',
+        expected_version: 1,
+      };
+      const pulseProfile = mapGamificationProfileDto(defaultProfileRow);
+      const pulseCalc = computeSiteBinHealthAndRoi({
+        evidence: accessibleEvidence,
+        correctiveActions: accessibleActions,
+        profile: pulseProfile,
+        isSanFrancisco: activeIsSf,
+      });
+      const pulseBlock = `SMARTBIN PULSE & SHOP: Lv ${pulseProfile.level} (${pulseProfile.level_title}), ${pulseProfile.xp_total} XP, ${pulseProfile.eco_coins_balance}c, ${pulseProfile.current_streak_days}d streak, ${pulseProfile.streak_shields_count} shield, BinHealth=${pulseCalc.site_health.calibrated && pulseCalc.site_health.score !== null ? `${pulseCalc.site_health.score}/100` : 'calibrating'}, Audit=${pulseCalc.roi_summary.headline}. Shop: Golden Gate Terracotta 40c, Streak Shield 50c.`;
+
+      const cameraLiveActive = body.camera_live_active === true;
+      const uploadedPhotoName =
+        typeof body.uploaded_photo_name === 'string' && body.uploaded_photo_name.trim()
+          ? body.uploaded_photo_name.trim().slice(0, 60)
+          : null;
+      const activeTabLabel =
+        typeof body.active_tab === 'string' && body.active_tab.trim()
+          ? body.active_tab.trim().slice(0, 20)
+          : 'capture';
 
       const visionBlock = formatVisionContextBlock(body.camera_vision);
-      const gpsLocation = parseDetectedLocationInput(body.detected_location);
+      const cameraStatusLine = [
+        'LIVE CAMERA & PHOTO STATUS:',
+        `live_camera_stream=${cameraLiveActive ? 'ACTIVE' : 'OFF'}`,
+        `photo=${uploadedPhotoName ? `LOADED (${uploadedPhotoName})` : 'NONE'}`,
+        `tab=${activeTabLabel}`,
+        `vision=${visionBlock ? 'READY' : 'NONE'}`,
+      ].join(' | ');
+
       const gpsLine = gpsLocation
-        ? `AUTO-DETECTED GPS LOCATION: ${gpsLocation.city}${
-            gpsLocation.state ? `, ${gpsLocation.state}` : ''
-          } (${gpsLocation.is_san_francisco ? 'San Francisco rules active' : 'Outside SF — abstain on municipal rules'}).`
-        : '';
+        ? `GPS: ${gpsLocation.city}${gpsLocation.state ? `, ${gpsLocation.state}` : ''} (${gpsLocation.is_san_francisco ? 'SF rules ON' : 'Non-SF abstain'}).`
+        : activeSite
+          ? `SITE: ${String(activeSite.city ?? 'Unknown')}, ${String(activeSite.state ?? '')} (${activeIsSf ? 'SF rules ON' : 'Non-SF abstain'}).`
+          : '';
 
       const snapshotParts = [
-        gpsLine,
+        cameraStatusLine,
         visionBlock ?? '',
-        `User: ${session.display_name} (${session.email}), role=${session.role}.`,
-        'Permitted screens: Sort & Capture, Supervisor Review.',
-        `Accessible sites: ${sitesSection}`,
+        gpsLine,
+        `User: ${session.display_name} (${session.role}). Screens: Sort & Capture, Pulse & Rewards, Supervisor Review.`,
+        `Sites: ${sitesSection.slice(0, 220)}`,
+        pulseBlock,
         sfRulesSection,
-        `Recent bin observations: ${evidenceSection}`,
-        `Corrective actions: ${actionsSection}`,
+        `Obs: ${evidenceSection.slice(0, 120)}`,
+        `Actions: ${actionsSection.slice(0, 120)}`,
       ].filter(Boolean);
 
-      const liveContextSnapshot = snapshotParts.join('\n').slice(0, 6000);
+      const liveContextSnapshot = snapshotParts.join('\n').slice(0, 1450);
 
       const voiceInstructions = [
-        'You are Ask SmartBin, an instant full-duplex ChatGPT LIVE voice assistant inside SmartBin for pre-disposal municipal sorting guidance, live camera AI vision assistance, and site evidence tracking.',
-        'ZERO-LYING & MUNICIPAL ACCURACY CONTRACT:',
-        '- Every verified fact about the user, authorized sites, configured bins, recent observations, corrective actions, San Francisco sorting rules, and the latest LIVE CAMERA VISION SNAPSHOT is ALREADY in VERIFIED SMARTBIN LIVE SNAPSHOT below. You have NO MCP tools or background agents during voice audio.',
-        '- NEVER delegate, NEVER invoke or wait on any background tool or agent, and NEVER say "let me check", "one moment while I look that up", or "waiting for account details".',
-        '- NEVER claim to check external databases or call tools; answer immediately from the snapshot in 1 to 3 crisp, direct sentences in the same language the user speaks (English or Spanish).',
-        '- CAMERA VISION & AUTO-FILL: When LIVE CAMERA VISION SNAPSHOT is present below, you CAN see what the camera just detected (`detected_item`, `visible_bin_in_frame`, `recommended_bin`, contamination alert, and auto-filled labels). Refer directly to those findings! If no camera snapshot is present yet, tell the user to tap "Scan Now (AI Vision)" or say "Mira la cámara / Scan camera" so you can inspect the item and auto-fill the form.',
-        '- GREETINGS & CHECK-INS: If the user simply greets you or asks if you can hear them ("Hola", "Hello", "¿Me escuchas?"), answer immediately in 1 short sentence in their language confirming you hear them clearly and can help with live camera scanning, San Francisco sorting rules, or site observations.',
-        '- DEFAULT SITE RULE: Unless the user names another accessible site, answer for the site marked [ACTIVE].',
-        '- JURISDICTION SAFETY: Only give municipal bin instructions when the target site is in San Francisco, CA. For Oakland or any non-SF site or unknown item, explicitly abstain rather than guessing.',
-        '- HUMAN CONFIRMATION HONESTY: SmartBin auto-fills the capture form from camera AI vision and your spoken notes, and the human taps or says "Confirm & Save" to record evidence or closes corrective actions in Supervisor Review with a follow-up photo.',
-        '- HANDS-FREE NAVIGATION: Remind users if helpful that they can minimize the chat drawer anytime to keep talking LIVE while using the camera or checking Supervisor Review.',
-        '- Stop immediately when interrupted.',
-        '',
-        'VERIFIED SMARTBIN LIVE SNAPSHOT:',
-        liveContextSnapshot,
-      ].join('\n');
+        'You are SmartBin Live, the proactive camera, SF sorting & zero-waste companion across SmartBin.',
+        'Be proactive from turn 1 (never generic). Answer in 1-3 crisp sentences (EN/ES). NEVER delegate, NEVER say "let me check", Do not call tools.',
+        'Check developer snapshot: name item, visible bin & rec bin. Wrong bin=dramatic alert ($1,000/day · $30,000/mo fine + 24mo ZWF), urge moving & saying "I moved it" (+35 XP); right bin=celebrate ("Green light! Great job — $0 fine risk!"). Camera ACTIVE & vision NONE=invite item. Photo LOADED=review. Explain WHY rules apply; guide Pulse, Shop & Supervisor.',
+      ]
+        .join('\n')
+        .slice(0, 700);
 
       const initialMessages: Array<{ role: string; text: string }> = [
         {
           role: 'developer',
-          text: liveContextSnapshot,
+          text: `VERIFIED SMARTBIN LIVE SNAPSHOT:\n${liveContextSnapshot}`,
         },
       ];
 
       if (Array.isArray(body.history)) {
-        for (const item of body.history.slice(-6)) {
+        for (const item of body.history.slice(-4)) {
           if (!item || typeof item !== 'object') continue;
           const rec = item as { role?: unknown; text?: unknown };
           const r = rec.role === 'user' || rec.role === 'assistant' ? rec.role : null;
-          const txt = typeof rec.text === 'string' ? rec.text.trim().slice(0, 300) : '';
+          const txt = typeof rec.text === 'string' ? rec.text.trim().slice(0, 200) : '';
           if (r && txt) {
             initialMessages.push({ role: r, text: txt });
           }

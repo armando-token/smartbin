@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowLeft,
   ArrowUp,
   Compass,
   ExternalLink,
+  Home,
   Maximize2,
   MessageSquare,
   Mic,
@@ -17,7 +19,12 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthMeResponse, Site, WasteStream } from '@veriwaste/contracts';
-import { apiClient, type CameraVisionResult, type DetectedLocationContext } from '../api/client';
+import {
+  apiClient,
+  type CameraVisionResult,
+  type DetectedLocationContext,
+  type PulseSummaryResponse,
+} from '../api/client';
 import { cancelLiveAudio, speakAssistantText, unlockLiveAudio } from '../assistant/liveAudioPlayer';
 import { useLiveVoiceConversation, type LiveVoicePhase } from '../assistant/useLiveVoiceConversation';
 import { useSpeechDictation } from '../assistant/useSpeechDictation';
@@ -58,15 +65,22 @@ interface AskSmartBinPanelProps {
   session: AuthMeResponse;
   sites: Site[];
   selectedSiteId: string;
+  activeTab?: PrimaryTabId;
+  pulseSummary?: PulseSummaryResponse | null;
   autoStartLiveNonce?: number;
   latestVision?: CameraVisionResult | null;
   detectedLocation?: DetectedLocationContext | null;
   cameraLiveActive?: boolean;
+  uploadedPhotoName?: string | null;
+  captureLiveFrameNow?: () => Promise<CameraVisionResult | null>;
+  onRequestStartCamera?: () => void;
   onRequestCameraScan?: () => void;
   onLiveAutoFill?: (cmd: Omit<LiveAutoFillCommand, 'nonce'>) => void;
   onLivePhaseChange?: (phase: LiveVoicePhase) => void;
   onOpen?: () => void;
   onClose: () => void;
+  onGoBack?: () => void;
+  onGoHome?: () => void;
   onSelectSiteId: (siteId: string) => void;
   onSelectTab: (tab: PrimaryTabId) => void;
 }
@@ -121,20 +135,54 @@ function detectSortingItem(norm: string): SortingItemId | null {
   if (/pizza\s*box|caja\s*(de\s*)?pizza|greasy\s*pizza|pizza\s*grasosa/.test(norm)) {
     return 'greasy_pizza_box';
   }
+  if (/clean\s*cardboard|cardboard\s*box|carton\s*limpio/.test(norm)) {
+    return 'clean_cardboard';
+  }
+  if (/aluminum\s*can|soda\s*can|lata\s*(de\s*)?aluminio/.test(norm)) {
+    return 'aluminum_can';
+  }
+  if (/food\s*scraps|coffee\s*grounds|restos\s*de\s*comida/.test(norm)) {
+    return 'food_scraps';
+  }
+  if (/coffee\s*cup|vaso\s*(de\s*)?cafe/.test(norm)) {
+    return 'lined_coffee_cup';
+  }
+  if (/plastic\s*bag|plastic\s*film|bolsa\s*plastica/.test(norm)) {
+    return 'dirty_plastic_film';
+  }
   return null;
 }
 
 function detectNavigationTarget(norm: string): {
   tab?: PrimaryTabId;
+  action?: 'back' | 'home';
   openQueue?: boolean;
   pathLabel?: string;
   pureNav: boolean;
 } {
+  if (
+    /\b(go\s+back|back\s+to\s+previous|regresa|regresar|volver(\s+atras)?|ir\s+atras)\b/.test(
+      norm
+    )
+  ) {
+    return { action: 'back', pathLabel: 'Previous Screen', pureNav: true };
+  }
+  if (
+    /\b(go\s+home|main\s+menu|home\s+screen|menu\s+principal|volver\s+al\s+inicio|ir\s+al\s+inicio)\b/.test(
+      norm
+    )
+  ) {
+    return { action: 'home', tab: 'capture', pathLabel: 'Main Screen', pureNav: true };
+  }
   const isNavVerb =
     /\b(open|go\s+to|show|navigate|switch\s+to|view|take\s+me|abre|ir\s+a|muestra|ver|llevame)\b/.test(
       norm
     );
   const mentionsQueue = /offline\s*queue|on\s*device|cola\s*offline|sin\s*conexion/.test(norm);
+  const mentionsPulse =
+    /\bpulse\b|rewards?|shop|store|skin|block\s*league|leaderboard|streak|eco\s*coins?|recompensas|tienda|racha|liga/.test(
+      norm
+    );
   const mentionsReview =
     /supervisor\s*review|supervisor|corrective\s*action|accion(es)?\s*correctiv|follow.?up|evidencia/.test(
       norm
@@ -145,6 +193,13 @@ function detectNavigationTarget(norm: string): {
 
   if (mentionsQueue) {
     return { tab: 'capture', openQueue: true, pathLabel: 'Sort & Capture · On device', pureNav: isNavVerb };
+  }
+  if (mentionsPulse) {
+    return {
+      tab: 'pulse',
+      pathLabel: 'Pulse & Rewards',
+      pureNav: isNavVerb || !detectSortingItem(norm),
+    };
   }
   if (mentionsReview) {
     return {
@@ -168,6 +223,7 @@ export interface EvaluatedSmartBinChat {
   readonly text?: string;
   readonly targetSiteId?: string;
   readonly navigateTab?: PrimaryTabId;
+  readonly navigateAction?: 'back' | 'home';
   readonly openQueue?: boolean;
   readonly pathLabel?: string;
   readonly abstained?: boolean;
@@ -190,6 +246,23 @@ export function evaluateSmartBinChatQuery(input: {
     mentionedSite && mentionedSite.id !== input.selectedSiteId ? mentionedSite.id : undefined;
 
   const nav = detectNavigationTarget(norm);
+  if (nav.action === 'back') {
+    return {
+      handled: true,
+      navigateAction: 'back',
+      pathLabel: nav.pathLabel,
+      text: 'Returned to your previous screen.',
+    };
+  }
+  if (nav.action === 'home') {
+    return {
+      handled: true,
+      navigateTab: 'capture',
+      navigateAction: 'home',
+      pathLabel: nav.pathLabel,
+      text: 'Returned to the Main Screen (Sort & Capture).',
+    };
+  }
   if (nav.openQueue) {
     return {
       handled: true,
@@ -199,6 +272,16 @@ export function evaluateSmartBinChatQuery(input: {
       pathLabel: nav.pathLabel,
       text: `Opened the On-device offline capture queue for ${targetSite?.name ?? 'your active site'}.`,
       actions: [{ label: 'Open Sort & Capture', tab: 'capture' }],
+    };
+  }
+
+  if (nav.pureNav && nav.tab === 'pulse') {
+    return {
+      handled: true,
+      targetSiteId,
+      navigateTab: 'pulse',
+      pathLabel: 'Pulse & Rewards',
+      text: `Opened SmartBin Pulse & Rewards for ${targetSite?.name ?? 'the active site'}.`,
     };
   }
 
@@ -277,21 +360,91 @@ export function evaluateSmartBinChatQuery(input: {
   };
 }
 
+function inferPreferredSpeechLocale(
+  entries: readonly AskSmartBinEntry[],
+  fallbackLocale: Locale
+): Locale {
+  const lastUser = [...entries].reverse().find((e) => e.role === 'user')?.text ?? '';
+  if (
+    /[áéíóúñ¿¡]|\b(hola|que|donde|como|porque|camara|basura|vidrio|tacho|contenedor|reciclaje|compostaje)\b/i.test(
+      lastUser
+    )
+  ) {
+    return 'es';
+  }
+  if (fallbackLocale === 'es') return 'es';
+  if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es')) {
+    return 'es';
+  }
+  return 'en';
+}
+
+function buildProactiveLiveGreeting(params: {
+  readonly vision: CameraVisionResult | null;
+  readonly cameraLiveActive: boolean;
+  readonly uploadedPhotoName: string | null;
+  readonly detectedLocation: DetectedLocationContext | null;
+  readonly activeSite: Site | null;
+  readonly pulseSummary: PulseSummaryResponse | null;
+  readonly speechLocale: Locale;
+}): string {
+  const areaLabel = params.detectedLocation
+    ? `${params.detectedLocation.city}${params.detectedLocation.state ? `, ${params.detectedLocation.state}` : ''}`
+    : params.activeSite?.name ?? 'San Francisco';
+  const es = params.speechLocale === 'es';
+
+  if (params.vision && !params.vision.abstained) {
+    if (es) {
+      return params.vision.is_wrong_bin
+        ? `¡Hola! Veo ${params.vision.detected_item} en ${params.vision.visible_bin_stream}, pero en ${areaLabel} va en ${params.vision.recommended_bin}. Muévelo y dime "ya lo moví" para ganar 35 XP.`
+        : `¡Hola! Veo ${params.vision.detected_item} listo para ${params.vision.recommended_bin} según las reglas de ${areaLabel}. ¿Quieres confirmar o preguntarme por qué va ahí?`;
+    }
+    return params.vision.is_wrong_bin
+      ? `SmartBin Live ready at ${areaLabel}. I see ${params.vision.detected_item} in ${params.vision.visible_bin_stream}, but it belongs in ${params.vision.recommended_bin} — move it and say "I moved it" for +35 XP.`
+      : `SmartBin Live ready at ${areaLabel}. I see ${params.vision.detected_item} for ${params.vision.recommended_bin}. Ask me why this rule applies or tap Confirm to log it.`;
+  }
+
+  if (params.cameraLiveActive) {
+    return es
+      ? `¡Hola! SmartBin Live ya está conectado con tu cámara en vivo en ${areaLabel}. Muéstrame el envase o el tacho y te digo al instante dónde tirarlo y por qué.`
+      : `SmartBin Live is connected to your live camera at ${areaLabel}. Hold any item or bin in frame and I will identify the right bin and explain the local rule right away.`;
+  }
+
+  if (params.uploadedPhotoName) {
+    return es
+      ? `¡Hola! Veo que ya cargaste la foto ${params.uploadedPhotoName} en ${areaLabel}. ¿Quieres que repasemos el contenedor y las etiquetas o que encendamos la cámara en vivo?`
+      : `SmartBin Live ready at ${areaLabel} — I see photo ${params.uploadedPhotoName} loaded on screen. Want to review the bin labels or switch to live camera?`;
+  }
+
+  const coins = params.pulseSummary?.profile.eco_coins_balance ?? 25;
+  const streak = params.pulseSummary?.profile.current_streak_days ?? 0;
+  return es
+    ? `¡Hola! Soy SmartBin Live en ${areaLabel} (${coins} EcoCoins, racha ${streak}d). Enciende la cámara en vivo o dime qué vas a tirar para decirte el tacho correcto y por qué.`
+    : `SmartBin Live ready at ${areaLabel} (${coins} EcoCoins, ${streak}-day streak). Point the live camera or tell me what you're tossing and I'll tell you which bin fits city rules and why.`;
+}
+
 export function AskSmartBinPanel({
   open,
   locale,
   session,
   sites,
   selectedSiteId,
+  activeTab = 'capture',
+  pulseSummary = null,
   autoStartLiveNonce = 0,
   latestVision = null,
   detectedLocation = null,
   cameraLiveActive = false,
+  uploadedPhotoName = null,
+  captureLiveFrameNow,
+  onRequestStartCamera,
   onRequestCameraScan,
   onLiveAutoFill,
   onLivePhaseChange,
   onOpen,
   onClose,
+  onGoBack,
+  onGoHome,
   onSelectSiteId,
   onSelectTab,
 }: AskSmartBinPanelProps) {
@@ -318,7 +471,22 @@ export function AskSmartBinPanel({
   latestVisionRef.current = latestVision;
   const detectedLocationRef = useRef<DetectedLocationContext | null>(detectedLocation);
   detectedLocationRef.current = detectedLocation;
+  const cameraLiveActiveRef = useRef<boolean>(cameraLiveActive);
+  cameraLiveActiveRef.current = cameraLiveActive;
+  const uploadedPhotoNameRef = useRef<string | null>(uploadedPhotoName);
+  uploadedPhotoNameRef.current = uploadedPhotoName;
+  const activeTabRef = useRef<PrimaryTabId>(activeTab);
+  activeTabRef.current = activeTab;
+  const pulseSummaryRef = useRef<PulseSummaryResponse | null>(pulseSummary);
+  pulseSummaryRef.current = pulseSummary;
+  const captureLiveFrameRef = useRef(captureLiveFrameNow);
+  captureLiveFrameRef.current = captureLiveFrameNow;
   const lastVisionAnalyzedAtRef = useRef<string | null>(latestVision?.analyzed_at ?? null);
+  const lastSpokenVisionSigRef = useRef<string | null>(null);
+  const pendingExplicitScanRef = useRef(false);
+  const speakProactiveRef = useRef<(rawText: string, ttsLocale?: Locale) => Promise<void>>(
+    async () => {}
+  );
 
   const activeSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null;
 
@@ -333,11 +501,26 @@ export function AskSmartBinPanel({
       onSelectSiteId(mentionedSite.id);
     }
     const nav = detectNavigationTarget(norm);
-    if (nav.tab && nav.pureNav) {
+    if (nav.action === 'back') {
+      onGoBack?.();
+    } else if (nav.action === 'home') {
+      onGoHome?.();
+    } else if (nav.tab && nav.pureNav) {
       onSelectTab(nav.tab);
     }
     const autoFill = extractLiveCaptureAutoFill(rawText, activeSite);
     if (autoFill) {
+      if (autoFill.triggerStartCamera) {
+        onRequestStartCamera?.();
+      }
+      if (autoFill.triggerScanCamera) {
+        pendingExplicitScanRef.current = true;
+        if (cameraLiveActiveRef.current && captureLiveFrameRef.current) {
+          void captureLiveFrameRef.current();
+        } else {
+          onRequestCameraScan?.();
+        }
+      }
       onLiveAutoFill?.(autoFill);
     }
   }
@@ -367,7 +550,11 @@ export function AskSmartBinPanel({
     }
 
     if (evaluated.handled && evaluated.text) {
-      if (evaluated.navigateTab) {
+      if (evaluated.navigateAction === 'back') {
+        onGoBack?.();
+      } else if (evaluated.navigateAction === 'home') {
+        onGoHome?.();
+      } else if (evaluated.navigateTab) {
         onSelectTab(evaluated.navigateTab);
       }
       appendEntry({
@@ -432,16 +619,34 @@ export function AskSmartBinPanel({
         return text;
       }
 
+      const visionLine = latestVisionRef.current
+        ? `Live camera/photo inspection: detected_item="${latestVisionRef.current.detected_item}", visible_bin="${latestVisionRef.current.visible_bin_stream}", recommended_bin="${latestVisionRef.current.recommended_bin}", wrong_bin=${latestVisionRef.current.is_wrong_bin}.`
+        : uploadedPhotoNameRef.current
+          ? `Uploaded photo loaded on screen: ${uploadedPhotoNameRef.current}.`
+          : cameraLiveActiveRef.current
+            ? 'Live camera stream is currently active on screen.'
+            : 'Camera is currently off.';
+      const pulseLine = pulseSummaryRef.current
+        ? `SmartBin Pulse: Level ${pulseSummaryRef.current.profile.level} (${pulseSummaryRef.current.profile.level_title}), ${pulseSummaryRef.current.profile.xp_total} XP, ${pulseSummaryRef.current.profile.eco_coins_balance} EcoCoins, ${pulseSummaryRef.current.profile.current_streak_days}d streak, BinHealth=${pulseSummaryRef.current.site_health.score ?? 'calibrating'}/100, AuditStatus=${pulseSummaryRef.current.roi_summary.headline}.`
+        : '';
       const groundedPrompt = [
-        'You are Ask SmartBin, a pre-disposal municipal waste sorting & evidence assistant for San Francisco.',
-        'Facts:',
-        '- Verified SF rules only: Empty glass bottle -> Blue recycling bin (sfenvironment.org/sfrecycles/item/glass-bottles-empty). Greasy pizza box -> Green compost bin (sfenvironment.org/sfrecycles/item/greasy-pizza-boxes).',
-        '- For non-San-Francisco sites or unsupported items, abstain clearly and never guess city rules.',
-        '- Never claim to inspect photos with automatic vision or close actions automatically; human confirmation is required.',
-        `User context: ${session.user.display_name} (role=${session.role}). ${siteSummaryText}`,
+        'You are SmartBin Assistant, the AI camera, municipal sorting, and site zero-waste advisor inside SmartBin.',
+        'Official San Francisco rules (sf-2026-12-05-v2) & WHY:',
+        '- Empty glass bottle -> Blue recycling (glass shatters in compost and contaminates soil; infinitively recyclable in blue).',
+        '- Greasy pizza box -> Green compost (food oil ruins recycled paper pulp, while soiled board composts cleanly).',
+        '- Clean flattened cardboard -> Blue recycling; Empty aluminum can -> Blue recycling; Food scraps & coffee grounds -> Green compost.',
+        '- Standard plastic-lined paper coffee cup -> Black landfill trash (inner plastic liner prevents composting/pulping; only BPI-certified compostable goes in green).',
+        '- Loose plastic bag / soiled film -> Black landfill trash (NEVER loose in blue recycling; bags jam Recology SF optical/star-screen sorters).',
+        '- Non-San-Francisco sites or batteries/hazmat -> abstain clearly on municipal bins and never guess city rules.',
+        '- SF Audit thresholds: >10% recycling or >5% compost triggers 24 months mandatory Zero Waste Facilitator and up to $1,000/day in fines.',
+        `User context: ${session.user.display_name} (role=${session.role}). Screen=${activeTabRef.current}. ${siteSummaryText}`,
+        visionLine,
+        pulseLine,
         `User question: ${clean}`,
-        'Reply concisely in 1-3 factual sentences in the user language:',
-      ].join('\n');
+        'Reply concisely in 1-3 factual sentences in the same language as the user:',
+      ]
+        .filter(Boolean)
+        .join('\n');
 
       const llmRes = await apiClient.invokeAskLlm(groundedPrompt, {
         locale,
@@ -504,10 +709,42 @@ export function AskSmartBinPanel({
     getRecentHistory: () =>
       entriesRef.current.slice(-6).map((e) => ({ role: e.role, text: e.text })),
     getCameraVision: () => latestVisionRef.current,
+    prepareFreshCameraVision: () =>
+      cameraLiveActiveRef.current && captureLiveFrameRef.current
+        ? captureLiveFrameRef.current()
+        : Promise.resolve(latestVisionRef.current),
     getDetectedLocation: () => detectedLocationRef.current,
+    getCameraLiveActive: () => cameraLiveActiveRef.current,
+    getUploadedPhotoName: () => uploadedPhotoNameRef.current,
+    getActiveTab: () => activeTabRef.current,
     createWebRtcSession: (params) => apiClient.createLiveVoiceSession(params),
     endWebRtcSession: (sessionId) => apiClient.endLiveVoiceSession(sessionId),
     synthesizeSpeech: (text, loc) => apiClient.synthesizeAskSpeech(text, loc),
+    onWebRtcReady: ({ vision, isContextRefresh }) => {
+      if (isContextRefresh) return;
+      const speechLocale = inferPreferredSpeechLocale(entriesRef.current, locale);
+      if (vision) {
+        lastVisionAnalyzedAtRef.current = vision.analyzed_at;
+        lastSpokenVisionSigRef.current = `${vision.detected_item}|${vision.visible_bin_stream}|${vision.recommended_bin}|${vision.is_wrong_bin}|${vision.abstained}`;
+      }
+      const greeting = buildProactiveLiveGreeting({
+        vision,
+        cameraLiveActive: cameraLiveActiveRef.current,
+        uploadedPhotoName: uploadedPhotoNameRef.current,
+        detectedLocation: detectedLocationRef.current,
+        activeSite,
+        pulseSummary: pulseSummaryRef.current,
+        speechLocale,
+      });
+      appendEntry({
+        id: `live-greeting-${Date.now()}`,
+        role: 'assistant',
+        text: greeting,
+        time: 'LIVE',
+        pathLabel: 'SmartBin Live · Camera & Rules Ready',
+      });
+      void speakProactiveRef.current(greeting, speechLocale);
+    },
     onFinalTranscript: handleUserQuery,
     onUserLiveTranscript: (text) => {
       applyLiveNavigationEffects(text);
@@ -523,22 +760,45 @@ export function AskSmartBinPanel({
       upsertStreamEntry(`live-${responseId}`, 'assistant', fullText, true),
   });
 
+  speakProactiveRef.current = live.speakProactiveUpdate;
+
   useEffect(() => {
     if (!latestVision || latestVision.analyzed_at === lastVisionAnalyzedAtRef.current) return;
     lastVisionAnalyzedAtRef.current = latestVision.analyzed_at;
+    const sig = `${latestVision.detected_item}|${latestVision.visible_bin_stream}|${latestVision.recommended_bin}|${latestVision.is_wrong_bin}|${latestVision.abstained}`;
+    const changedSemantically = sig !== lastSpokenVisionSigRef.current;
+    const explicitScan = pendingExplicitScanRef.current;
+    pendingExplicitScanRef.current = false;
+
     if (live.active && live.transport === 'webrtc') {
+      if (!changedSemantically && !explicitScan) {
+        return;
+      }
+      lastSpokenVisionSigRef.current = sig;
+      const speechLocale = inferPreferredSpeechLocale(entriesRef.current, locale);
+      const summaryLine =
+        speechLocale === 'es'
+          ? latestVision.abstained
+            ? `Cámara detecta ${latestVision.detected_item}. ${latestVision.action_instruction}`
+            : latestVision.is_wrong_bin
+              ? `¡Cuidado! Veo ${latestVision.detected_item} en ${latestVision.visible_bin_stream}. Cámbialo a ${latestVision.recommended_bin} y dime "ya lo moví" para ganar 35 XP.`
+              : `Cámara detecta ${latestVision.detected_item} — va en ${latestVision.recommended_bin}. ${latestVision.action_instruction}`
+          : latestVision.spoken_feedback ||
+            `Camera sees ${latestVision.detected_item} — ${latestVision.action_instruction}`;
+
       appendEntry({
         id: `vision-${Date.now()}`,
         role: 'assistant',
-        text: `Camera sees: ${latestVision.detected_item} (${latestVision.visible_bin_stream} bin) -> ${latestVision.action_instruction}`,
+        text: summaryLine,
         time: 'CAMERA',
         pathLabel: 'AI Vision + LIVE Bridge',
         sourceUrl: latestVision.source_url ?? undefined,
         sourceLabel: latestVision.source_label ?? undefined,
       });
-      live.restartLiveWithFreshContext();
+      void live.speakProactiveUpdate(summaryLine, speechLocale);
+      live.restartLiveWithFreshContext(true);
     }
-  }, [latestVision, live]);
+  }, [latestVision, live, locale]);
 
   useEffect(() => {
     onLivePhaseChange?.(live.phase);
@@ -724,9 +984,20 @@ export function AskSmartBinPanel({
         data-testid="ask-smartbin-panel"
       >
         <div className="vw-ask-head">
-          <div className="vw-row">
-            <MessageSquare size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <div>
+          <div className="vw-row" style={{ gap: 8, minWidth: 0 }}>
+            <button
+              type="button"
+              className="sb-nav-back-btn"
+              onClick={() => (onGoBack ? onGoBack() : onClose())}
+              aria-label="Back to screen"
+              title="Back to previous screen"
+              data-testid="ask-back-btn"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+            <MessageSquare size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
+            <div style={{ minWidth: 0 }}>
               <div className="vw-pane-title">Ask SmartBin</div>
               <div className="vw-ask-sub">
                 ChatGPT Live Voice (WebRTC) + SF City Rules
@@ -734,6 +1005,18 @@ export function AskSmartBinPanel({
             </div>
           </div>
           <div className="vw-row" style={{ gap: 6 }}>
+            {onGoHome && (
+              <button
+                type="button"
+                className="sb-nav-home-btn"
+                onClick={onGoHome}
+                aria-label="Main menu"
+                title="Return to Main Screen"
+                data-testid="ask-home-btn"
+              >
+                <Home size={14} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className={`vw-live-toggle ${live.active ? 'is-active' : ''}`}
@@ -850,11 +1133,18 @@ export function AskSmartBinPanel({
             )}
 
             <div className="vw-live-controls">
-              {cameraLiveActive && onRequestCameraScan && (
+              {cameraLiveActive && (
                 <button
                   type="button"
                   className="vw-btn vw-btn-xs vw-btn-primary"
-                  onClick={onRequestCameraScan}
+                  onClick={() => {
+                    pendingExplicitScanRef.current = true;
+                    if (captureLiveFrameNow) {
+                      void captureLiveFrameNow();
+                    } else {
+                      onRequestCameraScan?.();
+                    }
+                  }}
                   data-testid="ask-live-scan-camera-btn"
                 >
                   Show Camera to LIVE

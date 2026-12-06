@@ -7,8 +7,11 @@ import { AskSmartBinPanel, evaluateSmartBinChatQuery } from '../src/components/A
 import { BottomActionBar } from '../src/components/BottomActionBar';
 import { LoginView } from '../src/components/LoginView';
 import { SidebarNav } from '../src/components/SidebarNav';
+import { SortingVerdictSignal } from '../src/components/SortingVerdictSignal';
 import { TopBar } from '../src/components/TopBar';
+import type { PulseSummaryResponse } from '../src/utils/gamification';
 import { SmartBinCaptureView } from '../src/views/SmartBinCaptureView';
+import { SmartBinPulseView } from '../src/views/SmartBinPulseView';
 import { SupervisorEvidenceView } from '../src/views/SupervisorEvidenceView';
 
 const ORG_ID = '10000000-0000-4000-8000-000000000101';
@@ -279,6 +282,7 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
       })
     );
     expect(sidebarHtml).toContain('SmartBin');
+    expect(sidebarHtml).toContain('sidebar-brand-home-btn');
     expect(sidebarHtml).toContain('Sort &amp; Capture');
     expect(sidebarHtml).toContain('Supervisor Review');
     expect(sidebarHtml).not.toContain('On-device queue');
@@ -288,8 +292,12 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
     const topHtml = renderToStaticMarkup(
       createElement(TopBar, {
         session: ADMIN_SESSION,
-        activeTab: 'capture',
+        activeTab: 'pulse',
         onSelectTab: () => {},
+        canGoBack: true,
+        isHome: false,
+        onGoBack: () => {},
+        onGoHome: () => {},
         sites: [SF_SITE],
         selectedSiteId: SF_SITE_ID,
         onRequestSiteChange: () => {},
@@ -318,6 +326,106 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
         browserOnline: true,
         pendingQueueCount: 0,
         openTaskCount: 2,
+        pulseSummary: {
+          profile: {
+            id: 'p1',
+            org_id: ORG_ID,
+            user_id: USER_ID,
+            display_name: 'SmartBin Admin',
+            xp_total: 90,
+            level: 2,
+            level_title: 'Sort Scout',
+            next_level_xp: 150,
+            level_progress_pct: 33,
+            eco_coins_balance: 70,
+            eco_coins_lifetime: 70,
+            current_streak_days: 4,
+            best_streak_days: 4,
+            last_clean_civil_date: '2026-12-05',
+            streak_shields_count: 1,
+            double_xp_until_utc: null,
+            active_skin_id: 'skin_calm_alabaster',
+            active_mascot_id: 'mascot_classic',
+            active_frame_id: null,
+            active_title_id: null,
+            unlocked_item_ids: ['skin_calm_alabaster', 'mascot_classic'],
+            earned_badge_ids: [],
+            mistakes_prevented_count: 1,
+            clean_sorts_count: 2,
+            clean_photos_count: 0,
+            actions_closed_count: 0,
+            weekly_xp: 90,
+            weekly_iso_week: '2026-W49',
+            expected_version: 1,
+            created_at: '2026-12-05T18:00:00Z',
+            updated_at: '2026-12-05T18:00:00Z',
+          },
+          site_id: SF_SITE_ID,
+          site_name: SF_SITE.name,
+          is_san_francisco: true,
+          site_health: {
+            calibrated: true,
+            score: 92,
+            accuracy_score: 100,
+            consistency_score: 80,
+            resolution_score: 100,
+            observations_count: 1,
+            clean_observations_count: 1,
+            contaminated_observations_count: 0,
+            open_corrective_actions: 0,
+            verified_closures_count: 1,
+            mistakes_prevented_count: 1,
+          },
+          roi_summary: {
+            status: 'audit_safe',
+            recycling_contam_pct: 0,
+            recycling_limit_pct: 10,
+            compost_contam_pct: 0,
+            compost_limit_pct: 5,
+            fine_exposure_daily_usd: 1000,
+            zwf_mandate_months: 24,
+            headline: 'SF Audit Safe · Zero Contamination Exposure',
+            detail: 'Below SF limit.',
+          },
+          daily_quest: {
+            quest_id: 'dq-1',
+            title: 'Daily Clean Sort Mission',
+            description: 'Verify 2 clean sorts.',
+            progress: 1,
+            target: 2,
+            completed: false,
+            claimed: false,
+            reward_xp: 40,
+            reward_coins: 30,
+            civil_date: '2026-12-05',
+          },
+          block_quest: {
+            quest_id: 'bq-1',
+            title: 'SoMa · 450 Howard St Collective Goal',
+            description: '50 clean sorts.',
+            progress: 40,
+            target: 50,
+            completed: false,
+            claimed: false,
+            reward_xp: 50,
+            reward_coins: 40,
+            iso_week: '2026-W49',
+            block_label: 'SoMa · 450 Howard St',
+          },
+          leaderboard: {
+            block_label: 'SoMa · 450 Howard St',
+            iso_week: '2026-W49',
+            tier_name: 'Neighborhood Steward Tier',
+            user_rank: 2,
+            percentile_top: 40,
+            injunctive_norm_message: 'Top 40% on SoMa · 450 Howard St',
+            block_entries: [],
+            team_entries: [],
+          },
+          badges: [],
+          shop_catalog: [],
+          recent_events: [],
+        } satisfies PulseSummaryResponse,
         demoPresenterEnabled: true,
         demoPersona: 'worker',
         onSelectDemoPersona: () => {},
@@ -329,8 +437,11 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
       })
     );
     expect(topHtml).toContain('auto-location-pill');
+    expect(topHtml).toContain('topbar-back-btn');
+    expect(topHtml).toContain('topbar-home-btn');
     expect(topHtml).toContain('GPS');
     expect(topHtml).not.toContain('global-site-select');
+    expect(topHtml).toContain('topbar-pulse-pill');
     expect(topHtml).toContain('strip-live-btn');
     expect(topHtml).toContain('open-ask-panel-btn');
     expect(topHtml).toContain('SF Rules');
@@ -345,7 +456,130 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
       })
     );
     expect(navHtml).toContain('Sort &amp; Capture');
+    expect(navHtml).toContain('Pulse');
     expect(navHtml).toContain('Supervisor Review');
+
+    const pulseHtml = renderToStaticMarkup(
+      createElement(SmartBinPulseView, {
+        session: ADMIN_SESSION,
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        summary: {
+          profile: {
+            id: 'p1',
+            org_id: ORG_ID,
+            user_id: USER_ID,
+            display_name: 'SmartBin Admin',
+            xp_total: 90,
+            level: 2,
+            level_title: 'Sort Scout',
+            next_level_xp: 150,
+            level_progress_pct: 33,
+            eco_coins_balance: 70,
+            eco_coins_lifetime: 70,
+            current_streak_days: 4,
+            best_streak_days: 4,
+            last_clean_civil_date: '2026-12-05',
+            streak_shields_count: 1,
+            double_xp_until_utc: null,
+            active_skin_id: 'skin_calm_alabaster',
+            active_mascot_id: 'mascot_classic',
+            active_frame_id: null,
+            active_title_id: null,
+            unlocked_item_ids: ['skin_calm_alabaster', 'mascot_classic'],
+            earned_badge_ids: [],
+            mistakes_prevented_count: 1,
+            clean_sorts_count: 2,
+            clean_photos_count: 0,
+            actions_closed_count: 0,
+            weekly_xp: 90,
+            weekly_iso_week: '2026-W49',
+            expected_version: 1,
+            created_at: '2026-12-05T18:00:00Z',
+            updated_at: '2026-12-05T18:00:00Z',
+          },
+          site_id: SF_SITE_ID,
+          site_name: SF_SITE.name,
+          is_san_francisco: true,
+          site_health: {
+            calibrated: true,
+            score: 92,
+            accuracy_score: 100,
+            consistency_score: 80,
+            resolution_score: 100,
+            observations_count: 1,
+            clean_observations_count: 1,
+            contaminated_observations_count: 0,
+            open_corrective_actions: 0,
+            verified_closures_count: 1,
+            mistakes_prevented_count: 1,
+          },
+          roi_summary: {
+            status: 'audit_safe',
+            recycling_contam_pct: 0,
+            recycling_limit_pct: 10,
+            compost_contam_pct: 0,
+            compost_limit_pct: 5,
+            fine_exposure_daily_usd: 1000,
+            zwf_mandate_months: 24,
+            headline: 'SF Audit Safe · Zero Contamination Exposure',
+            detail: 'Below SF limit.',
+          },
+          daily_quest: {
+            quest_id: 'dq-1',
+            title: 'Daily Clean Sort Mission',
+            description: 'Verify 2 clean sorts.',
+            progress: 1,
+            target: 2,
+            completed: false,
+            claimed: false,
+            reward_xp: 40,
+            reward_coins: 30,
+            civil_date: '2026-12-05',
+          },
+          block_quest: {
+            quest_id: 'bq-1',
+            title: 'SoMa · 450 Howard St Collective Goal',
+            description: '50 clean sorts.',
+            progress: 40,
+            target: 50,
+            completed: false,
+            claimed: false,
+            reward_xp: 50,
+            reward_coins: 40,
+            iso_week: '2026-W49',
+            block_label: 'SoMa · 450 Howard St',
+          },
+          leaderboard: {
+            block_label: 'SoMa · 450 Howard St',
+            iso_week: '2026-W49',
+            tier_name: 'Neighborhood Steward Tier',
+            user_rank: 2,
+            percentile_top: 40,
+            injunctive_norm_message: 'Top 40% on SoMa · 450 Howard St',
+            block_entries: [],
+            team_entries: [],
+          },
+          badges: [],
+          shop_catalog: [],
+          recent_events: [],
+        },
+        loading: false,
+        error: null,
+        onRefresh: () => {},
+        onClaimDailyQuest: () => {},
+        onClaimBlockQuest: () => {},
+        onPurchaseItem: () => {},
+        onEquipCosmetic: () => {},
+        onNavigateTab: () => {},
+      })
+    );
+    expect(pulseHtml).toContain('SmartBin Pulse &amp; Rewards');
+    expect(pulseHtml).toContain('pulse-back-btn');
+    expect(pulseHtml).toContain('pulse-home-btn');
+    expect(pulseHtml).toContain('bin-health-ring');
+    expect(pulseHtml).toContain('SF Audit Safe');
+    expect(pulseHtml).toContain('70 EcoCoins');
 
     const loginHtml = renderToStaticMarkup(
       createElement(LoginView, {
@@ -383,6 +617,7 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
       })
     );
     expect(panelHtml).toContain('Ask SmartBin');
+    expect(panelHtml).toContain('ask-back-btn');
     expect(panelHtml).toContain('ChatGPT Live Voice (WebRTC) + SF City Rules');
     expect(panelHtml).toContain('ask-live-toggle-btn');
     expect(panelHtml).toContain('ask-input');
@@ -412,5 +647,159 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
     });
     expect(navReview.handled).toBe(true);
     expect(navReview.navigateTab).toBe('review');
+
+    const navBack = evaluateSmartBinChatQuery({
+      query: 'Go back',
+      sites: [SF_SITE, oakSite],
+      selectedSiteId: SF_SITE_ID,
+    });
+    expect(navBack.handled).toBe(true);
+    expect(navBack.navigateAction).toBe('back');
+
+    const navHome = evaluateSmartBinChatQuery({
+      query: 'Go to main menu',
+      sites: [SF_SITE, oakSite],
+      selectedSiteId: SF_SITE_ID,
+    });
+    expect(navHome.handled).toBe(true);
+    expect(navHome.navigateAction).toBe('home');
+  });
+
+  it('renders Traffic Light RED $1,000/day fine alert on wrong bin and GREEN OK hand on correct sort', () => {
+    const redHtml = renderToStaticMarkup(
+      createElement(SortingVerdictSignal, {
+        state: 'danger',
+        locale: 'en',
+        itemLabel: 'Greasy pizza box',
+        wrongBinStream: 'recycling',
+        recommendedBin: 'compost',
+        testIdPrefix: 'test-red',
+        onConfirmAction: () => {},
+      })
+    );
+    expect(redHtml).toContain('data-active-light="red"');
+    expect(redHtml).toContain('UP TO $1,000/DAY');
+    expect(redHtml).toContain('$30,000/mo');
+    expect(redHtml).toContain('&gt;10% limit');
+    expect(redHtml).toContain('24 mos ZWF');
+    expect(redHtml).toContain('Dodge $1,000/day fine');
+
+    const greenHtml = renderToStaticMarkup(
+      createElement(SortingVerdictSignal, {
+        state: 'safe',
+        rescued: true,
+        locale: 'en',
+        itemLabel: 'Greasy pizza box',
+        recommendedBin: 'compost',
+        testIdPrefix: 'test-green',
+        onConfirmAction: () => {},
+      })
+    );
+    expect(greenHtml).toContain('data-active-light="green"');
+    expect(greenHtml).toContain('test-green-ok-hand-btn');
+    expect(greenHtml).toContain('GREAT JOB!');
+    expect(greenHtml).toContain('$0 Fine Risk');
+    expect(greenHtml).toContain('AWESOME SAVE!');
+
+    const trashRedEsHtml = renderToStaticMarkup(
+      createElement(SortingVerdictSignal, {
+        state: 'danger',
+        locale: 'es',
+        itemLabel: 'Botella de vidrio vacía',
+        wrongBinStream: 'trash',
+        recommendedBin: 'recycling',
+        testIdPrefix: 'test-red-es',
+        onConfirmAction: () => {},
+      })
+    );
+    expect(trashRedEsHtml).toContain('data-active-light="red"');
+    expect(trashRedEsHtml).toContain('¡CUIDADO!');
+    expect(trashRedEsHtml).toContain('UP TO $1,000/DAY');
+    expect(trashRedEsHtml).toContain('&gt;25% limit');
+
+    const safeEsHtml = renderToStaticMarkup(
+      createElement(SortingVerdictSignal, {
+        state: 'safe',
+        locale: 'es',
+        itemLabel: 'Botella de vidrio vacía',
+        recommendedBin: 'recycling',
+        testIdPrefix: 'test-green-es',
+      })
+    );
+    expect(safeEsHtml).toContain('¡MUY BIEN!');
+    expect(safeEsHtml).toContain('$0 Fine Risk');
+
+    // Verify SmartBinCaptureView integrates RED Traffic Light when camera spots wrong bin
+    const captureWrongHtml = renderToStaticMarkup(
+      createElement(SmartBinCaptureView, {
+        session: ADMIN_SESSION,
+        locale: 'en',
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        browserOnline: true,
+        onQueueCountChange: () => {},
+        latestVision: {
+          detected_item: 'Greasy pizza box',
+          matched_sf_rule_id: 'greasy_pizza_box',
+          visible_bin_stream: 'recycling',
+          recommended_bin: 'compost',
+          matched_bin_id: 'BIN-R1',
+          is_wrong_bin: true,
+          confidence: 0.94,
+          fill_band: '25_50',
+          quality_status: 'ok',
+          material_codes: ['COMPOST_FOOD_SCRAPS'],
+          headline: 'Greasy pizza box in recycling -> Move to Green Compost',
+          action_instruction: 'Move to Green Compost.',
+          spoken_feedback: 'STOP! Up to $1,000 a day fine!',
+          source_url: 'https://www.sfenvironment.org/sfrecycles/item/greasy-pizza-boxes',
+          source_label: 'SF Environment',
+          abstained: false,
+          abstain_reason: null,
+          model: 'automatic',
+          analyzed_at: '2026-12-05T23:30:00Z',
+        },
+      })
+    );
+    expect(captureWrongHtml).toContain('camera-verdict-traffic-light');
+    expect(captureWrongHtml).toContain('data-active-light="red"');
+    expect(captureWrongHtml).toContain('UP TO $1,000/DAY');
+    expect(captureWrongHtml).toContain('vision-mistake-prevented-btn');
+
+    // Verify SmartBinCaptureView integrates GREEN Traffic Light + OK Hand when item matches visible bin
+    const captureRightHtml = renderToStaticMarkup(
+      createElement(SmartBinCaptureView, {
+        session: ADMIN_SESSION,
+        locale: 'en',
+        sites: [SF_SITE],
+        selectedSiteId: SF_SITE_ID,
+        browserOnline: true,
+        onQueueCountChange: () => {},
+        latestVision: {
+          detected_item: 'Empty glass bottle',
+          matched_sf_rule_id: 'empty_glass_bottle',
+          visible_bin_stream: 'recycling',
+          recommended_bin: 'recycling',
+          matched_bin_id: 'BIN-R1',
+          is_wrong_bin: false,
+          confidence: 0.96,
+          fill_band: '25_50',
+          quality_status: 'ok',
+          material_codes: ['GLASS_BOTTLE_CLEAN'],
+          headline: 'Empty glass bottle -> Blue Recycling bin',
+          action_instruction: 'Great job!',
+          spoken_feedback: 'Green light! Zero fine risk!',
+          source_url: 'https://www.sfenvironment.org/sfrecycles/item/glass-bottles-empty',
+          source_label: 'SF Environment',
+          abstained: false,
+          abstain_reason: null,
+          model: 'automatic',
+          analyzed_at: '2026-12-05T23:31:00Z',
+        },
+      })
+    );
+    expect(captureRightHtml).toContain('data-active-light="green"');
+    expect(captureRightHtml).toContain('camera-verdict-ok-hand-btn');
+    expect(captureRightHtml).toContain('$0 Fine Risk');
   });
 });

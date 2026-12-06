@@ -80,14 +80,30 @@ import type {
   SupportTicketSummaryDto,
   WatchdogPendingClarification,
 } from '../types/supportTickets';
+import type {
+  ClientRecordableEventType,
+  CosmeticSlot,
+  EquipCosmeticResponse,
+  GamificationAwardDto,
+  PulseSummaryResponse,
+  PurchaseShopItemResponse,
+  RecordGamificationActionResponse,
+} from '@veriwaste/domain';
+import type { SortingItemId } from '../utils/sortGuidance';
 import { createClientUuid } from '../utils/format';
 
 export type {
   ActionVerificationReceipt,
   AssistantActionProposal,
+  CosmeticSlot,
   DemoPresenterStatus,
+  EquipCosmeticResponse,
+  GamificationAwardDto,
   ListSupportTicketsResponse,
   ProposeAssistantActionResponse,
+  PulseSummaryResponse,
+  PurchaseShopItemResponse,
+  RecordGamificationActionResponse,
   SupportTicketCategory,
   SupportTicketDetailResponse,
   SupportTicketDto,
@@ -204,7 +220,7 @@ export interface DetectedLocationContext {
 
 export interface CameraVisionResult {
   detected_item: string;
-  matched_sf_rule_id: 'empty_glass_bottle' | 'greasy_pizza_box' | null;
+  matched_sf_rule_id: SortingItemId | null;
   visible_bin_stream: 'recycling' | 'compost' | 'trash' | 'mixed' | 'none' | 'unclear';
   recommended_bin: 'recycling' | 'compost' | 'trash' | 'abstain';
   matched_bin_id: string | null;
@@ -815,15 +831,19 @@ export const apiClient = {
   confirmEvidence(
     evidenceId: string,
     payload: ConfirmEvidenceRequest
-  ): Promise<ConfirmEvidenceResponse> {
+  ): Promise<ConfirmEvidenceResponse & { gamification_award?: GamificationAwardDto | null }> {
     if (isBase44Mode()) {
-      return invokeBase44<ConfirmEvidenceResponse>(
+      return invokeBase44<
+        ConfirmEvidenceResponse & { gamification_award?: GamificationAwardDto | null }
+      >(
         'vw-evidence',
         { action: 'confirm_evidence', evidence_id: evidenceId, ...payload },
         'Failed to confirm evidence'
       );
     }
-    return requestJson<ConfirmEvidenceResponse>(
+    return requestJson<
+      ConfirmEvidenceResponse & { gamification_award?: GamificationAwardDto | null }
+    >(
       `/api/v1/evidence/${encodeURIComponent(evidenceId)}/confirm`,
       {
         method: 'POST',
@@ -1497,6 +1517,9 @@ export const apiClient = {
     history?: Array<{ role: 'user' | 'assistant'; text: string }>;
     cameraVision?: CameraVisionResult | null;
     detectedLocation?: DetectedLocationContext | null;
+    cameraLiveActive?: boolean;
+    uploadedPhotoName?: string | null;
+    activeTab?: string;
   }): Promise<LiveVoiceSessionResult | null> {
     if (!isBase44Mode()) {
       return null;
@@ -1520,6 +1543,11 @@ export const apiClient = {
           ...(params.history ? { history: params.history } : {}),
           ...(params.cameraVision ? { camera_vision: params.cameraVision } : {}),
           ...(params.detectedLocation ? { detected_location: params.detectedLocation } : {}),
+          ...(params.cameraLiveActive !== undefined
+            ? { camera_live_active: params.cameraLiveActive }
+            : {}),
+          ...(params.uploadedPhotoName ? { uploaded_photo_name: params.uploadedPhotoName } : {}),
+          ...(params.activeTab ? { active_tab: params.activeTab } : {}),
         },
         'Create live voice session failed'
       );
@@ -1558,6 +1586,114 @@ export const apiClient = {
     } catch {
       // Best-effort remote cleanup
     }
+  },
+
+  async getPulseSummary(
+    siteId: string,
+    detectedLocation?: DetectedLocationContext | null
+  ): Promise<PulseSummaryResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<PulseSummaryResponse>(
+      'vw-gamification',
+      {
+        action: 'get_pulse_summary',
+        site_id: siteId,
+        ...(detectedLocation ? { detected_location: detectedLocation } : {}),
+      },
+      'Failed to load SmartBin Pulse summary'
+    );
+  },
+
+  async recordGamificationAction(params: {
+    siteId: string;
+    eventType: ClientRecordableEventType;
+    itemId?: string;
+    sourceRefId?: string;
+    idempotencyKey?: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<RecordGamificationActionResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<RecordGamificationActionResponse>(
+      'vw-gamification',
+      {
+        action: 'record_verified_action',
+        site_id: params.siteId,
+        event_type: params.eventType,
+        idempotency_key: params.idempotencyKey ?? createClientUuid(),
+        ...(params.itemId ? { item_id: params.itemId } : {}),
+        ...(params.sourceRefId ? { source_ref_id: params.sourceRefId } : {}),
+        ...(params.metadata ? { metadata: params.metadata } : {}),
+      },
+      'Failed to record verified sorting reward'
+    );
+  },
+
+  async claimDailyQuest(siteId: string): Promise<RecordGamificationActionResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<RecordGamificationActionResponse>(
+      'vw-gamification',
+      { action: 'claim_daily_quest', site_id: siteId },
+      'Failed to claim daily quest reward'
+    );
+  },
+
+  async claimBlockQuest(siteId: string): Promise<RecordGamificationActionResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<RecordGamificationActionResponse>(
+      'vw-gamification',
+      { action: 'claim_block_quest', site_id: siteId },
+      'Failed to claim block goal bonus'
+    );
+  },
+
+  async purchaseShopItem(params: {
+    itemId: string;
+    expectedVersion: number;
+    idempotencyKey?: string;
+    autoEquip?: boolean;
+  }): Promise<PurchaseShopItemResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Shop requires an active SmartBin connection.');
+    }
+    return invokeBase44<PurchaseShopItemResponse>(
+      'vw-gamification',
+      {
+        action: 'purchase_shop_item',
+        item_id: params.itemId,
+        expected_version: params.expectedVersion,
+        idempotency_key: params.idempotencyKey ?? createClientUuid(),
+        auto_equip: params.autoEquip ?? true,
+      },
+      'Failed to purchase item from SmartBin Shop'
+    );
+  },
+
+  async equipCosmetic(params: {
+    slot: CosmeticSlot;
+    itemId: string | null;
+    expectedVersion: number;
+  }): Promise<EquipCosmeticResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Shop requires an active SmartBin connection.');
+    }
+    return invokeBase44<EquipCosmeticResponse>(
+      'vw-gamification',
+      {
+        action: 'equip_cosmetic',
+        slot: params.slot,
+        item_id: params.itemId,
+        expected_version: params.expectedVersion,
+      },
+      'Failed to equip cosmetic item'
+    );
   },
 
   // Support & Central Operations Tickets

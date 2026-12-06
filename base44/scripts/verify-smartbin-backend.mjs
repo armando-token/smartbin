@@ -34,11 +34,11 @@ runCheck(
       `base44/functions/${fn}/handler.ts`,
     ]),
   ],
-  '2. Deno type-check across all 5 SmartBin functions'
+  '2. Deno type-check across all 6 SmartBin functions'
 );
 
 const fnList = runCheck('npx', ['--no', 'base44', 'functions', 'list'], '3. Deployed Base44 functions');
-for (const fn of ['vw-auth-health', 'vw-uploads', 'vw-evidence', 'vw-rsco-deposits', 'vw-ops-agents']) {
+for (const fn of ['vw-auth-health', 'vw-uploads', 'vw-evidence', 'vw-rsco-deposits', 'vw-ops-agents', 'vw-gamification']) {
   if (!fnList.includes(fn)) {
     throw new Error(`Expected deployed SmartBin function missing: ${fn}`);
   }
@@ -140,14 +140,54 @@ const llmReply = (await base44.functions.invoke('vw-ops-agents', {
 }))?.data;
 assert(typeof llmReply?.text === 'string' && llmReply.text.length > 0, 'vw-ops-agents ask_assistant_llm returned reply');
 
+const validProbeSdp = [
+  'v=0',
+  'o=- 4432513467630469459 2 IN IP4 127.0.0.1',
+  's=-',
+  't=0 0',
+  'a=group:BUNDLE 0 1',
+  'a=msid-semantic: WMS',
+  'm=audio 9 UDP/TLS/RTP/SAVPF 111',
+  'c=IN IP4 0.0.0.0',
+  'a=rtcp:9 IN IP4 0.0.0.0',
+  'a=ice-ufrag:sbpr',
+  'a=ice-pwd:smartbinprobevalidicepassword24',
+  'a=ice-options:trickle',
+  'a=fingerprint:sha-256 00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
+  'a=setup:actpass',
+  'a=mid:0',
+  'a=sendrecv',
+  'a=rtcp-mux',
+  'a=rtpmap:111 opus/48000/2',
+  'a=fmtp:111 minptime=10;useinbandfec=1',
+  'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+  'c=IN IP4 0.0.0.0',
+  'a=ice-ufrag:sbpr',
+  'a=ice-pwd:smartbinprobevalidicepassword24',
+  'a=ice-options:trickle',
+  'a=fingerprint:sha-256 00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF',
+  'a=setup:actpass',
+  'a=mid:1',
+  'a=sctp-port:5000',
+  'a=max-message-size:262144',
+  '',
+].join(String.fromCharCode(13, 10));
+
 const liveProbe = (await base44.functions.invoke('vw-ops-agents', {
   action: 'create_live_voice_session',
-  sdp: 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
+  sdp: validProbeSdp,
   site_id: '10000000-0000-4000-8000-000000000201',
   probe_only: true,
 }))?.data;
 assert(liveProbe?.error !== 'VOICE_MODULE_UNAVAILABLE', 'Base44 voice module must be available in vw-ops-agents');
+assert(liveProbe?.ok === true, 'create_live_voice_session probe must succeed: ' + JSON.stringify(liveProbe));
 console.log('LIVE_VOICE_PROBE:', JSON.stringify(liveProbe));
+
+const pulseSummary = (await base44.functions.invoke('vw-gamification', {
+  action: 'get_pulse_summary',
+  site_id: '10000000-0000-4000-8000-000000000201',
+}))?.data;
+assert(pulseSummary?.profile?.id && Array.isArray(pulseSummary?.shop_catalog), 'vw-gamification get_pulse_summary ok');
 
 console.log('ALL SMARTBIN LIVE BACKEND CHECKS PASSED.');
 `;

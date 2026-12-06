@@ -1,16 +1,19 @@
 import type { FillBand, Site, WasteStream } from '@veriwaste/contracts';
+import type { SortingItemId } from './sortGuidance';
 
 export interface LiveAutoFillCommand {
   readonly nonce: number;
   readonly sourceText: string;
-  readonly selectedItemId?: 'empty_glass_bottle' | 'greasy_pizza_box' | 'other_unclear';
+  readonly selectedItemId?: SortingItemId | 'other_unclear';
   readonly intendedStream?: WasteStream;
   readonly binId?: string;
   readonly binStream?: WasteStream;
   readonly fillBand?: FillBand;
   readonly materialCodes?: string[];
+  readonly triggerStartCamera?: boolean;
   readonly triggerScanCamera?: boolean;
   readonly triggerConfirmSave?: boolean;
+  readonly triggerMovedToRightBin?: boolean;
 }
 
 function normalizeText(raw: string): string {
@@ -22,7 +25,7 @@ function normalizeText(raw: string): string {
 }
 
 /**
- * Extracts structured capture form values and camera/save actions from
+ * Extracts structured capture form values and camera/save/move actions from
  * real-time English or Spanish spoken utterances in ChatGPT LIVE.
  */
 export function extractLiveCaptureAutoFill(
@@ -33,13 +36,23 @@ export function extractLiveCaptureAutoFill(
   if (!clean) return null;
   const norm = normalizeText(clean);
 
+  const triggerStartCamera =
+    /\b((start|open|turn\s+on|activate|enable)\s+(the\s+)?(live\s+)?camera|(abre|prende|activa|enciende|inicia)\s+(la\s+)?camara)\b/.test(
+      norm
+    );
+
   const triggerScanCamera =
-    /\b(scan(\s+the)?\s*(camera|bin|this|it|frame)?|what\s+do\s+you\s+see|look\s+at\s+(the\s+)?(camera|this|bin)|escanea(\s+la)?\s*(camara|tacho)?|mira\s+(la\s+)?(camara|foto)|que\s+ves|analiza\s+(la\s+)?(foto|camara|imagen))\b/.test(
+    /\b(scan(\s+the)?\s*(camera|bin|this|it|frame)?|what\s+(do\s+you\s+see|is\s+this|bin\s+is\s+this)|where\s+does\s+(this|it)\s+go|which\s+bin|check\s+(this|the\s+camera)|look\s+at\s+(the\s+)?(camera|this|bin)|escanea(\s+la)?\s*(camara|tacho)?|mira\s+(la\s+)?(camara|foto|esto)|que\s+(ves|es\s+esto|tengo)|donde\s+(va|tiro|boto|pongo)\s+(esto|eso)|en\s+que\s+(tacho|contenedor|basurero)|esto\s+se\s+recicla|analiza\s+(la\s+)?(foto|camara|imagen))\b/.test(
       norm
     );
 
   const triggerConfirmSave =
     /\b(save\s+(this\s+)?(evidence|capture|observation|it)|confirm\s+(and\s+)?save|submit\s+evidence|guarda\s+(la\s+)?(evidencia|captura|foto)|confirma\s+(y\s+guarda|la\s+captura|evidencia)|registralo|guardalo)\b/.test(
+      norm
+    );
+
+  const triggerMovedToRightBin =
+    /\b(i\s+moved\s+it|moved\s+(it\s+)?to\s+(the\s+)?(right|correct|recommended)\s+bin|already\s+moved|ya\s+lo\s+movi|lo\s+movi|lo\s+cambie|lo\s+puse\s+en\s+el\s+(correcto|indicado))\b/.test(
       norm
     );
 
@@ -70,7 +83,7 @@ export function extractLiveCaptureAutoFill(
     }
   }
 
-  let selectedItemId: 'empty_glass_bottle' | 'greasy_pizza_box' | 'other_unclear' | undefined;
+  let selectedItemId: SortingItemId | 'other_unclear' | undefined;
   const materialCodes: string[] = [];
 
   if (/\b(glass\s*bottle|botella\s*(de\s*)?vidrio|empty\s*glass|vidrio|glass)\b/.test(norm)) {
@@ -86,18 +99,26 @@ export function extractLiveCaptureAutoFill(
     materialCodes.push('COMPOST_FOOD_SCRAPS');
   }
   if (/\b(cardboard|carton|corrugated)\b/.test(norm)) {
+    if (!selectedItemId) selectedItemId = 'clean_cardboard';
     materialCodes.push('CARDBOARD_CLEAN');
   }
-  if (/\b(food\s*scraps|restos\s*(de\s*)?comida|compostabl\w*)\b/.test(norm)) {
+  if (/\b(food\s*scraps|coffee\s*grounds|restos\s*(de\s*)?comida|compostabl\w*)\b/.test(norm)) {
+    if (!selectedItemId) selectedItemId = 'food_scraps';
     materialCodes.push('COMPOST_FOOD_SCRAPS');
   }
   if (/\b(aluminum|aluminium|metal\s*can|lata|latas|soda\s*can)\b/.test(norm)) {
+    if (!selectedItemId) selectedItemId = 'aluminum_can';
     materialCodes.push('METAL_ALUMINUM_STEEL');
+  }
+  if (/\b(coffee\s*cup|vaso\s*(de\s*)?cafe|paper\s*cup)\b/.test(norm)) {
+    if (!selectedItemId) selectedItemId = 'lined_coffee_cup';
+    materialCodes.push('TRASH_RESIDUAL');
   }
   if (/\b(plastic\s*bottle|botella\s*(de\s*)?plastico|rigid\s*plastic|envase\s*plastico)\b/.test(norm)) {
     materialCodes.push('PLASTIC_RIGID_RECYCLING');
   }
   if (/\b(plastic\s*(bag|film|wrap)|bolsa\s*(de\s*)?plastico|tanglers?|film)\b/.test(norm)) {
+    if (!selectedItemId) selectedItemId = 'dirty_plastic_film';
     materialCodes.push('PLASTIC_FILM_TANGLE');
   }
   if (/\b(battery|batteries|bateria|e-waste|electronico)\b/.test(norm)) {
@@ -119,8 +140,10 @@ export function extractLiveCaptureAutoFill(
 
   const dedupedCodes = Array.from(new Set(materialCodes));
   const hasAny =
+    triggerStartCamera ||
     triggerScanCamera ||
     triggerConfirmSave ||
+    triggerMovedToRightBin ||
     Boolean(selectedItemId) ||
     Boolean(intendedStream) ||
     Boolean(matchedBinId) ||
@@ -138,7 +161,9 @@ export function extractLiveCaptureAutoFill(
     ...(binStream ? { binStream } : {}),
     ...(fillBand ? { fillBand } : {}),
     ...(dedupedCodes.length > 0 ? { materialCodes: dedupedCodes } : {}),
+    ...(triggerStartCamera ? { triggerStartCamera: true } : {}),
     ...(triggerScanCamera ? { triggerScanCamera: true } : {}),
     ...(triggerConfirmSave ? { triggerConfirmSave: true } : {}),
+    ...(triggerMovedToRightBin ? { triggerMovedToRightBin: true } : {}),
   };
 }

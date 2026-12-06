@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Camera,
   ClipboardCheck,
+  Flame,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -16,6 +17,7 @@ interface SidebarNavProps {
   readonly session: AuthMeResponse;
   readonly activeTab: PrimaryTabId;
   readonly onSelectTab: (tab: PrimaryTabId) => void;
+  readonly onGoHome?: () => void;
   readonly theme: UiTheme;
   readonly onToggleTheme: () => void;
   readonly healthReady: HealthReadyResponse | null;
@@ -23,6 +25,8 @@ interface SidebarNavProps {
   readonly browserOnline: boolean;
   readonly pendingQueueCount: number;
   readonly openTaskCount?: number | null;
+  readonly pulseStreakDays?: number;
+  readonly pulseQuestReady?: boolean;
   readonly demoPresenterEnabled?: boolean;
   readonly demoPersona?: DemoPersonaMode | null;
   readonly onSelectDemoPersona?: (persona: DemoPersonaMode) => void;
@@ -33,6 +37,7 @@ export function SidebarNav({
   session,
   activeTab,
   onSelectTab,
+  onGoHome,
   theme,
   onToggleTheme,
   healthReady,
@@ -40,6 +45,8 @@ export function SidebarNav({
   browserOnline,
   pendingQueueCount,
   openTaskCount = 0,
+  pulseStreakDays = 0,
+  pulseQuestReady = false,
   demoPresenterEnabled = false,
   demoPersona = null,
   onSelectDemoPersona,
@@ -68,7 +75,13 @@ export function SidebarNav({
     >
       <div className="sb-sidebar-head">
         {!collapsed && (
-          <div className="sb-sidebar-brand">
+          <button
+            type="button"
+            className="sb-sidebar-brand sb-sidebar-brand-btn"
+            onClick={() => (onGoHome ? onGoHome() : onSelectTab('capture'))}
+            title="Return to Main Screen"
+            data-testid="sidebar-brand-home-btn"
+          >
             <span className="sb-brand-chip">SB</span>
             <span>SmartBin</span>
             <span
@@ -76,7 +89,7 @@ export function SidebarNav({
               title={`System status: ${healthLabel}`}
               aria-label={`System status: ${healthLabel}`}
             />
-          </div>
+          </button>
         )}
         <button
           type="button"
@@ -109,6 +122,22 @@ export function SidebarNav({
 
         <button
           type="button"
+          className={`sb-sidebar-item${activeTab === 'pulse' ? ' active' : ''}`}
+          onClick={() => onSelectTab('pulse')}
+          title="Pulse & Rewards"
+          data-testid="desktop-tab-pulse"
+        >
+          <Flame size={17} aria-hidden="true" />
+          {!collapsed && <span>Pulse &amp; Rewards</span>}
+          {!collapsed && (pulseQuestReady || pulseStreakDays > 0) && (
+            <span className="sb-nav-badge" data-testid="desktop-pulse-badge">
+              {pulseQuestReady ? 'Claim' : `${pulseStreakDays}d`}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           className={`sb-sidebar-item${activeTab === 'review' ? ' active' : ''}`}
           onClick={() => onSelectTab('review')}
           title="Supervisor Review"
@@ -134,21 +163,23 @@ export function SidebarNav({
           >
             <button
               type="button"
-              className={`sb-demo-pill-btn${demoPersona === 'worker' ? ' active' : ''}`}
+              className={`sb-demo-pill-btn is-worker${demoPersona === 'worker' ? ' active' : ''}`}
               aria-pressed={demoPersona === 'worker'}
               data-testid="demo-persona-worker"
               onClick={() => onSelectDemoPersona('worker')}
             >
-              Worker
+              <Sun size={12} aria-hidden="true" />
+              <span>Worker</span>
             </button>
             <button
               type="button"
-              className={`sb-demo-pill-btn${demoPersona === 'supervisor' ? ' active' : ''}`}
+              className={`sb-demo-pill-btn is-supervisor${demoPersona === 'supervisor' ? ' active' : ''}`}
               aria-pressed={demoPersona === 'supervisor'}
               data-testid="demo-persona-supervisor"
               onClick={() => onSelectDemoPersona('supervisor')}
             >
-              Supervisor
+              <Moon size={12} aria-hidden="true" />
+              <span>Supervisor</span>
             </button>
           </div>
         )}
