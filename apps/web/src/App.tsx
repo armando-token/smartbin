@@ -1,40 +1,36 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import {
   canCaptureEvidence,
   canViewFinancials,
-  canViewTraces,
-  type AuditListItem,
   type AuthMeResponse,
   type DemoPresenterStatus,
   type HealthReadyResponse,
   type Site,
-  type WatchdogAlertDto,
 } from '@veriwaste/contracts';
-import { apiClient, ApiClientError } from './api/client';
 import {
-  getDestinationById,
-  type AiOversightSubTab,
-  type AssistantAppControllers,
-  type AssistantDestinationId,
-  type AssistantOpenParams,
-  type CasesSubTab,
-  type ComplianceSubTab,
-  type DocumentsSubTab,
-} from './assistant/destinations';
-import { AiStatusStrip, type AiStripStatus } from './components/AiStatusStrip';
+  apiClient,
+  ApiClientError,
+  type CameraVisionResult,
+  type CosmeticSlot,
+  type DetectedLocationContext,
+  type GamificationAwardDto,
+  type PulseSummaryResponse,
+} from './api/client';
 import { unlockLiveAudio } from './assistant/liveAudioPlayer';
 import type { LiveVoicePhase } from './assistant/useLiveVoiceConversation';
-import { AskVeriWastePanel } from './components/AskVeriWastePanel';
-import { BottomActionBar } from './components/BottomActionBar';
 import {
-  IndicatorsStrip,
-  computeSiteTelemetryKpi,
-  resolveTelemetryProfile,
-  type ShellKpiSummary,
-} from './components/IndicatorsStrip';
+  clearPulseCacheOnLogout,
+  loadCachedPulseSummary,
+  saveCachedPulseSummary,
+  type ShopItemDefinition,
+} from './utils/gamification';
+import type { LiveAutoFillCommand } from './utils/liveAutoFill';
+import { AiStatusStrip, type AiStripStatus } from './components/AiStatusStrip';
+import { AskSmartBinPanel } from './components/AskSmartBinPanel';
+import { BottomActionBar } from './components/BottomActionBar';
 import { LoginView } from './components/LoginView';
-import { ActivityDrawer, type ActivityCitation, type ActivityFeedItem } from './components/SlideOverDrawer';
+import { SidebarNav } from './components/SidebarNav';
 import { TopBar, type DemoPersonaMode, type PrimaryTabId } from './components/TopBar';
 import { TRANSLATIONS, type Locale } from './i18n/translations';
 import {
@@ -42,16 +38,11 @@ import {
   loadPendingCaptures,
   setOfflineQueueUserScope,
 } from './utils/offlineQueue';
+import { useAppSkin } from './utils/skin';
 import { useTheme } from './utils/theme';
-import { AgentsWatchView } from './views/AgentsWatchView';
-import { AuditCockpitView } from './views/AuditCockpitView';
-import { CaptureHubView, type CaptureSubMode } from './views/CaptureHubView';
-import { HomeView } from './views/HomeView';
-import { IntakeUploadView } from './views/IntakeUploadView';
-import { MoreHubView, type MoreSubViewId } from './views/MoreHubView';
-import { RscoLedgerView } from './views/RscoLedgerView';
-import { SupportTicketsView } from './views/SupportTicketsView';
-import { WatchdogCenterView } from './views/WatchdogCenterView';
+import { SmartBinCaptureView } from './views/SmartBinCaptureView';
+import { SmartBinPulseView, type PulseSubTab } from './views/SmartBinPulseView';
+import { SupervisorEvidenceView } from './views/SupervisorEvidenceView';
 
 export interface ShellActionEvent {
   nonce: number;
@@ -59,62 +50,31 @@ export interface ShellActionEvent {
 }
 
 export function App() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, setTheme } = useTheme();
+  const { setSkin } = useAppSkin();
   const [session, setSession] = useState<AuthMeResponse | null>(null);
   const [booting, setBooting] = useState(true);
   const [bootAuthError, setBootAuthError] = useState<string | null>(null);
   const locale: Locale = 'en';
 
-  const [activeTab, setActiveTab] = useState<PrimaryTabId>('home');
-  const [moreSubView, setMoreSubView] = useState<MoreSubViewId>('hub');
-  const [captureInitialMode, setCaptureInitialMode] = useState<CaptureSubMode>('fieldscan');
-
+  const [activeTab, setActiveTab] = useState<PrimaryTabId>('capture');
+  const [pulseSubTab, setPulseSubTab] = useState<PulseSubTab>('overview');
+  const [navHistory, setNavHistory] = useState<Array<{ tab: PrimaryTabId; pulseSubTab: PulseSubTab }>>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState<string>('');
-  const [audits, setAudits] = useState<AuditListItem[]>([]);
-  const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
-  const [caseOpenNonce, setCaseOpenNonce] = useState(0);
-  const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null);
-  const [returnAuditId, setReturnAuditId] = useState<string | null>(null);
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
-  const [ticketsRefreshNonce, setTicketsRefreshNonce] = useState(0);
-  const [ticketSummary, setTicketSummary] = useState<{ openCount: number; unreadCount: number }>({
-    openCount: 0,
-    unreadCount: 0,
-  });
+  const [detectedLocation, setDetectedLocation] = useState<DetectedLocationContext | null>(null);
+  const [locationMode, setLocationMode] = useState<'auto' | 'manual'>('auto');
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [evidenceRefreshNonce, setEvidenceRefreshNonce] = useState(0);
+
   const [demoPresenterStatus, setDemoPresenterStatus] = useState<DemoPresenterStatus | null>(null);
   const [demoPersona, setDemoPersona] = useState<DemoPersonaMode | null>(null);
-  const [watchdogsRefreshNonce, setWatchdogsRefreshNonce] = useState(0);
-  const [watchdogSummary, setWatchdogSummary] = useState<{ activeRules: number; openAlerts: number }>({
-    activeRules: 0,
-    openAlerts: 0,
-  });
-  const [watchdogAlerts, setWatchdogAlerts] = useState<WatchdogAlertDto[]>([]);
   const [siteOpenTaskCount, setSiteOpenTaskCount] = useState<number | null>(null);
-  const [focusSettingsNonce, setFocusSettingsNonce] = useState(0);
-
-  const [docsNavRequest, setDocsNavRequest] = useState<{ tab: DocumentsSubTab; nonce: number } | null>(null);
-  const [captureNavRequest, setCaptureNavRequest] = useState<{ mode: CaptureSubMode; nonce: number } | null>(null);
-  const [casesNavRequest, setCasesNavRequest] = useState<{
-    tab: CasesSubTab;
-    nonce: number;
-    siteId?: string;
-  } | null>(null);
-  const [rscoNavRequest, setRscoNavRequest] = useState<{
-    tab: ComplianceSubTab;
-    nonce: number;
-    dateFilter?: string;
-    highlightTicketIds?: string[];
-  } | null>(null);
-  const [aiNavRequest, setAiNavRequest] = useState<{ tab: AiOversightSubTab; nonce: number } | null>(null);
 
   const [unsavedFlowLabel, setUnsavedFlowLabel] = useState<string | null>(null);
-  const [hasPendingAskProposal, setHasPendingAskProposal] = useState(false);
-  const [clearPendingProposalNonce, setClearPendingProposalNonce] = useState(0);
   const [pendingGuard, setPendingGuard] = useState<{
-    titleEs: string;
     titleEn: string;
-    confirmEs: string;
     confirmEn: string;
     run: () => void;
   } | null>(null);
@@ -125,53 +85,35 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
-
-  const [auditsLoaded, setAuditsLoaded] = useState(false);
-  const [activityOpen, setActivityOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [askAutoLiveNonce, setAskAutoLiveNonce] = useState(0);
   const [livePhase, setLivePhase] = useState<LiveVoicePhase>('off');
-  const [unreadActivityCount, setUnreadActivityCount] = useState(0);
+  const [latestVision, setLatestVision] = useState<CameraVisionResult | null>(null);
+  const [cameraLiveActive, setCameraLiveActive] = useState(false);
+  const [cameraScanRequestNonce, setCameraScanRequestNonce] = useState(0);
+  const [liveAutoFillCommand, setLiveAutoFillCommand] = useState<LiveAutoFillCommand | null>(null);
+  const [pulseSummary, setPulseSummary] = useState<PulseSummaryResponse | null>(null);
+  const [pulseLoading, setPulseLoading] = useState(false);
+  const [pulseError, setPulseError] = useState<string | null>(null);
+  const [pulseBusyActionId, setPulseBusyActionId] = useState<string | null>(null);
+  const [xpToast, setXpToast] = useState<string | null>(null);
+  const xpToastTimerRef = useRef<number | null>(null);
+  const captureLiveFrameRef = useRef<(() => Promise<CameraVisionResult | null>) | null>(null);
+  const startCameraRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [uploadedPhotoMeta, setUploadedPhotoMeta] = useState<{
+    loaded: boolean;
+    fileName: string | null;
+  }>({ loaded: false, fileName: null });
 
   const [aiStatus, setAiStatus] = useState<AiStripStatus>({
     state: 'idle',
-    message: 'VeriWaste OS ready — select a site or review an invoice to get started.',
+    message: 'SmartBin ready — select an item to check San Francisco sorting rules before disposing.',
     stepLabel: 'READY',
   });
-  const [activityLog, setActivityLog] = useState<ActivityFeedItem[]>([
-    {
-      id: 'boot-1',
-      author: 'DETERMINISTIC ENGINE',
-      time: 'NOW',
-      text: 'Integer minor-cent engine, HALF_UP rational rate math, and fail-closed RBAC active.',
-      tone: 'assistant',
-      citations: [
-        { label: 'Cases', view: 'cases' },
-        { label: 'RSCO Compliance', view: 'more', subView: 'compliance' },
-      ],
-    },
-  ]);
 
-  const reportAiStatus = useCallback(
-    (next: AiStripStatus, logCitation?: ActivityCitation[]) => {
-      setAiStatus(next);
-      if (logCitation && logCitation.length > 0) {
-        const entry: ActivityFeedItem = {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          author: next.stepLabel,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          text: next.message,
-          tone: 'assistant',
-          citations: logCitation,
-        };
-        setActivityLog((prev) => [entry, ...prev].slice(0, 30));
-        if (!activityOpen) {
-          setUnreadActivityCount((c) => Math.min(99, c + 1));
-        }
-      }
-    },
-    [activityOpen]
-  );
+  const reportAiStatus = useCallback((next: AiStripStatus) => {
+    setAiStatus(next);
+  }, []);
 
   // Check active session on mount
   useEffect(() => {
@@ -197,7 +139,7 @@ export function App() {
     };
   }, []);
 
-  // Poll /health/ready periodically
+  // Poll health readiness periodically
   useEffect(() => {
     let cancelled = false;
     const checkHealth = async () => {
@@ -233,55 +175,14 @@ export function App() {
     };
   }, []);
 
-  const refreshAuditsSummary = useCallback(async () => {
-    if (!session || !canViewFinancials(session.role)) return;
-    try {
-      const auditsRes = await apiClient.listAudits();
-      setAudits(auditsRes ?? []);
-      setAuditsLoaded(true);
-    } catch {
-      // Non-fatal KPI indicator refresh
-    }
-  }, [session?.org.id, session?.user.id, session?.role]);
-
-  const refreshWatchdogsReadOnly = useCallback(async () => {
-    if (!session) return;
-    try {
-      const res = await apiClient.listWatchdogs();
-      setWatchdogAlerts(res.alerts ?? []);
-      setWatchdogSummary({
-        activeRules: res.summary.active_rules,
-        openAlerts: res.summary.open_alerts,
-      });
-    } catch {
-      // Non-fatal watchdog summary refresh
-    }
-  }, [session?.org.id, session?.user.id, session?.role]);
-
-  const kpiSummary = useMemo<ShellKpiSummary | null>(() => {
-    if (!session || !canViewFinancials(session.role) || !auditsLoaded) return null;
-    return computeSiteTelemetryKpi(audits, selectedSiteId);
-  }, [session, audits, auditsLoaded, selectedSiteId]);
-
-  const activeSiteOpenAlerts = useMemo(() => {
-    if (watchdogAlerts.length === 0) return watchdogSummary.openAlerts;
-    return watchdogAlerts.filter(
-      (alert) => alert.status === 'open' && (!selectedSiteId || alert.site_id === selectedSiteId)
-    ).length;
-  }, [watchdogAlerts, selectedSiteId, watchdogSummary.openAlerts]);
-
-  // Load org-scoped sites and KPI summary after auth
+  // Load org-scoped sites and demo presenter metadata after auth
   useEffect(() => {
     if (!session) {
       setSites([]);
       setSelectedSiteId('');
-      setAudits([]);
-      setAuditsLoaded(false);
       setPendingQueueCount(0);
       setDemoPresenterStatus(null);
       setDemoPersona(null);
-      setWatchdogSummary({ activeRules: 0, openAlerts: 0 });
-      setWatchdogAlerts([]);
       setSiteOpenTaskCount(null);
       return;
     }
@@ -306,27 +207,6 @@ export function App() {
       }
     })();
 
-    if (canViewFinancials(session.role)) {
-      void refreshAuditsSummary();
-    } else {
-      setAudits([]);
-      setAuditsLoaded(false);
-    }
-
-    void apiClient
-      .listSupportTickets()
-      .then((res) => {
-        if (cancelled) return;
-        setTicketSummary({
-          openCount:
-            res.summary.open + res.summary.in_review + res.summary.waiting_on_carrier,
-          unreadCount: res.summary.unread_replies,
-        });
-      })
-      .catch(() => {
-        // Non-fatal ticket summary refresh
-      });
-
     void apiClient
       .getDemoPresenterStatus()
       .then((status) => {
@@ -346,40 +226,87 @@ export function App() {
                 presenter_verified: status.presenter_verified,
               }
         );
-        setDemoPersona(allowed ? (status.default_persona ?? 'worker') : null);
+        const initialPersona: DemoPersonaMode = status.default_persona ?? 'worker';
+        setDemoPersona(allowed ? initialPersona : null);
+        setTheme(
+          allowed
+            ? initialPersona === 'supervisor'
+              ? 'dark'
+              : 'light'
+            : !canCaptureEvidence(session.role)
+              ? 'dark'
+              : 'light'
+        );
       })
       .catch(() => {
         if (!cancelled) {
           setDemoPresenterStatus(null);
           setDemoPersona(null);
+          setTheme(!canCaptureEvidence(session.role) ? 'dark' : 'light');
         }
       });
 
-    void refreshWatchdogsReadOnly();
-
-    const onFocusOrVisible = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      void refreshWatchdogsReadOnly();
-      if (canViewFinancials(session.role)) {
-        void refreshAuditsSummary();
-      }
-      setWatchdogsRefreshNonce((n) => n + 1);
-    };
-    window.addEventListener('focus', onFocusOrVisible);
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onFocusOrVisible);
-    }
-
     return () => {
       cancelled = true;
-      window.removeEventListener('focus', onFocusOrVisible);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onFocusOrVisible);
-      }
     };
-  }, [session?.org.id, session?.user.id, session?.role, refreshAuditsSummary, refreshWatchdogsReadOnly]);
+  }, [session?.org.id, session?.user.id, session?.role]);
 
-  // Load real site-scoped corrective action task count for active site
+  // Auto-detect working location from browser GPS when authorized sites load
+  const detectLocationFromGps = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('GPS geolocation unavailable on this browser.');
+      return;
+    }
+    setLocatingGps(true);
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        void apiClient
+          .resolveLocationContext({ latitude: lat, longitude: lng })
+          .then((loc) => {
+            setDetectedLocation(loc);
+            setLocationMode('auto');
+            setLocationError(null);
+            if (loc.auto_matched_site && loc.nearest_site_id) {
+              setSelectedSiteId((prev) =>
+                unsavedFlowLabel ? prev : loc.nearest_site_id!
+              );
+            }
+          })
+          .catch((err) => {
+            setLocationError(
+              err instanceof Error ? err.message : 'Unable to resolve GPS area.'
+            );
+          })
+          .finally(() => {
+            setLocatingGps(false);
+          });
+      },
+      (err) => {
+        setLocatingGps(false);
+        setLocationError(
+          err?.message || 'Enable location access to auto-detect your area.'
+        );
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 }
+    );
+  }, [unsavedFlowLabel]);
+
+  const gpsAutoInitRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!session || sites.length === 0) {
+      gpsAutoInitRef.current = null;
+      return;
+    }
+    const key = `${session.user.id}:${sites.length}`;
+    if (gpsAutoInitRef.current === key) return;
+    gpsAutoInitRef.current = key;
+    detectLocationFromGps();
+  }, [session?.user.id, sites.length, detectLocationFromGps]);
+
+  // Load site-scoped open corrective actions count
   useEffect(() => {
     if (!session || !selectedSiteId) {
       setSiteOpenTaskCount(null);
@@ -399,85 +326,135 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [session?.org.id, session?.user.id, selectedSiteId]);
+  }, [session?.org.id, session?.user.id, selectedSiteId, evidenceRefreshNonce]);
 
-  // Update contextual AI strip when switching tabs/subviews
+  const activeGpsForPulse = locationMode === 'auto' ? detectedLocation : null;
+  const refreshPulseSummary = useCallback(async () => {
+    if (!session || !selectedSiteId) {
+      setPulseSummary(null);
+      return;
+    }
+    setPulseLoading(true);
+    setPulseError(null);
+    try {
+      const next = await apiClient.getPulseSummary(selectedSiteId, activeGpsForPulse);
+      setPulseSummary(next);
+      setSkin(next.profile.active_skin_id);
+      saveCachedPulseSummary(session.org.id, session.user.id, next);
+    } catch (err) {
+      setPulseError(
+        err instanceof ApiClientError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : 'Unable to load SmartBin Pulse'
+      );
+    } finally {
+      setPulseLoading(false);
+    }
+  }, [
+    session?.org.id,
+    session?.user.id,
+    selectedSiteId,
+    activeGpsForPulse?.is_san_francisco,
+    setSkin,
+  ]);
+
+  useEffect(() => {
+    if (!session || !selectedSiteId) {
+      setPulseSummary(null);
+      return;
+    }
+    const cached = loadCachedPulseSummary(session.org.id, session.user.id, selectedSiteId);
+    if (cached) {
+      setPulseSummary(cached);
+      setSkin(cached.profile.active_skin_id);
+    }
+    void refreshPulseSummary();
+  }, [session?.org.id, session?.user.id, selectedSiteId, evidenceRefreshNonce, refreshPulseSummary, setSkin]);
+
+  const showXpToast = useCallback(
+    (award: GamificationAwardDto | null | undefined, customMessage?: string) => {
+      const parts: string[] = [];
+      if (award) {
+        const totalXp = award.xp_delta + (award.milestone_xp ?? 0);
+        const totalCoins =
+          award.coins_delta + (award.milestone_coins ?? 0) + (award.level_bonus_coins ?? 0);
+        parts.push(`+${totalXp} XP · +${totalCoins} 🪙`);
+        if (award.new_level_up) parts.push(`Lv ${award.new_level} Unlocked!`);
+        if (award.newly_unlocked_badges.length > 0) {
+          parts.push(`+${award.newly_unlocked_badges.length} Badge`);
+        }
+      }
+      const msg = [parts.join(' · '), customMessage].filter(Boolean).join(' — ');
+      if (!msg) return;
+      setXpToast(msg);
+      if (xpToastTimerRef.current !== null) {
+        window.clearTimeout(xpToastTimerRef.current);
+      }
+      xpToastTimerRef.current = window.setTimeout(() => {
+        setXpToast(null);
+        xpToastTimerRef.current = null;
+      }, 3600);
+    },
+    []
+  );
+
+  const demoPresenterEnabled = Boolean(
+    session &&
+      demoPresenterStatus?.enabled &&
+      canCaptureEvidence(session.role) &&
+      canViewFinancials(session.role)
+  );
+  const isSupervisorEnv = Boolean(session && (demoPersona === 'supervisor' || activeTab === 'review'));
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-env', isSupervisorEnv ? 'supervisor' : 'worker');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute(
+        'content',
+        theme === 'dark' ? (isSupervisorEnv ? '#0B1120' : '#141517') : '#F9F9F7'
+      );
+    }
+  }, [isSupervisorEnv, theme]);
+
   useEffect(() => {
     if (!session) return;
-    const isWorker =
-      !canViewFinancials(session.role) || (Boolean(demoPresenterStatus?.enabled) && demoPersona === 'worker');
-    let info = {
-      step: 'HOME',
-      en: isWorker
-        ? 'Check pending site tasks, record field evidence, or review weight alerts.'
-        : 'Monitor site financial recovery, inspect discrepancies, or review a new invoice.',
-    };
-    if (activeTab === 'capture') {
-      info = {
-        step: 'CAPTURE',
-        en: 'Frame container or scale weight — saved on this device until sent.',
-      };
-    } else if (activeTab === 'cases') {
-      info = {
-        step: 'CASES',
-        en: 'Inspect cent-exact differences, open source evidence/PDF, and manage disputes.',
-      };
-    } else if (activeTab === 'more') {
-      if (moreSubView === 'documents') {
-        info = {
-          step: 'DOCUMENTS',
-          en: 'Upload contracts, credit memos or weight tickets and edit contract clauses.',
-        };
-      } else if (moreSubView === 'compliance') {
-        info = {
-          step: 'RSCO & ZWF',
-          en: 'Verify weight-ticket destinations, manage deposit bonds, and export ESG ZIPs.',
-        };
-      } else if (moreSubView === 'ai-oversight') {
-        info = {
-          step: 'AI OVERSIGHT',
-          en: 'Review trace outcomes, replay deterministically, and manage Factory templates.',
-        };
-      } else if (moreSubView === 'tickets') {
-        info = {
-          step: 'SUPPORT TICKETS',
-          en: 'Open support & rectification tickets and track Central Operations replies live.',
-        };
-      } else if (moreSubView === 'watchdog') {
-        info = {
-          step: 'WATCHDOG CENTER',
-          en: 'Inspect daily weight watchdog rules, autonomous alerts, and linked scale tickets.',
-        };
-      } else {
-        info = {
-          step: 'MORE',
-          en: 'Documents & contracts, compliance RSCO, AI oversight, and session settings.',
-        };
-      }
-    }
-    setAiStatus({
-      state: 'idle',
-      message: info.en,
-      stepLabel: info.step,
-    });
-  }, [activeTab, moreSubView, locale, session, demoPresenterStatus?.enabled, demoPersona]);
-
-  const activeUnsavedReason =
-    unsavedFlowLabel ??
-    (hasPendingAskProposal ? 'Pending Ask VeriWaste proposal awaiting confirmation' : null);
+    setAiStatus(
+      activeTab === 'capture'
+        ? {
+            state: 'idle',
+            stepLabel: 'SORT & CAPTURE',
+            message:
+              'Deterministic city-rule guidance works without a photo. Optional photo capture requires human label confirmation.',
+          }
+        : activeTab === 'pulse'
+          ? {
+              state: 'idle',
+              stepLabel: 'PULSE & REWARDS',
+              message:
+                'Track your Oura-style Bin Health Ring, clean streak, SF Block League, and unlockable Calm OS skins.',
+            }
+          : {
+              state: 'idle',
+              stepLabel: 'SUPERVISOR REVIEW',
+              message:
+                'Review site bin observations and verify corrective action closures under authorized site scope.',
+            }
+    );
+  }, [activeTab, session]);
 
   const guardUnsavedAction = useCallback(
-    (
-      meta: { titleEs: string; titleEn: string; confirmEs: string; confirmEn: string },
-      run: () => void
-    ) => {
-      if (activeUnsavedReason) {
+    (meta: { titleEn: string; confirmEn: string }, run: () => void) => {
+      if (unsavedFlowLabel) {
         setPendingGuard({ ...meta, run });
         return;
       }
       run();
     },
-    [activeUnsavedReason]
+    [unsavedFlowLabel]
   );
 
   function confirmPendingGuard(proceed: boolean) {
@@ -485,10 +462,6 @@ export function App() {
     setPendingGuard(null);
     if (proceed && action) {
       setUnsavedFlowLabel(null);
-      if (hasPendingAskProposal) {
-        setClearPendingProposalNonce((n) => n + 1);
-        setHasPendingAskProposal(false);
-      }
       action();
     }
   }
@@ -497,241 +470,316 @@ export function App() {
     if (!session || !demoPresenterStatus?.enabled) return;
     if (!demoPresenterStatus.allowed_personas.includes(nextPersona)) return;
 
-    const allowCap = canCaptureEvidence(session.role);
-    const allowFin = canViewFinancials(session.role);
-    const targetTab: PrimaryTabId =
-      nextPersona === 'worker' && allowCap
-        ? 'capture'
-        : nextPersona === 'supervisor' && allowFin
-          ? 'cases'
-          : 'more';
-
+    const targetTab: PrimaryTabId = nextPersona === 'worker' ? 'capture' : 'review';
     if (demoPersona === nextPersona && activeTab === targetTab) {
       return;
     }
 
     guardUnsavedAction(
       {
-        titleEs: `Cambiar vista Demo · ${nextPersona === 'worker' ? 'Worker' : 'Supervisor'}`,
         titleEn: `Switch Demo View · ${nextPersona === 'worker' ? 'Worker' : 'Supervisor'}`,
-        confirmEs: 'Descartar y cambiar vista',
         confirmEn: 'Discard & Switch View',
       },
       () => {
+        // Visual focus switch + Day (Worker) / Night (Supervisor) full-app theme.
+        pushHistoryEntry(activeTab, pulseSubTab);
         setDemoPersona(nextPersona);
-        setReturnAuditId(null);
-        // Preserve active site when still authorized in session.sites
-        setSelectedSiteId((prev) =>
-          sites.some((s) => s.id === prev) ? prev : sites[0]?.id ?? ''
-        );
-        if (targetTab === 'capture') {
-          setCaptureInitialMode('fieldscan');
-          setCaptureNavRequest((prev) => ({ mode: 'fieldscan', nonce: (prev?.nonce ?? 0) + 1 }));
-        } else if (targetTab === 'cases') {
-          setCaseOpenNonce((n) => n + 1);
-        }
         setActiveTab(targetTab);
+        setTheme(nextPersona === 'supervisor' ? 'dark' : 'light');
       }
     );
   }
 
-  function handleSelectTab(tab: PrimaryTabId) {
-    const perform = () => {
-      if (tab !== 'more') {
-        setActiveTab(tab);
-        return;
+  function pushBrowserHistoryState() {
+    if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
+      try {
+        window.history.pushState({ sbNav: true }, '');
+      } catch {
+        // Ignore restricted history state environments
       }
-      setMoreSubView('hub');
-      setActiveTab('more');
-    };
-    if (tab === activeTab && (tab !== 'more' || moreSubView === 'hub')) {
+    }
+  }
+
+  function pushHistoryEntry(tab: PrimaryTabId, subTab: PulseSubTab) {
+    setNavHistory((prev) => {
+      const top = prev[prev.length - 1];
+      if (top && top.tab === tab && top.pulseSubTab === subTab) {
+        return prev;
+      }
+      return [...prev.slice(-24), { tab, pulseSubTab: subTab }];
+    });
+    pushBrowserHistoryState();
+  }
+
+  function openAskDrawer() {
+    if (!askOpen) {
+      pushBrowserHistoryState();
+      setAskOpen(true);
+    }
+  }
+
+  function handleSelectTab(tab: PrimaryTabId) {
+    if (tab === activeTab) return;
+    guardUnsavedAction(
+      {
+        titleEn: 'Leave Current Screen',
+        confirmEn: 'Discard & Continue',
+      },
+      () => {
+        pushHistoryEntry(activeTab, pulseSubTab);
+        setActiveTab(tab);
+        if (tab === 'pulse') {
+          setPulseSubTab('overview');
+        } else if (tab === 'review') {
+          setTheme('dark');
+          if (demoPresenterEnabled) setDemoPersona('supervisor');
+        } else if (tab === 'capture') {
+          setTheme('light');
+          if (demoPresenterEnabled) setDemoPersona('worker');
+        }
+      }
+    );
+  }
+
+  function handleSelectPulseSubTab(nextSubTab: PulseSubTab) {
+    if (nextSubTab === pulseSubTab) return;
+    pushHistoryEntry('pulse', pulseSubTab);
+    setPulseSubTab(nextSubTab);
+  }
+
+  const handleGoBack = useCallback(() => {
+    if (pendingGuard) {
+      setPendingGuard(null);
+      return;
+    }
+    if (askOpen) {
+      setAskOpen(false);
+      return;
+    }
+    if (navHistory.length > 0) {
+      const target = navHistory[navHistory.length - 1]!;
+      guardUnsavedAction(
+        {
+          titleEn: 'Return to Previous Screen',
+          confirmEn: 'Discard & Go Back',
+        },
+        () => {
+          setNavHistory((prev) => prev.slice(0, -1));
+          setActiveTab(target.tab);
+          setPulseSubTab(target.pulseSubTab);
+          if (target.tab === 'review') {
+            setTheme('dark');
+            if (demoPresenterEnabled) setDemoPersona('supervisor');
+          } else if (target.tab === 'capture') {
+            setTheme('light');
+            if (demoPresenterEnabled) setDemoPersona('worker');
+          }
+        }
+      );
+      return;
+    }
+    if (activeTab === 'pulse' && pulseSubTab !== 'overview') {
+      setPulseSubTab('overview');
+      return;
+    }
+    if (activeTab !== 'capture' || pulseSubTab !== 'overview') {
+      guardUnsavedAction(
+        {
+          titleEn: 'Return to Main Screen',
+          confirmEn: 'Discard & Go Home',
+        },
+        () => {
+          setActiveTab('capture');
+          setPulseSubTab('overview');
+          setTheme('light');
+          if (demoPresenterEnabled) setDemoPersona('worker');
+        }
+      );
+    }
+  }, [activeTab, askOpen, demoPresenterEnabled, guardUnsavedAction, navHistory, pendingGuard, pulseSubTab, setTheme]);
+
+  const handleGoHome = useCallback(() => {
+    setPendingGuard(null);
+    if (activeTab === 'capture' && pulseSubTab === 'overview') {
+      setAskOpen(false);
+      setNavHistory([]);
+      setTheme('light');
+      if (demoPresenterEnabled) setDemoPersona('worker');
       return;
     }
     guardUnsavedAction(
       {
-        titleEs: 'Cambiar de pantalla',
-        titleEn: 'Leave Current Screen',
-        confirmEs: 'Descartar y continuar',
-        confirmEn: 'Discard & Continue',
+        titleEn: 'Return to Main Screen',
+        confirmEn: 'Discard & Go Home',
       },
-      perform
+      () => {
+        setAskOpen(false);
+        setNavHistory([]);
+        setActiveTab('capture');
+        setPulseSubTab('overview');
+        setTheme('light');
+        if (demoPresenterEnabled) setDemoPersona('worker');
+      }
     );
-  }
+  }, [activeTab, demoPresenterEnabled, guardUnsavedAction, pulseSubTab, setTheme]);
+
+  const goBackRef = useRef(handleGoBack);
+  goBackRef.current = handleGoBack;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      goBackRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   function handleRequestSiteChange(nextSiteId: string) {
     if (!nextSiteId || nextSiteId === selectedSiteId) return;
     guardUnsavedAction(
       {
-        titleEs: 'Cambiar de sitio',
         titleEn: 'Switch Site',
-        confirmEs: 'Cambiar de sitio',
         confirmEn: 'Switch Site',
       },
-      () => setSelectedSiteId(nextSiteId)
-    );
-  }
-
-  function openAuditCase(auditId: string, subTab: CasesSubTab = 'lines') {
-    setSelectedAuditId(auditId);
-    setCasesNavRequest((prev) => ({ tab: subTab, nonce: (prev?.nonce ?? 0) + 1 }));
-    setActiveTab('cases');
-  }
-
-  function openTraceFromCase(traceId: string, auditId?: string) {
-    setSelectedTraceId(traceId);
-    setReturnAuditId(auditId ?? selectedAuditId ?? null);
-    setAiNavRequest((prev) => ({ tab: 'traces', nonce: (prev?.nonce ?? 0) + 1 }));
-    setActiveTab('more');
-    setMoreSubView('ai-oversight');
-  }
-
-  function goToMoreSubView(sub: MoreSubViewId) {
-    const normalizedSub: MoreSubViewId = sub === 'settings' ? 'hub' : sub;
-    if (normalizedSub === 'ai-oversight' && session && !canViewTraces(session.role)) {
-      return;
-    }
-    guardUnsavedAction(
-      {
-        titleEs: 'Cambiar de módulo',
-        titleEn: 'Leave Current Form',
-        confirmEs: 'Descartar y abrir módulo',
-        confirmEn: 'Discard & Open Module',
-      },
       () => {
-        setReturnAuditId(null);
-        setActiveTab('more');
-        setMoreSubView(normalizedSub);
-        if (sub === 'settings') {
-          setFocusSettingsNonce((n) => n + 1);
-        }
+        setLocationMode('manual');
+        setSelectedSiteId(nextSiteId);
       }
     );
   }
 
-  const assistantControllers = useMemo<AssistantAppControllers>(
-    () => ({
-      openDocuments: (subTab = 'upload') => {
-        setReturnAuditId(null);
-        setDocsNavRequest((prev) => ({ tab: subTab, nonce: (prev?.nonce ?? 0) + 1 }));
-        setActiveTab('more');
-        setMoreSubView('documents');
-      },
-      openFieldScan: (mode = 'fieldscan') => {
-        setCaptureInitialMode(mode);
-        setCaptureNavRequest((prev) => ({ mode, nonce: (prev?.nonce ?? 0) + 1 }));
-        setActiveTab('capture');
-      },
-      openCases: (params) => {
-        const sub = params?.subTab ?? 'lines';
-        if (params?.auditId) {
-          setSelectedAuditId(params.auditId);
-        }
-        setCasesNavRequest((prev) => ({ tab: sub, nonce: (prev?.nonce ?? 0) + 1 }));
-        setActiveTab('cases');
-      },
-      openCompliance: (subTab = 'overview', options) => {
-        setReturnAuditId(null);
-        if (options?.siteId && sites.some((s) => s.id === options.siteId)) {
-          setSelectedSiteId(options.siteId);
-        }
-        setRscoNavRequest((prev) => ({
-          tab: subTab,
-          nonce: (prev?.nonce ?? 0) + 1,
-          ...(options?.dateFilter ? { dateFilter: options.dateFilter } : {}),
-          ...(options?.highlightTicketIds
-            ? { highlightTicketIds: options.highlightTicketIds }
-            : {}),
-        }));
-        setActiveTab('more');
-        setMoreSubView('compliance');
-      },
-      openWatchdogCenter: (params) => {
-        setReturnAuditId(null);
-        if (params?.siteId && sites.some((s) => s.id === params.siteId)) {
-          setSelectedSiteId(params.siteId);
-        }
-        setWatchdogsRefreshNonce((n) => n + 1);
-        setActiveTab('more');
-        setMoreSubView('watchdog');
-      },
-      openAiOversight: (params) => {
-        if (session && !canViewTraces(session.role)) return;
-        if (params?.traceId) setSelectedTraceId(params.traceId);
-        if (params?.auditId) setReturnAuditId(params.auditId);
-        else setReturnAuditId(null);
-        setAiNavRequest((prev) => ({
-          tab: params?.subTab ?? 'traces',
-          nonce: (prev?.nonce ?? 0) + 1,
-        }));
-        setActiveTab('more');
-        setMoreSubView('ai-oversight');
-      },
-      openSupportTickets: (params) => {
-        setReturnAuditId(null);
-        if (params?.ticketId) setSelectedTicketId(params.ticketId);
-        setTicketsRefreshNonce((n) => n + 1);
-        setActiveTab('more');
-        setMoreSubView('tickets');
-      },
-    }),
-    [session, sites]
-  );
-
-  function handleAssistantNavigate(
-    destinationId: AssistantDestinationId,
-    params?: AssistantOpenParams
-  ) {
-    if (!session) return;
-    const dest = getDestinationById(destinationId);
-    const perm = dest.checkPermission(session, params);
-    if (!perm.allowed) return;
-    guardUnsavedAction(
-      {
-        titleEs: `Cambiar a ${dest.name.es}`,
-        titleEn: `Switch to ${dest.name.en}`,
-        confirmEs: `Descartar y abrir ${dest.name.es}`,
-        confirmEn: `Discard & Open ${dest.name.en}`,
-      },
-      () => {
-        dest.open(assistantControllers, params);
-      }
-    );
+  function handleUseAutoLocation() {
+    setLocationMode('auto');
+    detectLocationFromGps();
   }
 
   async function handleLogout() {
     const prevSession = session;
     if (prevSession) {
       await clearOfflineQueueOnLogout(prevSession.org.id, prevSession.user.id);
+      clearPulseCacheOnLogout(prevSession.org.id, prevSession.user.id);
     } else {
       await clearOfflineQueueOnLogout();
+      clearPulseCacheOnLogout();
     }
     await apiClient.logout();
     setSession(null);
     setBootAuthError(null);
     setSites([]);
-    setAudits([]);
-    setSelectedAuditId(null);
-    setSelectedTraceId(null);
-    setReturnAuditId(null);
-    setAuditsLoaded(false);
-    setActivityOpen(false);
-    setAskOpen(false);
     setPendingGuard(null);
     setUnsavedFlowLabel(null);
-    setHasPendingAskProposal(false);
     setDemoPresenterStatus(null);
     setDemoPersona(null);
-    setWatchdogSummary({ activeRules: 0, openAlerts: 0 });
-    setWatchdogAlerts([]);
     setSiteOpenTaskCount(null);
-    setActiveTab('home');
-    setMoreSubView('hub');
+    setPulseSummary(null);
+    setSkin('skin_calm_alabaster');
+    setNavHistory([]);
+    setPulseSubTab('overview');
+    setActiveTab('capture');
+    setTheme('light');
+  }
+
+  async function handleClaimDailyQuest() {
+    if (!selectedSiteId || pulseBusyActionId) return;
+    setPulseBusyActionId('claim_daily');
+    setPulseError(null);
+    try {
+      const res = await apiClient.claimDailyQuest(selectedSiteId);
+      if (res.award) {
+        showXpToast(res.award, 'Daily Quest claimed!');
+      }
+      await refreshPulseSummary();
+    } catch (err) {
+      setPulseError(
+        err instanceof ApiClientError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : 'Unable to claim daily quest'
+      );
+    } finally {
+      setPulseBusyActionId(null);
+    }
+  }
+
+  async function handleClaimBlockQuest() {
+    if (!selectedSiteId || pulseBusyActionId) return;
+    setPulseBusyActionId('claim_block');
+    setPulseError(null);
+    try {
+      const res = await apiClient.claimBlockQuest(selectedSiteId);
+      if (res.award) {
+        showXpToast(res.award, 'Block Collective Goal claimed!');
+      }
+      await refreshPulseSummary();
+    } catch (err) {
+      setPulseError(
+        err instanceof ApiClientError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : 'Unable to claim block bonus'
+      );
+    } finally {
+      setPulseBusyActionId(null);
+    }
+  }
+
+  async function handlePurchaseShopItem(item: ShopItemDefinition) {
+    if (!pulseSummary || pulseBusyActionId) return;
+    setPulseBusyActionId(item.item_id);
+    setPulseError(null);
+    try {
+      const res = await apiClient.purchaseShopItem({
+        itemId: item.item_id,
+        expectedVersion: pulseSummary.profile.expected_version,
+        autoEquip: true,
+      });
+      setSkin(res.profile.active_skin_id);
+      showXpToast(null, `${res.purchased_item.name} unlocked!`);
+      await refreshPulseSummary();
+    } catch (err) {
+      setPulseError(
+        err instanceof ApiClientError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : 'Purchase failed'
+      );
+    } finally {
+      setPulseBusyActionId(null);
+    }
+  }
+
+  async function handleEquipCosmetic(slot: CosmeticSlot, itemId: string | null) {
+    if (!pulseSummary || pulseBusyActionId) return;
+    setPulseBusyActionId(itemId ?? slot);
+    setPulseError(null);
+    try {
+      const res = await apiClient.equipCosmetic({
+        slot,
+        itemId,
+        expectedVersion: pulseSummary.profile.expected_version,
+      });
+      setSkin(res.profile.active_skin_id);
+      await refreshPulseSummary();
+    } catch (err) {
+      setPulseError(
+        err instanceof ApiClientError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : 'Equip failed'
+      );
+    } finally {
+      setPulseBusyActionId(null);
+    }
   }
 
   if (booting) {
     return (
       <div className="boot-screen">
-        <div>Initializing VeriWaste OS…</div>
+        <div>Initializing SmartBin…</div>
       </div>
     );
   }
@@ -754,561 +802,264 @@ export function App() {
   }
 
   const t = TRANSLATIONS[locale];
-  const allowTraces = canViewTraces(session.role);
-  const demoPresenterEnabled = Boolean(
-    demoPresenterStatus?.enabled &&
-      canCaptureEvidence(session.role) &&
-      canViewFinancials(session.role)
-  );
-  const telemetryProfile = resolveTelemetryProfile(
-    session.role,
-    demoPresenterEnabled,
-    demoPersona
+  const activeGpsLocation = locationMode === 'auto' ? detectedLocation : null;
+  const pulseQuestReady = Boolean(
+    pulseSummary &&
+      ((pulseSummary.daily_quest.completed && !pulseSummary.daily_quest.claimed) ||
+        (pulseSummary.block_quest.completed && !pulseSummary.block_quest.claimed))
   );
 
-  function handleOpenDiscrepancy() {
-    if (!session) return;
-    const role = session.role;
-    guardUnsavedAction(
-      {
-        titleEs: 'Abrir Discrepancias',
-        titleEn: 'Open Discrepancies',
-        confirmEs: 'Descartar y abrir Casos',
-        confirmEn: 'Discard & Open Cases',
-      },
-      () => {
-        if (!canViewFinancials(role)) {
-          setActiveTab('cases');
-          return;
-        }
-        const siteAudits = audits.filter((a) => !selectedSiteId || a.site_id === selectedSiteId);
-        const currentMatches = siteAudits.find(
-          (a) => a.id === selectedAuditId && a.status !== 'closed' && (a.total_delta_minor ?? 0) > 0
-        );
-        const topDiscrepancy = [...siteAudits]
-          .filter((a) => a.status !== 'closed' && (a.total_delta_minor ?? 0) > 0)
-          .sort((a, b) => (b.total_delta_minor ?? 0) - (a.total_delta_minor ?? 0))[0];
-        const target = currentMatches ?? topDiscrepancy ?? siteAudits[0] ?? null;
-        setSelectedAuditId(target?.id ?? null);
-        setCasesNavRequest((prev) => ({
-          tab: 'lines',
-          nonce: (prev?.nonce ?? 0) + 1,
-          siteId: selectedSiteId,
-        }));
-        setActiveTab('cases');
-      }
-    );
-  }
-
-  function handleOpenCredited() {
-    if (!session) return;
-    const role = session.role;
-    guardUnsavedAction(
-      {
-        titleEs: 'Abrir Disputas y Créditos',
-        titleEn: 'Open Disputes & Credits',
-        confirmEs: 'Descartar y abrir Disputas y Créditos',
-        confirmEn: 'Discard & Open Disputes & Credits',
-      },
-      () => {
-        if (!canViewFinancials(role)) {
-          setActiveTab('cases');
-          return;
-        }
-        const siteAudits = audits.filter((a) => !selectedSiteId || a.site_id === selectedSiteId);
-        const currentMatches = siteAudits.find(
-          (a) => a.id === selectedAuditId && (a.buckets?.credited_minor ?? 0) > 0
-        );
-        const topCredited = [...siteAudits]
-          .filter((a) => (a.buckets?.credited_minor ?? 0) > 0)
-          .sort((a, b) => (b.buckets?.credited_minor ?? 0) - (a.buckets?.credited_minor ?? 0))[0];
-        const target = currentMatches ?? topCredited ?? siteAudits[0] ?? null;
-        setSelectedAuditId(target?.id ?? null);
-        setCasesNavRequest((prev) => ({
-          tab: 'disputes',
-          nonce: (prev?.nonce ?? 0) + 1,
-          siteId: selectedSiteId,
-        }));
-        setActiveTab('cases');
-      }
-    );
-  }
-
-  function handleOpenOfflineQueue() {
-    if (!session) return;
-    const role = session.role;
-    guardUnsavedAction(
-      {
-        titleEs: 'Abrir cola local',
-        titleEn: 'Open Offline Queue',
-        confirmEs: 'Descartar y abrir Cola Local',
-        confirmEn: 'Discard & Open Offline Queue',
-      },
-      () => {
-        if (canCaptureEvidence(role)) {
-          assistantControllers.openDocuments('queue');
-        } else {
-          setReturnAuditId(null);
-          setActiveTab('more');
-          setMoreSubView('hub');
-          setFocusSettingsNonce((n) => n + 1);
-        }
-      }
-    );
-  }
-
-  function handleOpenTasks() {
-    guardUnsavedAction(
-      {
-        titleEs: 'Abrir Tareas de Cumplimiento',
-        titleEn: 'Open Compliance Tasks',
-        confirmEs: 'Descartar y abrir Cumplimiento',
-        confirmEn: 'Discard & Open Compliance',
-      },
-      () => {
-        assistantControllers.openCompliance('overview', { siteId: selectedSiteId });
-      }
-    );
-  }
-
-  function handleOpenAlerts() {
-    goToMoreSubView('watchdog');
-  }
-
-  function openWeightsFromShortcut(options?: {
-    siteId?: string;
-    dateFilter?: string;
-    ticketIds?: string[];
-  }) {
-    guardUnsavedAction(
-      {
-        titleEs: 'Abrir Pesajes',
-        titleEn: 'Open Weight Tickets',
-        confirmEs: 'Descartar y abrir Pesajes',
-        confirmEn: 'Discard & Open Weight Tickets',
-      },
-      () => {
-        assistantControllers.openCompliance('tickets', {
-          siteId: options?.siteId ?? selectedSiteId,
-          dateFilter: options?.dateFilter,
-          highlightTicketIds: options?.ticketIds,
-        });
-      }
-    );
-  }
+  const canGoBack = Boolean(
+    pendingGuard ||
+      askOpen ||
+      navHistory.length > 0 ||
+      activeTab !== 'capture' ||
+      pulseSubTab !== 'overview'
+  );
+  const isHome = activeTab === 'capture' && !askOpen;
 
   return (
-    <div className="shell">
-      <TopBar
+    <div className="shell sb-calm-shell">
+      <SidebarNav
         session={session}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        sites={sites}
-        selectedSiteId={selectedSiteId}
-        onRequestSiteChange={handleRequestSiteChange}
-        locale={locale}
+        onGoHome={handleGoHome}
         theme={theme}
         onToggleTheme={toggleTheme}
         healthReady={healthReady}
         healthError={healthError}
         browserOnline={browserOnline}
         pendingQueueCount={pendingQueueCount}
-        unreadActivityCount={unreadActivityCount}
-        openWatchdogAlertCount={watchdogSummary.openAlerts}
-        onOpenActivity={() => {
-          setActivityOpen(true);
-          setUnreadActivityCount(0);
-        }}
-        askOpen={askOpen}
-        livePhase={livePhase}
-        onToggleAsk={() => setAskOpen((prev) => !prev)}
+        openTaskCount={siteOpenTaskCount}
+        pulseStreakDays={pulseSummary?.profile.current_streak_days ?? 0}
+        pulseQuestReady={pulseQuestReady}
         demoPresenterEnabled={demoPresenterEnabled}
         demoPersona={demoPersona}
         onSelectDemoPersona={handleSelectDemoPersona}
+        onLogout={() => void handleLogout()}
       />
 
-      <IndicatorsStrip
-        session={session}
-        locale={locale}
-        sites={sites}
-        selectedSiteId={selectedSiteId}
-        kpiSummary={kpiSummary}
-        healthReady={healthReady}
-        healthError={healthError}
-        browserOnline={browserOnline}
-        pendingQueueCount={pendingQueueCount}
-        profile={telemetryProfile}
-        openTaskCount={siteOpenTaskCount}
-        openAlertCount={activeSiteOpenAlerts}
-        onOpenTools={() => goToMoreSubView('settings')}
-        onJumpToCockpit={() => handleSelectTab('cases')}
-        onJumpToAgents={() => {
-          if (allowTraces) goToMoreSubView('ai-oversight');
-        }}
-        onJumpToCapture={() => handleSelectTab('capture')}
-        onOpenDiscrepancy={handleOpenDiscrepancy}
-        onOpenCredited={handleOpenCredited}
-        onOpenTasks={handleOpenTasks}
-        onOpenAlerts={handleOpenAlerts}
-        onOpenQueue={handleOpenOfflineQueue}
-      />
+      <div className="sb-shell-main">
+        <TopBar
+          session={session}
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          canGoBack={canGoBack}
+          isHome={isHome}
+          onGoBack={handleGoBack}
+          onGoHome={handleGoHome}
+          sites={sites}
+          selectedSiteId={selectedSiteId}
+          onRequestSiteChange={handleRequestSiteChange}
+          detectedLocation={activeGpsLocation}
+          locationMode={locationMode}
+          locatingGps={locatingGps}
+          locationError={locationError}
+          onRefreshGps={handleUseAutoLocation}
+          locale={locale}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          healthReady={healthReady}
+          healthError={healthError}
+          browserOnline={browserOnline}
+          pendingQueueCount={pendingQueueCount}
+          openTaskCount={siteOpenTaskCount}
+          pulseSummary={pulseSummary}
+          demoPresenterEnabled={demoPresenterEnabled}
+          demoPersona={demoPersona}
+          onSelectDemoPersona={handleSelectDemoPersona}
+          askOpen={askOpen}
+          livePhase={livePhase}
+          onToggleAsk={() => {
+            if (askOpen) setAskOpen(false);
+            else openAskDrawer();
+          }}
+          onStartLive={() => {
+            unlockLiveAudio();
+            const alreadyLive =
+              livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking';
+            if (alreadyLive) {
+              if (askOpen) setAskOpen(false);
+              else openAskDrawer();
+              return;
+            }
+            openAskDrawer();
+            setAskAutoLiveNonce((n) => n + 1);
+          }}
+          onLogout={() => void handleLogout()}
+        />
 
-      {!browserOnline && (
-        <div className="vw-offline-strip" role="status">
-          <span>{t.offlineBanner}</span>
-        </div>
-      )}
+        {!browserOnline && (
+          <div className="vw-offline-strip" role="status">
+            <span>{t.offlineBanner}</span>
+          </div>
+        )}
 
-      <div className="vw-workspace-body">
-        <main className="viewport-area">
-          {activeTab === 'home' && (
-            <HomeView
-              session={session}
-              locale={locale}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              browserOnline={browserOnline}
-              pendingQueueCount={pendingQueueCount}
-              audits={audits}
-              activeProfile={telemetryProfile}
-              kpiSummary={kpiSummary}
-              openTaskCount={siteOpenTaskCount}
-              activeSiteOpenAlerts={activeSiteOpenAlerts}
-              openTicketCount={ticketSummary.openCount}
-              unreadTicketCount={ticketSummary.unreadCount}
-              watchdogSummary={watchdogSummary}
-              onGoToCapture={() => handleSelectTab('capture')}
-              onGoToCases={() => handleSelectTab('cases')}
-              onOpenAudit={openAuditCase}
-              onGoToDocuments={() => goToMoreSubView('documents')}
-              onGoToCompliance={() => goToMoreSubView('compliance')}
-              onGoToTickets={() => goToMoreSubView('tickets')}
-              onGoToWatchdog={() => goToMoreSubView('watchdog')}
-              onOpenQueue={handleOpenOfflineQueue}
-              onOpenWeights={() => openWeightsFromShortcut({ siteId: selectedSiteId })}
-              onAuditsChanged={() => void refreshAuditsSummary()}
-              onUnsavedChange={setUnsavedFlowLabel}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'capture' && (
-            <CaptureHubView
-              session={session}
-              locale={locale}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              onSelectSiteId={handleRequestSiteChange}
-              browserOnline={browserOnline}
-              pendingQueueCount={pendingQueueCount}
-              initialMode={captureInitialMode}
-              navigationRequest={captureNavRequest}
-              onOpenAudit={openAuditCase}
-              onOpenTrace={(traceId) => openTraceFromCase(traceId)}
-              onQueueCountChange={setPendingQueueCount}
-              onOpenWeights={() => openWeightsFromShortcut({ siteId: selectedSiteId })}
-              onOpenWatchdog={() => goToMoreSubView('watchdog')}
-              openWatchdogAlertCount={watchdogSummary.openAlerts}
-              onUnsavedChange={setUnsavedFlowLabel}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'cases' && (
-            <AuditCockpitView
-              session={session}
-              locale={locale}
-              sites={sites}
-              activeSiteId={selectedSiteId}
-              selectedAuditId={selectedAuditId}
-              caseOpenNonce={caseOpenNonce}
-              navigationRequest={casesNavRequest}
-              onSelectAuditId={setSelectedAuditId}
-              onAuditsChanged={(latest) => {
-                setAudits(latest);
-                setAuditsLoaded(true);
-              }}
-              onGoToIntake={() => handleSelectTab('home')}
-              onOpenTrace={(traceId, auditId) => openTraceFromCase(traceId, auditId)}
-              onOpenWatchdog={() => goToMoreSubView('watchdog')}
-              onOpenSiteWeights={() => openWeightsFromShortcut({ siteId: selectedSiteId })}
-              openWatchdogAlertCount={watchdogSummary.openAlerts}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'more' && moreSubView === 'hub' && (
-            <MoreHubView
-              session={session}
-              locale={locale}
-              theme={theme}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              browserOnline={browserOnline}
-              pendingQueueCount={pendingQueueCount}
-              healthReady={healthReady}
-              healthError={healthError}
-              activeProfile={telemetryProfile}
-              focusSettingsNonce={focusSettingsNonce}
-              ticketSummary={ticketSummary}
-              watchdogSummary={watchdogSummary}
-              onSelectSiteId={handleRequestSiteChange}
-              onOpenSubView={(sub) => {
-                if (sub === 'settings') {
-                  goToMoreSubView('settings');
-                  return;
-                }
-                goToMoreSubView(sub);
-              }}
-              onOpenQueue={handleOpenOfflineQueue}
-              onToggleTheme={toggleTheme}
-              onLogout={() => void handleLogout()}
-            />
-          )}
-
-          {activeTab === 'more' && moreSubView === 'watchdog' && (
-            <WatchdogCenterView
-              session={session}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              refreshNonce={watchdogsRefreshNonce}
-              onBackToMore={() => goToMoreSubView('hub')}
-              onViewWeights={({ siteId, civilDate, ticketIds }) => {
-                assistantControllers.openCompliance('tickets', {
-                  siteId,
-                  dateFilter: civilDate,
-                  highlightTicketIds: ticketIds,
-                });
-              }}
-              onViewCase={({ auditId }) => {
-                if (auditId) {
-                  openAuditCase(auditId);
-                } else {
-                  handleSelectTab('cases');
-                }
-              }}
-              onWatchdogsChanged={(sum) => {
-                const nextActive = sum.active_rules;
-                const nextAlerts = sum.open_alerts;
-                setWatchdogSummary((prev) =>
-                  prev.activeRules === nextActive && prev.openAlerts === nextAlerts
-                    ? prev
-                    : { activeRules: nextActive, openAlerts: nextAlerts }
-                );
-                void refreshWatchdogsReadOnly();
-              }}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'more' && moreSubView === 'tickets' && (
-            <SupportTicketsView
-              session={session}
-              sites={sites}
-              audits={audits}
-              selectedSiteId={selectedSiteId}
-              initialTicketId={selectedTicketId}
-              refreshNonce={ticketsRefreshNonce}
-              onBackToMore={() => goToMoreSubView('hub')}
-              onOpenAudit={(auditId) => openAuditCase(auditId)}
-              onTicketsChanged={(sum) => {
-                const nextOpen = sum.open + sum.in_review + sum.waiting_on_carrier;
-                const nextUnread = sum.unread_replies;
-                setTicketSummary((prev) =>
-                  prev.openCount === nextOpen && prev.unreadCount === nextUnread
-                    ? prev
-                    : { openCount: nextOpen, unreadCount: nextUnread }
-                );
-              }}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'more' && moreSubView === 'documents' && (
-            <div className="vw-stage">
-              <div className="vw-subview-bar">
-                <button
-                  type="button"
-                  className="vw-btn vw-btn-xs"
-                  data-testid="back-to-more-btn"
-                  onClick={() => goToMoreSubView('hub')}
-                >
-                  <ArrowLeft size={13} aria-hidden="true" />
-                  More
-                </button>
-                <span className="vw-pane-title">
-                  Documents &amp; Contracts
-                </span>
-                <span />
-              </div>
-              <IntakeUploadView
+        <div className="vw-workspace-body">
+          <main className="viewport-area">
+            {activeTab === 'capture' && (
+              <SmartBinCaptureView
                 session={session}
                 locale={locale}
                 sites={sites}
                 selectedSiteId={selectedSiteId}
                 onSelectSiteId={handleRequestSiteChange}
+                detectedLocation={activeGpsLocation}
+                locationMode={locationMode}
+                locatingGps={locatingGps}
+                onRefreshGps={handleUseAutoLocation}
                 browserOnline={browserOnline}
-                navigationRequest={docsNavRequest}
-                onOpenAudit={openAuditCase}
-                onOpenTrace={(traceId) => openTraceFromCase(traceId)}
                 onQueueCountChange={setPendingQueueCount}
-                onAuditsChanged={() => void refreshAuditsSummary()}
+                onEvidenceConfirmed={(award) => {
+                  setEvidenceRefreshNonce((n) => n + 1);
+                  if (award) showXpToast(award, 'Clean photo verified!');
+                }}
+                onGamificationReward={(award, msg) => {
+                  showXpToast(award, msg);
+                  void refreshPulseSummary();
+                }}
                 onUnsavedChange={setUnsavedFlowLabel}
                 onAiStatus={reportAiStatus}
-              />
-            </div>
-          )}
-
-          {activeTab === 'more' && moreSubView === 'compliance' && (
-            <RscoLedgerView
-              session={session}
-              locale={locale}
-              sites={sites}
-              selectedSiteId={selectedSiteId}
-              onSelectSiteId={handleRequestSiteChange}
-              navigationRequest={rscoNavRequest}
-              onTasksChanged={setSiteOpenTaskCount}
-              onBackToMore={() => goToMoreSubView('hub')}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-
-          {activeTab === 'more' && moreSubView === 'ai-oversight' && (
-            <AgentsWatchView
-              session={session}
-              locale={locale}
-              sites={sites}
-              selectedTraceId={selectedTraceId}
-              onSelectTraceId={setSelectedTraceId}
-              navigationRequest={aiNavRequest}
-              returnAuditId={returnAuditId}
-              onReturnToCase={() => {
-                if (returnAuditId) {
-                  setSelectedAuditId(returnAuditId);
-                  setCaseOpenNonce((n) => n + 1);
+                latestVision={latestVision}
+                onVisionResult={setLatestVision}
+                onCameraLiveActiveChange={setCameraLiveActive}
+                liveActive={
+                  livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking'
                 }
-                setReturnAuditId(null);
-                setActiveTab('cases');
-              }}
-              onBackToMore={() => {
-                setReturnAuditId(null);
-                setMoreSubView('hub');
-              }}
-              onAiStatus={reportAiStatus}
-            />
-          )}
-        </main>
+                livePhase={livePhase}
+                liveAutoFillCommand={liveAutoFillCommand}
+                cameraScanRequestNonce={cameraScanRequestNonce}
+                captureLiveFrameRef={captureLiveFrameRef}
+                startCameraRef={startCameraRef}
+                onUploadedPhotoChange={setUploadedPhotoMeta}
+                onStartLiveWithCamera={(vision) => {
+                  if (vision !== undefined) setLatestVision(vision);
+                  openAskDrawer();
+                  if (livePhase === 'off' || livePhase === 'error') {
+                    setAskAutoLiveNonce((n) => n + 1);
+                  }
+                }}
+              />
+            )}
 
-        <AskVeriWastePanel
-          open={askOpen}
+            {activeTab === 'pulse' && (
+              <SmartBinPulseView
+                session={session}
+                sites={sites}
+                selectedSiteId={selectedSiteId}
+                detectedLocation={activeGpsLocation}
+                summary={pulseSummary}
+                loading={pulseLoading}
+                error={pulseError}
+                busyActionId={pulseBusyActionId}
+                subTab={pulseSubTab}
+                onSelectSubTab={handleSelectPulseSubTab}
+                onGoBack={handleGoBack}
+                onGoHome={handleGoHome}
+                onRefresh={() => void refreshPulseSummary()}
+                onClaimDailyQuest={handleClaimDailyQuest}
+                onClaimBlockQuest={handleClaimBlockQuest}
+                onPurchaseItem={handlePurchaseShopItem}
+                onEquipCosmetic={handleEquipCosmetic}
+                onNavigateTab={handleSelectTab}
+              />
+            )}
+
+            {activeTab === 'review' && (
+              <SupervisorEvidenceView
+                session={session}
+                locale={locale}
+                sites={sites}
+                selectedSiteId={selectedSiteId}
+                onSelectSiteId={handleRequestSiteChange}
+                refreshNonce={evidenceRefreshNonce}
+                onOpenTasksCountChange={setSiteOpenTaskCount}
+                onGoBack={handleGoBack}
+                onGoHome={handleGoHome}
+                onActionClosed={(award) => {
+                  setEvidenceRefreshNonce((n) => n + 1);
+                  if (award) showXpToast(award, 'Corrective action verified!');
+                }}
+                onAiStatus={reportAiStatus}
+              />
+            )}
+          </main>
+
+          <AskSmartBinPanel
+            open={askOpen}
+            locale={locale}
+            session={session}
+            sites={sites}
+            selectedSiteId={selectedSiteId}
+            activeTab={activeTab}
+            pulseSummary={pulseSummary}
+            autoStartLiveNonce={askAutoLiveNonce}
+            latestVision={latestVision}
+            detectedLocation={activeGpsLocation}
+            cameraLiveActive={cameraLiveActive}
+            uploadedPhotoName={uploadedPhotoMeta.loaded ? uploadedPhotoMeta.fileName : null}
+            captureLiveFrameNow={() =>
+              captureLiveFrameRef.current
+                ? captureLiveFrameRef.current()
+                : Promise.resolve(latestVision)
+            }
+            onRequestStartCamera={() => {
+              setActiveTab('capture');
+              if (startCameraRef.current) {
+                void startCameraRef.current();
+              } else {
+                window.setTimeout(() => void startCameraRef.current?.(), 120);
+              }
+            }}
+            onRequestCameraScan={() => {
+              setActiveTab('capture');
+              setCameraScanRequestNonce((n) => n + 1);
+            }}
+            onLiveAutoFill={(cmd) => {
+              setActiveTab('capture');
+              setLiveAutoFillCommand((prev) => ({
+                ...cmd,
+                nonce: (prev?.nonce ?? 0) + 1,
+              }));
+            }}
+            onLivePhaseChange={setLivePhase}
+            onOpen={() => openAskDrawer()}
+            onClose={() => setAskOpen(false)}
+            onGoBack={handleGoBack}
+            onGoHome={handleGoHome}
+            onSelectSiteId={handleRequestSiteChange}
+            onSelectTab={handleSelectTab}
+          />
+        </div>
+
+        <AiStatusStrip status={aiStatus} locale={locale} livePhase={livePhase} />
+
+        <BottomActionBar
+          activeTab={activeTab}
           locale={locale}
-          session={session}
-          sites={sites}
-          audits={audits}
-          selectedSiteId={selectedSiteId}
-          selectedAuditId={selectedAuditId}
-          autoStartLiveNonce={askAutoLiveNonce}
-          clearPendingProposalNonce={clearPendingProposalNonce}
-          onLivePhaseChange={setLivePhase}
-          onPendingProposalChange={setHasPendingAskProposal}
-          onOpen={() => setAskOpen(true)}
-          onClose={() => setAskOpen(false)}
-          onRequestSiteChange={handleRequestSiteChange}
-          onExecuteNavigation={handleAssistantNavigate}
-          onActionExecuted={(info) => {
-            if (info.ticketId) {
-              setSelectedTicketId(info.ticketId);
-            }
-            setTicketsRefreshNonce((n) => n + 1);
-            setWatchdogsRefreshNonce((n) => n + 1);
-            if (info.actionType === 'create_watchdog_rule') {
-              void refreshWatchdogsReadOnly();
-              reportAiStatus(
-                {
-                  state: 'idle',
-                  stepLabel: 'WATCHDOG CREATED',
-                  message: info.summary,
-                },
-                [{ label: 'Watchdog Center', view: 'more', subView: 'watchdog' }]
-              );
-              return;
-            }
-            void apiClient
-              .listSupportTickets()
-              .then((res) =>
-                setTicketSummary({
-                  openCount:
-                    res.summary.open + res.summary.in_review + res.summary.waiting_on_carrier,
-                  unreadCount: res.summary.unread_replies,
-                })
-              )
-              .catch(() => {});
-            reportAiStatus(
-              {
-                state: 'idle',
-                stepLabel: 'ACTION EXECUTED',
-                message: info.summary,
-              },
-              [{ label: info.ticketCode ?? 'Support Tickets', view: 'more', subView: 'tickets' }]
-            );
-          }}
+          pendingQueueCount={pendingQueueCount}
+          openTaskCount={siteOpenTaskCount}
+          pulseBadge={pulseQuestReady}
+          onSelectTab={handleSelectTab}
         />
       </div>
 
-      <AiStatusStrip
-        status={aiStatus}
-        locale={locale}
-        askOpen={askOpen}
-        livePhase={livePhase}
-        onToggleAsk={() => setAskOpen((prev) => !prev)}
-        onStartLive={() => {
-          unlockLiveAudio();
-          const alreadyLive =
-            livePhase === 'listening' || livePhase === 'thinking' || livePhase === 'speaking';
-          if (alreadyLive) {
-            setAskOpen((prev) => !prev);
-            return;
-          }
-          setAskOpen(true);
-          setAskAutoLiveNonce((n) => n + 1);
-        }}
-      />
-
-      <BottomActionBar
-        activeTab={activeTab}
-        locale={locale}
-        pendingQueueCount={pendingQueueCount}
-        onSelectTab={handleSelectTab}
-      />
-
-      <ActivityDrawer
-        open={activityOpen}
-        locale={locale}
-        items={activityLog}
-        openWatchdogAlertCount={watchdogSummary.openAlerts}
-        onOpenWatchdog={() => goToMoreSubView('watchdog')}
-        onClose={() => setActivityOpen(false)}
-        onSelectCitation={(cit) => {
-          if (cit.auditId) setSelectedAuditId(cit.auditId);
-          if (cit.traceId) setSelectedTraceId(cit.traceId);
-          if (cit.subView) setMoreSubView(cit.subView);
-          if (cit.view) {
-            if (cit.view === 'cases') setCaseOpenNonce((n) => n + 1);
-            setActiveTab(cit.view);
-          }
-        }}
-      />
+      {xpToast && (
+        <div className="sb-xp-toast" role="status" aria-live="polite" data-testid="pulse-xp-toast">
+          <Sparkles size={15} aria-hidden="true" />
+          <span>{xpToast}</span>
+        </div>
+      )}
 
       {pendingGuard && (
         <div className="modal-bg" role="dialog" aria-modal="true" data-testid="site-switch-guard-modal">
           <div className="modal vw-modal-card">
             <div className="vw-card-header">
-              <h3 className="vw-card-title">
-                {pendingGuard.titleEn}
-              </h3>
+              <h3 className="vw-card-title">{pendingGuard.titleEn}</h3>
             </div>
             <p className="muted">
-              {`You have unsaved work in "${activeUnsavedReason ?? 'current flow'}". Keep your current flow or discard and continue?`}
+              {`You have unsaved work in "${unsavedFlowLabel ?? 'current flow'}". Keep your current flow or discard and continue?`}
             </p>
             <div className="vw-row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
               <button

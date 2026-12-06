@@ -1,159 +1,134 @@
-# VeriWaste OS & FieldScan (Mac mini Local Edition)
+# SmartBin OS
 
-VeriWaste OS & FieldScan is a local-first waste invoice auditing, field evidence capture, RSCO/Zero Waste mass ledger, and supervised agent verification platform designed to run reproducibly on an Apple Silicon Mac mini (`Darwin arm64`) with PostgreSQL 18, Fastify API, background worker, and single-origin HTTPS proxy.
+**Real-Time San Francisco Waste AI Vision, ChatGPT LIVE WebRTC Voice, Traffic Light Fine Alerts & Behavioral Pulse Platform**
 
-## Purpose & Architecture
-
-- **Deterministic Financial & Mass Provenance:** All monetary math uses integer minor cents (`minor`), exact-rational rate arithmetic (`round_half_up`), and explicit **abstention** (`null`) when a rate, contract clause, or measured sample is missing or unverified. Mass conversions use exact rational arithmetic (`1 lb = 0.45359237 kg`, `1 short ton = 907.18474 kg`, `1 metric tonne = 1000 kg`).
-- **Four Core Operational Domains (+ Agent Supervision):**
-  1. **Intake & Upload (`IntakeUploadView`):** Staged/multipart uploads (`invoice_pdf`, `contract_pdf`, `weight_ticket`, `credit_proof`, field media), contract clause review & publication (`/api/v1/contracts/reviews`), and offline queue recovery.
-  2. **FieldScan Capture (`FieldCaptureView` & `@veriwaste/fieldscan-ui`):** Real-time camera `<video>` + 2–4 FPS frame quality sampling, `MediaRecorder` push-to-talk audio, QR site locking, chunked IndexedDB offline queue (`ChunkedOfflineQueue`), and human confirmation/correction of proposed observations.
-  3. **Invoice Audit & Dispute Cockpit (`AuditCockpitView`):** Automated extraction + deterministic rule evaluation, side-by-side citations, role-scoped financial views (`site_ops` / `zwf_partner` see redacted operational projections), dispute package sealing (`package_digest`), outbox dispatch fencing (`DeliveryUnknown`), and idempotent partial/full credit reconciliation.
-  4. **RSCO, Zero Waste & Deposit Claims (`RscoLedgerView`):** Measured contamination samples (zero pixel-guessing), weight tickets with mandatory `destination_evidence_object_id` verification, deposit/bond claim readiness gating + append-only `deposit_bond_payments` ledger, and reproducible ESG/Zero Waste exports (`SB_1383`, `SB_253_CAT5`, `TRUE_V2`, `SB_54`).
-  5. **Agents Watch (`AgentsWatchView`):** Scrubbed execution trace trees (`/api/v1/traces`), budget guardrails, deterministic replay (`/api/v1/traces/:id/replay`), and factory template promotion/rollback (`/api/v1/factory/templates`).
-- **Eight Core Domain Root Entities (`db/migrations/0002_domain_roots.sql`):**
-  `organizations`, `sites`, `contract_rules`, `municipal_tariff_snapshots`, `invoice_audits`, `bin_photo_evidence`, `dispute_actions`, and `agent_trace_logs` (extended in `0003`–`0011` with `contract_reviews`, `field_capture_sessions`, `capture_events`, `capture_artifacts`, `field_observations`, `weight_tickets`, `deposit_bond_claims`, `deposit_bond_payments`, `report_exports`, `outbox`, and `worker_heartbeats`).
-- **Tenant Isolation:** PostgreSQL 18 Row-Level Security (`FORCE ROW LEVEL SECURITY`) with `veriwaste_app` (`NOBYPASSRLS`) for runtime API/worker queries and `veriwaste_migrator` strictly reserved for DDL migrations and test setup.
+[![License: MIT](https://img.shields.io/badge/License-MIT-0F766E.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-1D4ED8.svg)](tsconfig.base.json)
+[![React + Vite](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-2563EB.svg)](apps/web)
+[![Base44 Serverless](https://img.shields.io/badge/Backend-Base44%20Deno%20Functions-15803D.svg)](base44)
+[![ChatGPT LIVE WebRTC](https://img.shields.io/badge/Voice-ChatGPT%20LIVE%20WebRTC-DC2626.svg)](apps/web/src/assistant/useLiveVoiceConversation.ts)
+[![WCAG 2.2 AA](https://img.shields.io/badge/Accessibility-WCAG%202.2%20AA-7C3AED.svg)](apps/web/src/styles/smartbin-calm.css)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-33%2F33%20Passing-059669.svg)](apps/web/test)
 
 ---
 
-## Workspace Layout
+## Live Demo & Production App
+
+- **Demo Video:** [Watch SmartBin OS Live Demo on YouTube](https://youtu.be/-VuIZ_ORo8Q)
+- **Live Base44 App:** [https://data.controlnautas.com](https://data.controlnautas.com) ([Base44 Preview](https://smart-bin-5e182162.base44.app))
+
+[![SmartBin OS Demo Video](https://img.youtube.com/vi/-VuIZ_ORo8Q/hqdefault.jpg)](https://youtu.be/-VuIZ_ORo8Q)
+
+---
+
+## Why SmartBin OS Exists (San Francisco Ordinance & ROI)
+
+In San Francisco Rate Year 2025, automated truck cameras flagged **10,700 contamination events**, yet only **286 violation letters** were mailed — and those went to billing contacts rather than the person standing at the bin. Crossing municipal contamination limits triggers real commercial exposure:
+
+- **Green Compost (>5% contamination)** and **Blue Recycling (>10% contamination)** / **Black Trash (>25% mandatory sorting failure)** risk **up to $1,000/day ($30,000/month)** in San Francisco ordinance penalties, **24 months of mandatory Zero Waste Facilitator (ZWF) oversight**, and **Recology rate surcharges (+12.24%)**.
+- SmartBin closes the feedback loop at **second 0** right in front of the bin: instant AI vision, visceral red/green pulsing visual borders on the camera viewfinder, proactive ChatGPT LIVE WebRTC voice coaching, deterministic San Francisco municipal rules with strict non-SF geographic abstention, and continuous habit formation via **SmartBin Pulse**.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TB
+  subgraph Client["SmartBin Calm OS · React 19 + TypeScript Web & Mobile App (apps/web)"]
+    direction TB
+    Cam["Live Camera Hero & Pulsing Verdict Border HUD (🔴/🟡/🟢)\nAI Frame Capture · Auto-Fill · On-Frame Rescue CTA"]
+    Signal["Interactive Traffic Light & Animated Hand Celebration (👍 / 👌)\nSF Ordinance Penalty Callouts ($1,000/day · $30,000/mo · 24m ZWF) + Web Audio"]
+    Voice["Proactive ChatGPT LIVE WebRTC Assistant\nFresh Frame on Start · 5s Continuous Watch · EN/ES Voice & TTS"]
+    Pulse["SmartBin Pulse & Rewards\nBinHealthRing (0–100) · SF ROI Shield · Block League · Quests · Skins Shop"]
+    Shell["Calm OS Shell & Global Nav Stack\nWorker Day Mode / Supervisor Midnight Night Mode · Back (←) / Home (⌂) · GPS Auto-Site"]
+  end
+
+  subgraph Domain["Shared Contracts, Pure Domain & Deterministic SF Rules (packages/* -> base44/shared)"]
+    direction TB
+    Contracts["@veriwaste/contracts\nRBAC Scopes · DTOs · Error Codes (VW_INSUFFICIENT_COINS, etc.)"]
+    GamifyDomain["@veriwaste/domain\nDual Economy (XP Lv1–10 + EcoCoins) · Anti-Gaming Caps · Streak Shield · BinHealth Engine"]
+    Rules["Deterministic SF Ruleset (sf-2026-12-05-v2)\n7 Verified SF Items · WHY Explanations · Non-SF City Abstention"]
+  end
+
+  subgraph Backend["Base44 Serverless Runtime (base44/ · App 6b1481aa4d8b5efc5e182162)"]
+    direction TB
+    FnOps["vw-ops-agents\nanalyze_camera_frame · create_live_voice_session · resolve_location_context · ask_assistant_llm/tts"]
+    FnGam["vw-gamification\nget_pulse_summary · record_verified_action · claim_quests · purchase_shop_item · equip_cosmetic"]
+    FnCore["vw-auth-health · vw-uploads · vw-evidence · vw-rsco-deposits\nTenant & Site RBAC · Signed Media URLs · Photo Confirmation -> Auto Pulse XP Hooks"]
+    Entities["10 RLS-Enforced Base44 Entities\nSite · BinPhotoEvidence · CorrectiveAction · GamificationProfile · Append-Only GamificationEventLedger"]
+    Gateway["Base44 AI Gateway\ngpt_live_1 Voice · gpt_6_luna Agent · Multimodal Vision · Neural TTS"]
+  end
+
+  Client --> Domain
+  Client --> Backend
+  FnOps --> Gateway
+  FnOps --> Entities
+  FnGam --> Entities
+  FnCore --> Entities
+  Domain -. "sync-shared.mjs (58 files, 0 drift)" .-> Backend
+```
+
+---
+
+## Core Capabilities
+
+| Module | What It Delivers | Key Implementation |
+| --- | --- | --- |
+| **Live Camera Pulsing Border HUD** | Instant glowing red/green/amber border around live video & frozen photo with pinned bottom verdict HUD and 1-tap `I moved it (+35 XP)` rescue button — zero scrolling required | [SmartBinCaptureView.tsx](apps/web/src/views/SmartBinCaptureView.tsx), [smartbin-calm.css](apps/web/src/styles/smartbin-calm.css) |
+| **Interactive Traffic Light & 👍/👌 Celebration** | 3-lamp Traffic Light (`STOP` / `CHECK` / `ALL GOOD`), stream-aware SF penalty exposure (`>5%` / `>10%` / `>25%`), interactive green `👍 / 👌 OK! 100%` high-five medallion, and Web Audio cues | [SortingVerdictSignal.tsx](apps/web/src/components/SortingVerdictSignal.tsx), [verdictSound.ts](apps/web/src/utils/verdictSound.ts) |
+| **Proactive Camera ↔ ChatGPT LIVE Bridge** | Auto-captures fresh camera frame on LIVE session start, continuously watches every 5s (`LIVE Vision Linked · Watching`), speaks proactive alerts & explanations (`gpt_live_1` + `gpt_6_luna`), and supports EN/ES voice | [useLiveVoiceConversation.ts](apps/web/src/assistant/useLiveVoiceConversation.ts), [vw-ops-agents](base44/functions/vw-ops-agents/handler.ts) |
+| **SmartBin Pulse & Virtual Shop** | Oura-style `BinHealthRing`, SF Audit Shield ROI, monotonic XP (Lv 1–10) + spendable EcoCoins, anti-gaming server ledger, Streak Shields, Daily/Block Quests, Block League, and live `[data-skin]` themes | [SmartBinPulseView.tsx](apps/web/src/views/SmartBinPulseView.tsx), [vw-gamification](base44/functions/vw-gamification/handler.ts), [gamification.ts](packages/domain/src/gamification.ts) |
+| **Worker Day / Supervisor Night & Global Nav** | Clean Worker warm Day Mode vs. Supervisor Midnight Navy-Indigo Night Mode (`data-env`), persistent `← Back` & `⌂ Main Menu` history stack (`popstate`), GPS site auto-selection, and mobile-first responsive grids | [App.tsx](apps/web/src/App.tsx), [TopBar.tsx](apps/web/src/components/TopBar.tsx), [SidebarNav.tsx](apps/web/src/components/SidebarNav.tsx) |
+
+---
+
+## Workspace Structure
 
 ```text
 .
 ├── apps/
-│   ├── api/                 # Fastify v5 REST API, auth/CSRF, RLS tx wrappers, upload/audit/RSCO/deposit routes
-│   ├── base44/              # Compiled Vite FieldScan operator surface (@veriwaste/base44 -> apps/base44/dist)
-│   ├── web/                 # Main VeriWaste OS cockpit SPA (served behind ops/local/proxy.mjs)
-│   └── worker/              # Lease-fenced job worker, PDF/OCR/vision extractors, outbox dispatcher, cron catch-up
+│   └── web/                  # SmartBin Calm OS React 19 + Vite frontend & Vitest UI suites
+├── base44/
+│   ├── entities/             # 10 JSONC schemas with declarative Base44 RLS rules
+│   ├── functions/            # 6 Deno TypeScript serverless functions (vw-auth-health, vw-uploads, vw-evidence, vw-rsco-deposits, vw-ops-agents, vw-gamification)
+│   ├── shared/               # Synced runtime contracts, domain engines & SF rules (verified zero-drift)
+│   ├── scripts/              # sync-shared.mjs, seed-smartbin.mjs, verify-smartbin-backend.mjs
+│   └── test/                 # Handler integration tests (Vitest + mock Base44 SDK harness)
 ├── packages/
-│   ├── adapters/            # LocalObjectStore, image sanitizer, PDF/OCR adapters, Bedrock/Apify connectors
-│   ├── contracts/           # Zod DTOs, RBAC capabilities, VW_* error taxonomy, canonical profile normalization
-│   ├── domain/              # Pure deterministic financial, contract review, dispute, RSCO & ESG/deposit math
-│   ├── factory/             # Template regression & migration invariance verification
-│   ├── fieldscan-ui/        # Shared CaptureSession UI, FieldSessionController, ChunkedOfflineQueue, Base44SdkAdapter
-│   └── rules/               # Seeded SF Recology tariff rulesets & ESG emission factor bundles
-├── db/migrations/           # Sequential PostgreSQL 18 migrations (0001 through 0011)
-├── config/                  # Local model manifests & tariff rule bundles
-├── ops/local/               # Mac mini ops scripts (env.sh, pg.sh, tls.sh, proxy.mjs, backup.sh, restore-check.sh)
-├── evals/                   # Seeders, smoke checks, E01–E20, CIERRE-* closure suite, acceptance matrix & audit bundle
-├── fixtures/synthetic/      # Deterministic synthetic PDFs (incl. format_d + multi-page contract clauses), media & oracles
-└── docs/                    # Base44 integration & reduced flow contract docs
+│   ├── contracts/            # Shared RBAC roles, error catalog, API & gamification DTOs
+│   ├── domain/               # Pure gamification economy, BinHealth & municipal rule engines
+│   └── ...                   # Rules, factory & VeriWaste OS workspace packages
+├── docs/                     # Architecture & product specifications
+├── LICENSE                   # MIT License
+└── README.md
 ```
 
 ---
 
-## Prerequisites
-
-Target local host: **Apple Silicon Mac mini (`Darwin arm64`)** (validated on 8 GB RAM).
-
-| Requirement | Version / Details | Checked By |
-|---|---|---|
-| OS / Arch | `Darwin arm64` (macOS Apple Silicon) | `make doctor` |
-| Node.js | `>= 22.14.0` (tested with `v22.14.0`) | `make doctor` |
-| pnpm | `10.34.9` (`packageManager` in `package.json`) | `make doctor` |
-| PostgreSQL | PostgreSQL 18 (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`, `pg_isready`) | `make doctor` |
-| System tools | `openssl`, `/usr/bin/sips`, `python3`, `shasum`, `tar`, `curl` | `make doctor` |
-| Optional tools | `ollama` (or `LOCAL_MODEL_URL`), `tesseract`, `pdftoppm` | Non-blocking; deterministic fallbacks active |
-
----
-
-## Clean Clone Quickstart (Mac mini)
+## Verification & Deployment (CLI Quickstart)
 
 ```bash
-# 1. Install exact workspace dependencies
-pnpm install --frozen-lockfile
+# 1. Verify shared module parity (58 files across packages/* -> base44/shared)
+node base44/scripts/sync-shared.mjs --check
 
-# 2. Optional: copy .env.example to .env to customize ports, profiles, or connected keys
-cp .env.example .env
+# 2. Build packages & web app + TypeScript check
+npx --yes pnpm@10.34.9 --filter @veriwaste/contracts --filter @veriwaste/domain --filter @veriwaste/web build
+npx --yes pnpm@10.34.9 --filter @veriwaste/web typecheck
 
-# 3. Verify host runtimes and directories
-make doctor
+# 3. Deno typecheck across all 6 Base44 serverless functions
+../node_modules/.bin/deno check --no-config base44/functions/*/entry.ts base44/functions/*/handler.ts
 
-# 4. Initialize repo-local PostgreSQL 18 cluster, TLS CA/server certs, and build all packages
-make bootstrap
+# 4. Run backend handler & frontend Vitest suites (33/33 tests)
+npx --no vitest run --root base44
+npx --yes pnpm@10.34.9 --filter @veriwaste/web test
 
-# 5. Apply migrations 0001..0011 as veriwaste_migrator
-make migrate
-
-# 6. Seed deterministic synthetic organizations, sites, users, rules & fixtures
-make seed-demo
-
-# 7. Build all TypeScript packages, API, worker, web SPA, and evals
-make build
-
-# 8. Start PostgreSQL, API (:3001), worker, and single-origin HTTPS proxy (https://127.0.0.1:8443)
-make up
-
-# 9. Verify process status and end-to-end smoke check
-make status
-make smoke
-```
-
-Once `make up` reports `API=200, HTTPS proxy (https://127.0.0.1:8443)=200`:
-- Open `https://127.0.0.1:8443` in your browser (accept or trust `.local/certs/ca.crt` — see `ops/local/README.md` for macOS & iPadOS Safari trust steps).
-- Synthetic demo credentials (password `VeriWasteDemo2026!`, defined in `fixtures/synthetic/seed_manifest.json`):
-  - SoMa Food Court (`org_soma`): `soma.admin@veriwaste.local` (`admin_smartwaste`), `soma.cfo@veriwaste.local` (`client_cfo`), `soma.ops@veriwaste.local` (`site_ops`), `soma.zwf@veriwaste.local` (`zwf_partner`)
-  - BayView Tech Campus (`org_bayview`): `bayview.cfo@veriwaste.local` (`client_cfo`), `bayview.ops@veriwaste.local` (`site_ops`)
-
-Stop the local stack cleanly at any time with:
-
-```bash
-make down
+# 5. Deploy full stack (entities, functions & Vite bundle) to Base44 and verify live
+npx --no base44 deploy --build -y
+node base44/scripts/verify-smartbin-backend.mjs
 ```
 
 ---
 
-## Local Demos & Verification Commands
+## License
 
-> **Operational Note:** `make test`, `make eval`, `make test-e2e-synthetic`, and `make audit-synthetic` run worker handlers in-process against PostgreSQL (`./ops/local/pg.sh start` / `make migrate`). Stop any background `make up` daemons (`make down && ./ops/local/pg.sh start`) before running `make test` so the background worker daemon does not compete for in-process test jobs.
-
-| Command | Purpose |
-|---|---|
-| `make test` | Runs all package, API, worker, web, Base44, and FieldScan Vitest suites (`pnpm -r --if-present test`; requires PostgreSQL on `127.0.0.1:55432` for API/worker DB suites) |
-| `make test-field` | Runs FieldScan UI, web views, Base44, and adapters unit/component suites |
-| `make eval` | Runs full workspace test suites plus `E01–E20` evaluation suite, Synthetic Arena gate, and M1 benchmark (writes `.local/reports/eval-latest.{json,md}`) |
-| `make test-e2e-synthetic` | Runs the full synthetic acceptance matrix (`FIN-01..20`, `CAM-01..22`, `ZW-01..15`, `INT-01..17`, `B44-01..05`, `WALKTHROUGH-A..D`, `CIERRE-*`) |
-| `make replay` | Executes deterministic offline replay verification (`RUN_PROFILE=local_offline REPLAY_MODE=true`) |
-| `make fixtures-verify` | Regenerates deterministic synthetic fixtures and verifies SHA-256 hashes, magic MIME types, multi-page contracts, and zero leaked oracle authority |
-| `make backup` | Creates a compressed PostgreSQL dump (`pg_dump`) + `.local/objects` archive under `.local/objects/backups/` |
-| `make restore-check` | Restores latest backup into an isolated verification DB, verifies row-count/digest parity across all tables (including `deposit_bond_payments`) and unscoped `veriwaste_app` RLS denial |
-| `make audit-synthetic` | Generates a timestamped, signed-manifest audit package under `synthetic-audit/<run-id>/` (`manifest.json`, `results.json`, `junit.xml`, `device-matrix.csv`, `defects.csv`, `acceptance.md`, `restore/`) |
-| `make test-connected-synthetic` | Executes `CONN-*` connected connector checks (reports `BLOCKED` when external Bedrock/Apify/Base44 credentials or URLs are unset) |
-
-For Base44 candidate build verification:
-
-```bash
-VITE_VERIWASTE_API_ORIGIN=https://127.0.0.1:8443 pnpm --filter @veriwaste/base44 build
-```
-
----
-
-## Runtime Profiles
-
-Configured via `RUN_PROFILE` (and `REPLAY_MODE`) in `.env` / environment, normalized by `normalizeRunProfile()` in `packages/contracts/src/domain.ts`:
-
-| Canonical Profile | Legacy Alias | Behavior |
-|---|---|---|
-| `synthetic_local` | `local_offline` *(default)* | Fully offline deterministic execution on synthetic data; external Bedrock/Apify calls disabled |
-| `synthetic_connected` | `local_connected` | Synthetic data with allowlisted external connectors enabled when credentials are provided |
-| `synthetic_replay` | `REPLAY_MODE=true` | Deterministic recorded-payload replay; never invokes live external models |
-| `demo` | `pilot` | Local operator demonstration profile (`CHANNEL_MODE=local_mailbox` by default) |
-
----
-
-## Explicit Scope Exclusions
-
-- **No live WhatsApp outbound integration.**
-- **No live outbound voice/phone calls.** Existing channel endpoints (`/api/v1/mailbox` and `/api/v1/voice/simulate`) are strictly local sandbox simulators.
-- **No Wix website replacement.**
-- **No build-time auth secrets:** `VITE_VERIWASTE_AUTH_BRIDGE_TOKEN` is excluded from frontend builds (`apps/base44/dist/`).
-
----
-
-## Reference Documentation
-
-- **Base44 Integration, Auth, CORS & Parity:** [`docs/BASE44.md`](docs/BASE44.md)
-- **Reduced Flow API & Domain Contract:** [`docs/REDUCED_FLOW_CONTRACT.md`](docs/REDUCED_FLOW_CONTRACT.md)
-- **Candidate CI Workflow:** [`.github/workflows/candidate-ci.yml`](.github/workflows/candidate-ci.yml)
-- **Local Mac mini Ops Notes:** [`ops/local/README.md`](ops/local/README.md)
+Released under the [MIT License](LICENSE).

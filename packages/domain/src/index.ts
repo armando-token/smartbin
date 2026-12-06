@@ -7,3 +7,4 @@ export * from './esg.js';
 export * from './dispute.js';
 export * from './contractReview.js';
 export * from './watchdog.js';
+export * from './gamification.js';

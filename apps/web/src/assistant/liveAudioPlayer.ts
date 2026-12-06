@@ -38,6 +38,8 @@ export interface SpeakAssistantOutcome {
 
 let playbackGen = 0;
 let persistentAudioEl: HTMLAudioElement | null = null;
+let remoteWebRtcAudioEl: HTMLAudioElement | null = null;
+let remoteTrackUnmuteCleanups: Array<() => void> = [];
 let sharedAudioCtx: AudioContext | null = null;
 let activeBufferSource: AudioBufferSourceNode | null = null;
 let activeBlobUrl: string | null = null;
@@ -107,6 +109,12 @@ async function preferLoudspeakerSink(el: HTMLAudioElement): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
+    // Only override the output sink on mobile handsets that actually expose an earpiece/receiver;
+    // on desktop macOS/Windows, overriding to "MacBook Pro Speakers" hijacks active headphones/AirPods.
+    const hasEarpieceSplit = devices.some(
+      (d) => d.kind === 'audiooutput' && /earpiece|receiver|handset/i.test(d.label)
+    );
+    if (!hasEarpieceSplit) return;
     const speaker = devices.find(
       (d) =>
         d.kind === 'audiooutput' &&
@@ -121,34 +129,69 @@ async function preferLoudspeakerSink(el: HTMLAudioElement): Promise<void> {
   }
 }
 
+function configureHiddenAudioElement(el: HTMLAudioElement): void {
+  el.preload = 'auto';
+  el.muted = false;
+  el.volume = 1;
+  el.setAttribute?.('playsinline', 'true');
+  el.setAttribute?.('webkit-playsinline', 'true');
+  try {
+    if (
+      typeof document !== 'undefined' &&
+      document.body &&
+      typeof document.body.appendChild === 'function' &&
+      typeof HTMLElement !== 'undefined' &&
+      el instanceof HTMLElement
+    ) {
+      if (el.style) {
+        el.style.position = 'fixed';
+        el.style.width = '0px';
+        el.style.height = '0px';
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+      }
+      document.body.appendChild(el);
+    }
+  } catch {
+    // Ignore in mocked/headless environments
+  }
+}
+
 function getOrCreateAudioElement(): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof window.Audio === 'undefined') {
     return null;
   }
   if (!persistentAudioEl) {
     const el = new window.Audio();
-    el.preload = 'auto';
-    el.muted = false;
-    el.volume = 1;
-    el.setAttribute?.('playsinline', 'true');
-    el.setAttribute?.('webkit-playsinline', 'true');
-    try {
-      if (
-        typeof document !== 'undefined' &&
-        document.body &&
-        typeof document.body.appendChild === 'function' &&
-        typeof HTMLElement !== 'undefined' &&
-        el instanceof HTMLElement
-      ) {
-        el.style.display = 'none';
-        document.body.appendChild(el);
-      }
-    } catch {
-      // Ignore in mocked/headless environments
-    }
+    configureHiddenAudioElement(el);
     persistentAudioEl = el;
   }
   return persistentAudioEl;
+}
+
+function getOrCreateRemoteWebRtcAudioElement(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof window.Audio === 'undefined') {
+    return null;
+  }
+  if (!remoteWebRtcAudioEl) {
+    const el = new window.Audio();
+    el.autoplay = true;
+    configureHiddenAudioElement(el);
+    remoteWebRtcAudioEl = el;
+  }
+  return remoteWebRtcAudioEl;
+}
+
+function clearRemoteTrackUnmuteListeners(): void {
+  const cleanups = remoteTrackUnmuteCleanups;
+  remoteTrackUnmuteCleanups = [];
+  for (const fn of cleanups) {
+    try {
+      fn();
+    } catch {
+      // ignore
+    }
+  }
 }
 
 function getOrCreateAudioContext(): AudioContext | null {
@@ -216,6 +259,16 @@ export function unlockLiveAudio(): void {
     }
   } catch {
     isSilentUnlockPlayback = false;
+  }
+
+  try {
+    const rtcEl = getOrCreateRemoteWebRtcAudioElement();
+    if (rtcEl && !(rtcEl as HTMLMediaElement).srcObject) {
+      rtcEl.muted = false;
+      rtcEl.volume = 1;
+    }
+  } catch {
+    // ignore
   }
 
   try {
@@ -632,6 +685,16 @@ export async function replayLastBlockedAudio(): Promise<SpeakAssistantOutcome> {
   cancelLiveAudio();
   routeAudioToLoudspeaker();
   try {
+    const rtcEl = getOrCreateRemoteWebRtcAudioElement();
+    if (rtcEl && !(rtcEl as HTMLMediaElement).srcObject) {
+      rtcEl.muted = false;
+      rtcEl.volume = 1;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
     const ctx = getOrCreateAudioContext();
     if (ctx && ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
@@ -660,56 +723,70 @@ export async function replayLastBlockedAudio(): Promise<SpeakAssistantOutcome> {
 
 export async function attachRemoteWebRtcAudio(
   stream: MediaStream
-): Promise<{ played: boolean; blockedByAutoplay?: boolean; element: HTMLAudioElement | null }> {
-  const el = getOrCreateAudioElement();
+): Promise<{ played: boolean; blockedByAutoplay?: boolean; error?: string; element: HTMLAudioElement | null }> {
+  const el = getOrCreateRemoteWebRtcAudioElement();
   if (!el) {
     return { played: false, element: null };
   }
-  isSilentUnlockPlayback = false;
+  clearRemoteTrackUnmuteListeners();
   el.onended = null;
   el.onerror = null;
   el.autoplay = true;
   el.muted = false;
   el.volume = 1;
-  revokeActiveBlobUrl();
-  try {
-    el.removeAttribute?.('src');
-  } catch {
-    // ignore
-  }
   (el as HTMLMediaElement).srcObject = stream;
+
+  const tracks = typeof stream.getAudioTracks === 'function' ? stream.getAudioTracks() : [];
+  for (const track of tracks) {
+    if (typeof track.addEventListener === 'function') {
+      const onUnmute = () => {
+        if ((el as HTMLMediaElement).srcObject === stream && el.paused) {
+          void el.play().catch(() => {});
+        }
+      };
+      track.addEventListener('unmute', onUnmute);
+      remoteTrackUnmuteCleanups.push(() => {
+        track.removeEventListener?.('unmute', onUnmute);
+      });
+    }
+  }
+
   await preferLoudspeakerSink(el);
   try {
     await el.play();
     return { played: true, element: el };
   } catch (err) {
-    const name = err instanceof Error ? err.name : '';
     return {
       played: false,
-      blockedByAutoplay: name === 'NotAllowedError',
+      blockedByAutoplay: true,
+      error: err instanceof Error ? err.message : 'audio_play_failed',
       element: el,
     };
   }
 }
 
 export function setRemoteAudioMuted(muted: boolean): void {
-  if (persistentAudioEl) {
-    persistentAudioEl.muted = muted;
+  if (remoteWebRtcAudioEl) {
+    remoteWebRtcAudioEl.muted = muted;
   }
 }
 
 export function detachRemoteWebRtcAudio(): void {
   isSilentUnlockPlayback = false;
-  if (persistentAudioEl) {
+  clearRemoteTrackUnmuteListeners();
+  if (remoteWebRtcAudioEl) {
     try {
-      persistentAudioEl.onended = null;
-      persistentAudioEl.onerror = null;
-      persistentAudioEl.pause?.();
-      (persistentAudioEl as HTMLMediaElement).srcObject = null;
-      persistentAudioEl.muted = false;
+      remoteWebRtcAudioEl.onended = null;
+      remoteWebRtcAudioEl.onerror = null;
+      remoteWebRtcAudioEl.pause?.();
+      (remoteWebRtcAudioEl as HTMLMediaElement).srcObject = null;
+      remoteWebRtcAudioEl.muted = false;
     } catch {
       // ignore
     }
+  }
+  if (persistentAudioEl) {
+    persistentAudioEl.muted = false;
   }
   // Reset iOS communication routing lock cleanly
   setAudioSessionMode('playback');

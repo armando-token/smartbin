@@ -5,8 +5,8 @@ export type UiTheme = 'light' | 'dark';
 const STORAGE_KEY = 'fs-theme';
 
 const THEME_META_COLOR: Record<UiTheme, string> = {
-  light: '#f2f2f7',
-  dark: '#000000',
+  light: '#F9F9F7',
+  dark: '#141517',
 };
 
 export function getInitialTheme(): UiTheme {

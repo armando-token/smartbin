@@ -80,14 +80,30 @@ import type {
   SupportTicketSummaryDto,
   WatchdogPendingClarification,
 } from '../types/supportTickets';
+import type {
+  ClientRecordableEventType,
+  CosmeticSlot,
+  EquipCosmeticResponse,
+  GamificationAwardDto,
+  PulseSummaryResponse,
+  PurchaseShopItemResponse,
+  RecordGamificationActionResponse,
+} from '@veriwaste/domain';
+import type { SortingItemId } from '../utils/sortGuidance';
 import { createClientUuid } from '../utils/format';
 
 export type {
   ActionVerificationReceipt,
   AssistantActionProposal,
+  CosmeticSlot,
   DemoPresenterStatus,
+  EquipCosmeticResponse,
+  GamificationAwardDto,
   ListSupportTicketsResponse,
   ProposeAssistantActionResponse,
+  PulseSummaryResponse,
+  PurchaseShopItemResponse,
+  RecordGamificationActionResponse,
   SupportTicketCategory,
   SupportTicketDetailResponse,
   SupportTicketDto,
@@ -184,6 +200,44 @@ export interface LiveVoiceSessionResult {
   environment: 'live' | 'draft';
   voiceModel: string;
   voice: string;
+}
+
+export interface DetectedLocationContext {
+  source: 'gps' | 'manual';
+  latitude: number;
+  longitude: number;
+  city: string;
+  state: string;
+  country: string;
+  is_san_francisco: boolean;
+  nearest_site_id: string | null;
+  nearest_site_name: string | null;
+  distance_km: number | null;
+  auto_matched_site: boolean;
+  jurisdiction_label: string;
+  detected_at: string;
+}
+
+export interface CameraVisionResult {
+  detected_item: string;
+  matched_sf_rule_id: SortingItemId | null;
+  visible_bin_stream: 'recycling' | 'compost' | 'trash' | 'mixed' | 'none' | 'unclear';
+  recommended_bin: 'recycling' | 'compost' | 'trash' | 'abstain';
+  matched_bin_id: string | null;
+  is_wrong_bin: boolean;
+  confidence: number;
+  fill_band: '0_25' | '25_50' | '50_75' | '75_100' | 'overflow';
+  quality_status: 'ok' | 'blurry' | 'dark' | 'occluded' | 'unreadable';
+  material_codes: string[];
+  headline: string;
+  action_instruction: string;
+  spoken_feedback: string;
+  source_url: string | null;
+  source_label: string | null;
+  abstained: boolean;
+  abstain_reason: string | null;
+  model: string;
+  analyzed_at: string;
 }
 
 export interface Base44WebClient {
@@ -777,15 +831,19 @@ export const apiClient = {
   confirmEvidence(
     evidenceId: string,
     payload: ConfirmEvidenceRequest
-  ): Promise<ConfirmEvidenceResponse> {
+  ): Promise<ConfirmEvidenceResponse & { gamification_award?: GamificationAwardDto | null }> {
     if (isBase44Mode()) {
-      return invokeBase44<ConfirmEvidenceResponse>(
+      return invokeBase44<
+        ConfirmEvidenceResponse & { gamification_award?: GamificationAwardDto | null }
+      >(
         'vw-evidence',
         { action: 'confirm_evidence', evidence_id: evidenceId, ...payload },
         'Failed to confirm evidence'
       );
     }
-    return requestJson<ConfirmEvidenceResponse>(
+    return requestJson<
+      ConfirmEvidenceResponse & { gamification_award?: GamificationAwardDto | null }
+    >(
       `/api/v1/evidence/${encodeURIComponent(evidenceId)}/confirm`,
       {
         method: 'POST',
@@ -1410,11 +1468,58 @@ export const apiClient = {
     }
   },
 
+  async resolveLocationContext(params: {
+    latitude: number;
+    longitude: number;
+  }): Promise<DetectedLocationContext> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'Location detection requires an active SmartBin connection.');
+    }
+    return invokeBase44<DetectedLocationContext>(
+      'vw-ops-agents',
+      {
+        action: 'resolve_location_context',
+        latitude: params.latitude,
+        longitude: params.longitude,
+      },
+      'Location detection failed'
+    );
+  },
+
+  async analyzeCameraFrame(params: {
+    imageBase64: string;
+    mimeType?: string;
+    siteId: string;
+    locale?: 'en' | 'es';
+    detectedLocation?: DetectedLocationContext | null;
+  }): Promise<CameraVisionResult> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'AI Camera Vision requires an active SmartBin connection.');
+    }
+    return invokeBase44<CameraVisionResult>(
+      'vw-ops-agents',
+      {
+        action: 'analyze_camera_frame',
+        image_base64: params.imageBase64,
+        mime_type: params.mimeType ?? 'image/jpeg',
+        site_id: params.siteId,
+        locale: params.locale ?? 'en',
+        ...(params.detectedLocation ? { detected_location: params.detectedLocation } : {}),
+      },
+      'Camera AI vision analysis failed'
+    );
+  },
+
   async createLiveVoiceSession(params: {
     sdp: string;
     selectedSiteId?: string;
     selectedAuditId?: string | null;
     history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+    cameraVision?: CameraVisionResult | null;
+    detectedLocation?: DetectedLocationContext | null;
+    cameraLiveActive?: boolean;
+    uploadedPhotoName?: string | null;
+    activeTab?: string;
   }): Promise<LiveVoiceSessionResult | null> {
     if (!isBase44Mode()) {
       return null;
@@ -1436,6 +1541,13 @@ export const apiClient = {
           ...(params.selectedSiteId ? { selected_site_id: params.selectedSiteId } : {}),
           ...(params.selectedAuditId ? { selected_audit_id: params.selectedAuditId } : {}),
           ...(params.history ? { history: params.history } : {}),
+          ...(params.cameraVision ? { camera_vision: params.cameraVision } : {}),
+          ...(params.detectedLocation ? { detected_location: params.detectedLocation } : {}),
+          ...(params.cameraLiveActive !== undefined
+            ? { camera_live_active: params.cameraLiveActive }
+            : {}),
+          ...(params.uploadedPhotoName ? { uploaded_photo_name: params.uploadedPhotoName } : {}),
+          ...(params.activeTab ? { active_tab: params.activeTab } : {}),
         },
         'Create live voice session failed'
       );
@@ -1474,6 +1586,114 @@ export const apiClient = {
     } catch {
       // Best-effort remote cleanup
     }
+  },
+
+  async getPulseSummary(
+    siteId: string,
+    detectedLocation?: DetectedLocationContext | null
+  ): Promise<PulseSummaryResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<PulseSummaryResponse>(
+      'vw-gamification',
+      {
+        action: 'get_pulse_summary',
+        site_id: siteId,
+        ...(detectedLocation ? { detected_location: detectedLocation } : {}),
+      },
+      'Failed to load SmartBin Pulse summary'
+    );
+  },
+
+  async recordGamificationAction(params: {
+    siteId: string;
+    eventType: ClientRecordableEventType;
+    itemId?: string;
+    sourceRefId?: string;
+    idempotencyKey?: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<RecordGamificationActionResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<RecordGamificationActionResponse>(
+      'vw-gamification',
+      {
+        action: 'record_verified_action',
+        site_id: params.siteId,
+        event_type: params.eventType,
+        idempotency_key: params.idempotencyKey ?? createClientUuid(),
+        ...(params.itemId ? { item_id: params.itemId } : {}),
+        ...(params.sourceRefId ? { source_ref_id: params.sourceRefId } : {}),
+        ...(params.metadata ? { metadata: params.metadata } : {}),
+      },
+      'Failed to record verified sorting reward'
+    );
+  },
+
+  async claimDailyQuest(siteId: string): Promise<RecordGamificationActionResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<RecordGamificationActionResponse>(
+      'vw-gamification',
+      { action: 'claim_daily_quest', site_id: siteId },
+      'Failed to claim daily quest reward'
+    );
+  },
+
+  async claimBlockQuest(siteId: string): Promise<RecordGamificationActionResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Pulse requires an active SmartBin connection.');
+    }
+    return invokeBase44<RecordGamificationActionResponse>(
+      'vw-gamification',
+      { action: 'claim_block_quest', site_id: siteId },
+      'Failed to claim block goal bonus'
+    );
+  },
+
+  async purchaseShopItem(params: {
+    itemId: string;
+    expectedVersion: number;
+    idempotencyKey?: string;
+    autoEquip?: boolean;
+  }): Promise<PurchaseShopItemResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Shop requires an active SmartBin connection.');
+    }
+    return invokeBase44<PurchaseShopItemResponse>(
+      'vw-gamification',
+      {
+        action: 'purchase_shop_item',
+        item_id: params.itemId,
+        expected_version: params.expectedVersion,
+        idempotency_key: params.idempotencyKey ?? createClientUuid(),
+        auto_equip: params.autoEquip ?? true,
+      },
+      'Failed to purchase item from SmartBin Shop'
+    );
+  },
+
+  async equipCosmetic(params: {
+    slot: CosmeticSlot;
+    itemId: string | null;
+    expectedVersion: number;
+  }): Promise<EquipCosmeticResponse> {
+    if (!isBase44Mode()) {
+      throw new ApiClientError(503, 'VW_UNAVAILABLE', 'SmartBin Shop requires an active SmartBin connection.');
+    }
+    return invokeBase44<EquipCosmeticResponse>(
+      'vw-gamification',
+      {
+        action: 'equip_cosmetic',
+        slot: params.slot,
+        item_id: params.itemId,
+        expected_version: params.expectedVersion,
+      },
+      'Failed to equip cosmetic item'
+    );
   },
 
   // Support & Central Operations Tickets

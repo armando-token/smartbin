@@ -1,0 +1,177 @@
+{
+  "name": "GamificationProfile",
+  "description": "SmartBin Pulse user XP, spendable EcoCoins, streak shields, badges, and equipped cosmetics.",
+  "type": "object",
+  "properties": {
+    "vw_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical SmartBin Pulse profile UUID"
+    },
+    "org_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Organization UUID"
+    },
+    "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Canonical VeriWaste user UUID"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Display name shown in SmartBin Pulse and Block League"
+    },
+    "xp_total": {
+      "type": "integer",
+      "default": 0,
+      "description": "Monotonic experience points (never spent)"
+    },
+    "level": {
+      "type": "integer",
+      "default": 1,
+      "description": "Current SmartBin Pulse level (1..10)"
+    },
+    "eco_coins_balance": {
+      "type": "integer",
+      "default": 25,
+      "description": "Current spendable EcoCoins balance"
+    },
+    "eco_coins_lifetime": {
+      "type": "integer",
+      "default": 25,
+      "description": "Total EcoCoins earned over lifetime"
+    },
+    "current_streak_days": {
+      "type": "integer",
+      "default": 0,
+      "description": "Current consecutive clean civil days"
+    },
+    "best_streak_days": {
+      "type": "integer",
+      "default": 0,
+      "description": "Longest consecutive clean streak achieved"
+    },
+    "last_clean_civil_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Last clean civil date (YYYY-MM-DD in site timezone)"
+    },
+    "streak_shields_count": {
+      "type": "integer",
+      "default": 1,
+      "description": "Protected streak shields held (max 2)"
+    },
+    "double_xp_until_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Expiration timestamp for active 2x Clean Shift boost"
+    },
+    "active_skin_id": {
+      "type": "string",
+      "default": "skin_calm_alabaster",
+      "description": "Currently equipped Calm OS skin ID"
+    },
+    "active_mascot_id": {
+      "type": "string",
+      "default": "mascot_classic",
+      "description": "Currently equipped Bino mascot skin ID"
+    },
+    "active_frame_id": {
+      "type": "string",
+      "description": "Equipped Block League avatar frame ID"
+    },
+    "active_title_id": {
+      "type": "string",
+      "description": "Equipped Block League title ID"
+    },
+    "unlocked_item_ids": {
+      "type": "array",
+      "default": ["skin_calm_alabaster", "mascot_classic"],
+      "items": {
+        "type": "string"
+      },
+      "description": "Purchased or unlocked cosmetic item IDs"
+    },
+    "earned_badge_ids": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "description": "Earned SF mastery badge IDs"
+    },
+    "mistakes_prevented_count": {
+      "type": "integer",
+      "default": 0,
+      "description": "Verified wrong-bin mistakes prevented"
+    },
+    "clean_sorts_count": {
+      "type": "integer",
+      "default": 0,
+      "description": "Verified clean sorting actions"
+    },
+    "clean_photos_count": {
+      "type": "integer",
+      "default": 0,
+      "description": "Clean ok-quality photo confirmations"
+    },
+    "actions_closed_count": {
+      "type": "integer",
+      "default": 0,
+      "description": "Verified corrective action closures"
+    },
+    "weekly_xp": {
+      "type": "integer",
+      "default": 0,
+      "description": "XP accumulated in current ISO week"
+    },
+    "weekly_iso_week": {
+      "type": "string",
+      "description": "Current ISO week key (e.g. 2026-W49)"
+    },
+    "expected_version": {
+      "type": "integer",
+      "default": 1,
+      "description": "Optimistic concurrency lock version"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation timestamp"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last update timestamp"
+    }
+  },
+  "required": [
+    "vw_id",
+    "org_id",
+    "user_id",
+    "display_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

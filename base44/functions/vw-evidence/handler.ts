@@ -3,31 +3,27 @@ import {
   canConfirmEvidence,
   ConfirmEvidenceRequestSchema,
   CreateEvidenceRequestSchema,
-  ResolveEvidenceLinkRequestSchema,
   UuidSchema,
   VeriWasteError,
 } from '../../shared/contracts/index.ts';
+import { utcIsoToLocalCivilDate } from '../../shared/domain/index.ts';
 import {
-  invalidateDisputeOnEvidenceChange,
-  utcIsoToLocalCivilDate,
-} from '../../shared/domain/index.ts';
+  applyGamificationEventToStores,
+  type EntityStoreLike,
+} from '../../shared/domain/gamification.ts';
 import {
   assertValidStoredObject,
   conditionalUpdateVersioned,
-  emitTraceSpan,
   filterAllByQuery,
   findOneByVwId,
   handleFunctionError,
   hasSiteAccess,
   mapBinPhotoEvidenceDto,
-  mapDisputeDto,
-  mapEvidenceLinkDto,
   newUuid,
   nowIso,
   omitNullish,
   parseRequestPayload,
   resolveAuthenticatedSession,
-  toDtoId,
   zodParse,
   type Base44ClientLike,
 } from './runtime.ts';
@@ -204,7 +200,7 @@ export async function handleEvidenceRequest(
           source_evidence_id: evidenceId,
         });
         const openCa = existingCas.find(
-          (c) => c.status !== 'closed' && c.status !== 'resolved'
+          (c) => c.status !== 'closed' && c.status !== 'resolved' && c.status !== 'verified'
         );
         if (!openCa) {
           await srv.entities.CorrectiveAction.create(
@@ -235,247 +231,46 @@ export async function handleEvidenceRequest(
         }
       }
 
-      const invalidatedDisputeIds: string[] = [];
-      const changed =
-        priorQuality !== parsed.quality_status ||
-        priorFillBand !== newFillBand ||
-        JSON.stringify(priorLabels) !== JSON.stringify(parsed.confirmed_labels) ||
-        isAbstained;
-
-      if (changed) {
-        const linkedRows = await filterAllByQuery(srv.entities.EvidenceLink, {
-          org_id: session.org_id,
-          photo_evidence_id: evidenceId,
-        });
-        const siteLinks = await filterAllByQuery(srv.entities.EvidenceLink, {
-          org_id: session.org_id,
-          site_id: siteId,
-        });
-        const matchedSiteLinks = siteLinks.filter(
-          (lk) =>
-            String(lk.photo_evidence_id ?? '') === evidenceId ||
-            (Array.isArray(lk.candidate_ids) && lk.candidate_ids.includes(evidenceId))
-        );
-        const allLinks = [...linkedRows, ...matchedSiteLinks];
-        const auditIds = [...new Set(allLinks.map((lk) => String(lk.audit_id)))];
-        for (const auditId of auditIds) {
-          const disputes = await filterAllByQuery(srv.entities.DisputeAction, {
-            org_id: session.org_id,
-            audit_id: auditId,
-          });
-          for (const dRow of disputes) {
-            const dDto = mapDisputeDto(dRow);
-            const invRes = invalidateDisputeOnEvidenceChange({
-              dispute: dDto,
-              updated_package_payload: dDto.package_payload,
-              reason: `Evidence "${evidenceId}" modified on confirmation`,
-              triggered_by_event_id: evidenceId,
-              active_approval_id: null,
-              target_status: 'needs_evidence',
-            });
-            if (invRes.invalidated) {
-              await conditionalUpdateVersioned(
-                srv.entities.DisputeAction,
-                String(dRow.id),
-                dDto.expected_version,
-                {
-                  status: invRes.new_status,
-                  updated_date: now,
-                }
-              );
-              const pendingOutbox = await filterAllByQuery(srv.entities.OutboxMessage, {
-                org_id: session.org_id,
-                aggregate_id: dDto.id,
-                status: 'pending',
-              });
-              for (const ob of pendingOutbox) {
-                await srv.entities.OutboxMessage.update(String(ob.id), {
-                  status: 'failed',
-                  last_error: 'Invalidated by evidence confirmation change',
-                  updated_at: now,
-                });
-              }
-              await emitTraceSpan(base44, {
-                orgId: session.org_id,
-                siteId,
-                traceId,
-                runId: `dispute:${dDto.id}`,
-                actorRole: session.role,
-                agentName: 'guardian',
-                toolName: 'invalidate_dispute_on_evidence_change',
-                decision: 'BLOCK',
-                reasonCode: 'DISPUTE_INVALIDATED_PRE_DISPATCH',
-                metadata: invRes.event_payload as unknown as Record<string, unknown>,
-              });
-              invalidatedDisputeIds.push(dDto.id);
+      let gamificationAward = null;
+      if (confirmationStatus === 'confirmed' && parsed.quality_status === 'ok' && !hasContam && !hasOverflow) {
+        try {
+          const siteRow = await findOneByVwId(srv.entities.Site, siteId, session.org_id);
+          const siteTz =
+            siteRow && typeof siteRow.timezone === 'string' && siteRow.timezone
+              ? siteRow.timezone
+              : session.org_timezone;
+          const res = await applyGamificationEventToStores(
+            {
+              profileStore: srv.entities.GamificationProfile as unknown as EntityStoreLike,
+              ledgerStore: srv.entities.GamificationEventLedger as unknown as EntityStoreLike,
+            },
+            {
+              orgId: session.org_id,
+              userId: session.user_id,
+              displayName: session.display_name,
+              siteId,
+              eventType: 'clean_photo_confirmed',
+              idempotencyKey: `ev_confirm:${evidenceId}`,
+              sourceRefId: evidenceId,
+              metadata: {
+                bin_id: String(evRow.bin_id ?? ''),
+                stream: String(evRow.stream ?? ''),
+              },
+              timezone: siteTz,
+              nowIso: now,
+              enforceClientCaps: false,
             }
-          }
+          );
+          gamificationAward = res.award;
+        } catch {
+          // Non-blocking: evidence confirmation must still succeed even if bonus fails
         }
       }
 
       return toJson({
         evidence: mapBinPhotoEvidenceDto(updated),
-        invalidated_dispute_ids: invalidatedDisputeIds,
-      });
-    }
-
-    if (action === 'resolve_evidence_link') {
-      if (!canConfirmEvidence(session.role)) {
-        throw new VeriWasteError(
-          'VW_FORBIDDEN',
-          `Role "${session.role}" cannot resolve evidence links`
-        );
-      }
-
-      const linkId = zodParse(UuidSchema, body.link_id);
-      const parsed = zodParse(ResolveEvidenceLinkRequestSchema, body);
-      const linkRow = await findOneByVwId(
-        srv.entities.EvidenceLink,
-        linkId,
-        session.org_id
-      );
-      if (!linkRow) {
-        throw new VeriWasteError('VW_NOT_FOUND', `Evidence link "${linkId}" not found`);
-      }
-
-      const auditId = String(linkRow.audit_id);
-      const auditRow = await findOneByVwId(
-        srv.entities.InvoiceAudit,
-        auditId,
-        session.org_id
-      );
-      if (!auditRow) {
-        throw new VeriWasteError('VW_NOT_FOUND', `Audit "${auditId}" not found`);
-      }
-      const siteId = String(auditRow.site_id);
-      if (!hasSiteAccess(session.role, session.site_ids, siteId)) {
-        throw new VeriWasteError('VW_FORBIDDEN', `No access to site "${siteId}"`);
-      }
-
-      const now = nowIso();
-      const corroborated = parsed.match_status === 'MATCHED';
-      const updatedLink = await srv.entities.EvidenceLink.update(
-        String(linkRow.id),
-        omitNullish({
-          match_status: parsed.match_status,
-          resolution_reason: parsed.resolution_reason,
-          selected_photo_id: parsed.selected_photo_id ?? undefined,
-          selected_ticket_id: parsed.selected_ticket_id ?? undefined,
-          corroborated,
-          resolved_by: session.user_id,
-          resolved_at: now,
-          updated_at: now,
-        })
-      );
-
-      const lineId = linkRow.line_id ? String(linkRow.line_id) : null;
-      if (lineId) {
-        const lineRow = await findOneByVwId(
-          srv.entities.InvoiceLine,
-          lineId,
-          session.org_id
-        );
-        if (lineRow) {
-          await srv.entities.InvoiceLine.update(String(lineRow.id), {
-            evidence_status: parsed.match_status,
-          });
-        }
-        const findingRows = await filterAllByQuery(srv.entities.Finding, {
-          org_id: session.org_id,
-          audit_id: auditId,
-          line_id: lineId,
-        });
-        for (const findingRow of findingRows) {
-          if (parsed.match_status === 'MATCHED') {
-            await srv.entities.Finding.update(
-              String(findingRow.id),
-              omitNullish({
-                evidence_status: 'MATCHED',
-                validated_minor: findingRow.possible_minor ?? undefined,
-                status:
-                  findingRow.status === 'possible' || findingRow.status === 'in_review'
-                    ? 'validated'
-                    : String(findingRow.status),
-                abstained: false,
-              })
-            );
-          } else {
-            const nextStatus =
-              parsed.match_status === 'CONTRADICTORY' ||
-              parsed.match_status === 'BLOCKED_OUT_OF_SCOPE'
-                ? 'abstained'
-                : String(findingRow.status ?? 'in_review');
-            await srv.entities.Finding.update(String(findingRow.id), {
-              evidence_status: parsed.match_status,
-              status: nextStatus,
-              abstained: nextStatus === 'abstained',
-            });
-          }
-        }
-      } else if (linkRow.finding_id) {
-        const findingRow = await findOneByVwId(
-          srv.entities.Finding,
-          String(linkRow.finding_id),
-          session.org_id
-        );
-        if (findingRow && (findingRow.status === 'in_review' || findingRow.status === 'possible')) {
-          const nextFindingStatus =
-            parsed.match_status === 'MATCHED'
-              ? 'validated'
-              : parsed.match_status === 'CONTRADICTORY' ||
-                  parsed.match_status === 'BLOCKED_OUT_OF_SCOPE'
-                ? 'abstained'
-                : 'in_review';
-          await srv.entities.Finding.update(
-            String(findingRow.id),
-            omitNullish({
-              evidence_status: parsed.match_status,
-              validated_minor:
-                parsed.match_status === 'MATCHED'
-                  ? findingRow.possible_minor ?? undefined
-                  : undefined,
-              status: nextFindingStatus,
-              abstained: nextFindingStatus === 'abstained',
-            })
-          );
-        }
-      }
-
-      const invalidatedDisputeIds: string[] = [];
-      if (!corroborated) {
-        const disputes = await filterAllByQuery(srv.entities.DisputeAction, {
-          org_id: session.org_id,
-          audit_id: auditId,
-        });
-        for (const dRow of disputes) {
-          const dDto = mapDisputeDto(dRow);
-          const invRes = invalidateDisputeOnEvidenceChange({
-            dispute: dDto,
-            updated_package_payload: dDto.package_payload,
-            reason: `Evidence link "${linkId}" resolved as ${parsed.match_status}: ${parsed.resolution_reason}`,
-            triggered_by_event_id: linkId,
-            active_approval_id: null,
-            target_status: 'needs_evidence',
-          });
-          if (invRes.invalidated) {
-            await conditionalUpdateVersioned(
-              srv.entities.DisputeAction,
-              String(dRow.id),
-              dDto.expected_version,
-              {
-                status: invRes.new_status,
-                updated_date: now,
-              }
-            );
-            invalidatedDisputeIds.push(dDto.id);
-          }
-        }
-      }
-
-      return toJson({
-        link: mapEvidenceLinkDto(updatedLink),
-        invalidated_dispute_ids: invalidatedDisputeIds,
-        id: toDtoId(updatedLink),
+        invalidated_dispute_ids: [],
+        ...(gamificationAward ? { gamification_award: gamificationAward } : {}),
       });
     }
 

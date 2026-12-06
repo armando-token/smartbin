@@ -3,6 +3,8 @@ import {
   apiClient,
   isBase44Mode,
   type AskSpeechResult,
+  type CameraVisionResult,
+  type DetectedLocationContext,
   type LiveVoiceSessionResult,
 } from '../api/client';
 import type { Locale } from '../i18n/translations';
@@ -181,13 +183,25 @@ export interface UseLiveVoiceOptions {
   selectedSiteId?: string;
   selectedAuditId?: string | null;
   getRecentHistory?: () => Array<{ role: 'user' | 'assistant'; text: string }>;
+  getCameraVision?: () => CameraVisionResult | null;
+  prepareFreshCameraVision?: () => Promise<CameraVisionResult | null>;
+  getDetectedLocation?: () => DetectedLocationContext | null;
+  getCameraLiveActive?: () => boolean;
+  getUploadedPhotoName?: () => string | null;
+  getActiveTab?: () => string;
   createWebRtcSession?: (params: {
     sdp: string;
     selectedSiteId?: string;
     selectedAuditId?: string | null;
     history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+    cameraVision?: CameraVisionResult | null;
+    detectedLocation?: DetectedLocationContext | null;
+    cameraLiveActive?: boolean;
+    uploadedPhotoName?: string | null;
+    activeTab?: string;
   }) => Promise<LiveVoiceSessionResult | null>;
   endWebRtcSession?: (sessionId: string) => Promise<void>;
+  onWebRtcReady?: (info: { vision: CameraVisionResult | null; isContextRefresh: boolean }) => void;
   onUserLiveTranscript?: (text: string) => void;
   onUserLiveDelta?: (turnId: string, delta: string) => void;
   onUserLiveDone?: (turnId: string, fullText: string) => void;
@@ -215,7 +229,9 @@ export interface UseLiveVoiceResult {
   toggleMicMute: () => void;
   replayBlockedAudio: () => void;
   speakText: (rawText: string) => Promise<void>;
+  speakProactiveUpdate: (rawText: string, ttsLocale?: Locale) => Promise<void>;
   sendLiveText: (text: string) => boolean;
+  restartLiveWithFreshContext: (silentRefresh?: boolean) => void;
 }
 
 async function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 600): Promise<void> {
@@ -255,8 +271,15 @@ export function useLiveVoiceConversation({
   selectedSiteId,
   selectedAuditId,
   getRecentHistory,
+  getCameraVision,
+  prepareFreshCameraVision,
+  getDetectedLocation,
+  getCameraLiveActive,
+  getUploadedPhotoName,
+  getActiveTab,
   createWebRtcSession,
   endWebRtcSession,
+  onWebRtcReady,
   onUserLiveTranscript,
   onUserLiveDelta,
   onUserLiveDone,
@@ -297,6 +320,8 @@ export function useLiveVoiceConversation({
   const analyserCtxRef = useRef<AudioContext | null>(null);
   const analyserTimerRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const connectWatchdogRef = useRef<number | null>(null);
+  const webrtcConnectedRef = useRef(false);
   const liveSubtitleRef = useRef<{ responseId: string; text: string }>({
     responseId: '',
     text: '',
@@ -327,6 +352,20 @@ export function useLiveVoiceConversation({
   auditIdRef.current = selectedAuditId;
   const historyRef = useRef(getRecentHistory);
   historyRef.current = getRecentHistory;
+  const cameraVisionRef = useRef(getCameraVision);
+  cameraVisionRef.current = getCameraVision;
+  const prepareVisionRef = useRef(prepareFreshCameraVision);
+  prepareVisionRef.current = prepareFreshCameraVision;
+  const detectedLocationRef = useRef(getDetectedLocation);
+  detectedLocationRef.current = getDetectedLocation;
+  const cameraLiveActiveRef = useRef(getCameraLiveActive);
+  cameraLiveActiveRef.current = getCameraLiveActive;
+  const uploadedPhotoNameRef = useRef(getUploadedPhotoName);
+  uploadedPhotoNameRef.current = getUploadedPhotoName;
+  const activeTabRef = useRef(getActiveTab);
+  activeTabRef.current = getActiveTab;
+  const onWebRtcReadyRef = useRef(onWebRtcReady);
+  onWebRtcReadyRef.current = onWebRtcReady;
 
   const createWebRtcRef = useRef(
     createWebRtcSession ??
@@ -513,6 +552,11 @@ export function useLiveVoiceConversation({
   }, [setPhaseSync]);
 
   const cleanupWebRtc = useCallback(() => {
+    if (connectWatchdogRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(connectWatchdogRef.current);
+      connectWatchdogRef.current = null;
+    }
+    webrtcConnectedRef.current = false;
     if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
       window.clearTimeout(userTurnTimerRef.current);
       userTurnTimerRef.current = null;
@@ -530,6 +574,7 @@ export function useLiveVoiceConversation({
         dc.onmessage = null;
         dc.onopen = null;
         dc.onclose = null;
+        dc.onerror = null;
         dc.close();
       } catch {
         // ignore
@@ -541,6 +586,7 @@ export function useLiveVoiceConversation({
     if (pc) {
       try {
         pc.ontrack = null;
+        pc.oniceconnectionstatechange = null;
         pc.onconnectionstatechange = null;
         pc.close();
       } catch {
@@ -835,8 +881,8 @@ export function useLiveVoiceConversation({
 
   startListeningTurnRef.current = startListeningTurn;
 
-  const startWebRtcLive = useCallback(async () => {
-    setVoiceEngineLabel('Connecting LIVE…');
+  const startWebRtcLive = useCallback(async (isContextRefresh = false) => {
+    setVoiceEngineLabel(isContextRefresh ? 'Updating LIVE context…' : 'Connecting LIVE…');
     setPhaseSync('thinking');
 
     // iOS 16.4+ WebKit sequence: auto -> getUserMedia -> play-and-record
@@ -878,10 +924,52 @@ export function useLiveVoiceConversation({
     setAudioSessionMode('play-and-record');
     localStreamRef.current = stream;
 
+    let initialVision = cameraVisionRef.current?.() ?? null;
+    if (!isContextRefresh && cameraLiveActiveRef.current?.() && prepareVisionRef.current) {
+      setVoiceEngineLabel('Scanning live camera…');
+      try {
+        const freshVision = await Promise.race([
+          prepareVisionRef.current().catch(() => null),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 4500)),
+        ]);
+        if (freshVision) initialVision = freshVision;
+      } catch {
+        // Proceed with existing context
+      }
+    }
+
+    if (!activeRef.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+
     let pc: RTCPeerConnection;
     let dc: RTCDataChannel;
+    let resolvedSessionMeta: { voiceModel: string; voice: string } | null = null;
+    const markWebRtcReady = () => {
+      if (!activeRef.current || webrtcConnectedRef.current || !resolvedSessionMeta) {
+        return;
+      }
+      webrtcConnectedRef.current = true;
+      if (connectWatchdogRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(connectWatchdogRef.current);
+        connectWatchdogRef.current = null;
+      }
+      setError(null);
+      setTransportSync('webrtc');
+      setVoiceEngineLabel(
+        `WebRTC Live · ${resolvedSessionMeta.voiceModel} (${resolvedSessionMeta.voice})`
+      );
+      setPhaseSync('listening');
+      onWebRtcReadyRef.current?.({ vision: initialVision, isContextRefresh });
+    };
+
     try {
-      pc = new RTCPeerConnection();
+      pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+        ],
+      });
       pcRef.current = pc;
 
       for (const track of stream.getTracks()) {
@@ -896,21 +984,54 @@ export function useLiveVoiceConversation({
         remoteStreamRef.current = remoteStream;
         void attachRemoteWebRtcAudio(remoteStream).then((res) => {
           setRemoteAudioMuted(mutedRef.current);
-          if (res.blockedByAutoplay && activeRef.current) {
+          if (!res.played && activeRef.current) {
             setAudioBlockedText('live-stream');
             setError('Tap "Enable Audio" to unmute live voice output.');
           }
         });
       };
 
+      pc.oniceconnectionstatechange = () => {
+        const ice = pc.iceConnectionState;
+        if (ice === 'connected' || ice === 'completed') {
+          markWebRtcReady();
+        } else if (ice === 'failed' || ice === 'closed') {
+          if (activeRef.current && transportRef.current === 'webrtc') {
+            setError('Live WebRTC audio connection closed. Tap the orb to reconnect.');
+            stopLive();
+            setPhaseSync('error');
+          }
+        }
+      };
+
       pc.onconnectionstatechange = () => {
         const st = pc.connectionState;
         if (st === 'failed' || st === 'closed') {
           if (activeRef.current && transportRef.current === 'webrtc') {
-            setError('Live WebRTC audio connection closed.');
+            setError('Live WebRTC audio connection closed. Tap the orb to reconnect.');
             stopLive();
             setPhaseSync('error');
           }
+        }
+      };
+
+      dc.onopen = () => {
+        markWebRtcReady();
+      };
+
+      dc.onclose = () => {
+        if (activeRef.current && webrtcConnectedRef.current && transportRef.current === 'webrtc') {
+          setError('Live voice data channel disconnected. Tap the orb to reconnect.');
+          stopLive();
+          setPhaseSync('error');
+        }
+      };
+
+      dc.onerror = () => {
+        if (activeRef.current && webrtcConnectedRef.current && transportRef.current === 'webrtc') {
+          setError('Live voice data channel error. Tap the orb to reconnect.');
+          stopLive();
+          setPhaseSync('error');
         }
       };
 
@@ -1041,7 +1162,7 @@ export function useLiveVoiceConversation({
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc, 600);
+      await waitForIceGathering(pc, 1000);
 
       if (!activeRef.current) {
         cleanupWebRtc();
@@ -1054,6 +1175,11 @@ export function useLiveVoiceConversation({
         selectedSiteId: siteIdRef.current,
         selectedAuditId: auditIdRef.current,
         history: historyRef.current?.().slice(-6),
+        cameraVision: initialVision,
+        detectedLocation: detectedLocationRef.current?.() ?? null,
+        cameraLiveActive: cameraLiveActiveRef.current?.(),
+        uploadedPhotoName: uploadedPhotoNameRef.current?.() ?? null,
+        activeTab: activeTabRef.current?.(),
       });
 
       if (!activeRef.current) {
@@ -1079,10 +1205,38 @@ export function useLiveVoiceConversation({
         return;
       }
 
+      resolvedSessionMeta = {
+        voiceModel: sessionRes.voiceModel,
+        voice: sessionRes.voice,
+      };
       startWebRtcAnalyser(stream);
       setTransportSync('webrtc');
-      setVoiceEngineLabel(`WebRTC Live · ${sessionRes.voiceModel} (${sessionRes.voice})`);
-      setPhaseSync('listening');
+      setVoiceEngineLabel('Connecting LIVE audio…');
+      setPhaseSync('thinking');
+
+      if (
+        dc.readyState === 'open' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed'
+      ) {
+        markWebRtcReady();
+      } else if (typeof window !== 'undefined') {
+        connectWatchdogRef.current = window.setTimeout(() => {
+          connectWatchdogRef.current = null;
+          if (!activeRef.current || webrtcConnectedRef.current) return;
+          cleanupWebRtc();
+          if (getSpeechCtor()) {
+            startListeningTurn();
+            return;
+          }
+          setError(
+            'Live WebRTC audio could not connect on this network. Tap the orb to retry or use text chat.'
+          );
+          activeRef.current = false;
+          setTransportSync('off');
+          setPhaseSync('error');
+        }, 10_000);
+      }
     } catch (err) {
       cleanupWebRtc();
       if (getSpeechCtor()) {
@@ -1237,11 +1391,54 @@ export function useLiveVoiceConversation({
     [speakAndContinue]
   );
 
+  const speakProactiveUpdate = useCallback(
+    async (rawText: string, ttsLocale?: Locale) => {
+      if (!activeRef.current || mutedRef.current || !rawText.trim()) return;
+      if (phaseRef.current === 'speaking') return;
+      const stream = localStreamRef.current;
+      if (stream) {
+        for (const tr of stream.getAudioTracks()) {
+          tr.enabled = false;
+        }
+      }
+      try {
+        setPhaseSync('speaking');
+        await speakAssistantText(rawText, {
+          locale: ttsLocale ?? localeRef.current,
+          synthesizeSpeech: synthRef.current,
+        });
+      } finally {
+        if (localStreamRef.current) {
+          for (const tr of localStreamRef.current.getAudioTracks()) {
+            tr.enabled = !micMutedRef.current;
+          }
+        }
+        if (activeRef.current && (phaseRef.current as LiveVoicePhase) === 'speaking') {
+          setPhaseSync('listening');
+        }
+      }
+    },
+    [setPhaseSync]
+  );
+
   const sendLiveText = useCallback((_text: string): boolean => {
     // OAlive's frontend DataChannel restricts client-sent item/response events (event_not_allowed);
     // return false so typed queries route cleanly through Ask VeriWaste backend/determinism.
     return false;
   }, []);
+
+  const restartLiveWithFreshContext = useCallback(
+    (silentRefresh = true) => {
+      if (!activeRef.current || transportRef.current !== 'webrtc') return;
+      cleanupWebRtc();
+      clearTimersAndRec();
+      setInterimTranscript('');
+      setVoiceEngineLabel('Updating camera context…');
+      setPhaseSync('thinking');
+      void startWebRtcLive(silentRefresh);
+    },
+    [cleanupWebRtc, clearTimersAndRec, setPhaseSync, startWebRtcLive]
+  );
 
   useEffect(() => {
     return () => {
@@ -1274,6 +1471,8 @@ export function useLiveVoiceConversation({
     toggleMicMute,
     replayBlockedAudio,
     speakText,
+    speakProactiveUpdate,
     sendLiveText,
+    restartLiveWithFreshContext,
   };
 }

@@ -2,7 +2,13 @@
   "name": "smartbin",
   "version": "0.1.0",
   "private": true,
-  "description": "SmartBin — Base44 application bootstrapped from VeriWaste OS",
+  "license": "MIT",
+  "description": "SmartBin OS — Real-Time San Francisco Waste AI Vision, ChatGPT LIVE WebRTC Voice & Behavioral Pulse Platform on Base44",
+  "homepage": "https://data.controlnautas.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/armando-token/smartbin.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {

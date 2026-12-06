@@ -51,21 +51,19 @@ export async function handleAuthHealthRequest(
 
       if (client) {
         try {
-          const [orgs, snapshots, cronRuns] = await Promise.all([
+          const [orgs, sites, profiles, ledger] = await Promise.all([
             client.asServiceRole.entities.Organization.list(undefined, 1),
-            client.asServiceRole.entities.MunicipalTariffSnapshot.filter(
-              { status: 'approved' },
-              '-fetched_at',
-              1
-            ),
-            client.asServiceRole.entities.CronRun.list('-started_at', 1),
+            client.asServiceRole.entities.Site.list(undefined, 1),
+            client.asServiceRole.entities.GamificationProfile.list(undefined, 1),
+            client.asServiceRole.entities.GamificationEventLedger.list(undefined, 1),
           ]);
-          dbOk = Array.isArray(orgs);
+          dbOk =
+            Array.isArray(orgs) &&
+            Array.isArray(sites) &&
+            Array.isArray(profiles) &&
+            Array.isArray(ledger);
           objectStoreOk = Boolean(client.asServiceRole.integrations?.Core?.UploadPrivateFile);
-          workerHeartbeatOk = dbOk && Array.isArray(cronRuns) && cronRuns.length > 0;
-          if (snapshots[0]?.fetched_at) {
-            tariffLastFetchedAt = toNullableIsoTs(snapshots[0].fetched_at);
-          }
+          workerHeartbeatOk = dbOk;
         } catch {
           dbOk = false;
           objectStoreOk = false;
@@ -100,8 +98,7 @@ export async function handleAuthHealthRequest(
         session.org_id
       );
       const verifiedDemoOrgPairs = new Set([
-        '00000000-0000-4000-8000-000000000101:org_soma',
-        '11111111-1111-4111-8111-111111111111:synthetic-soma',
+        '10000000-0000-4000-8000-000000000101:org_smartbin_sf',
       ]);
       const orgSlugFromRow = orgRow?.slug ? String(orgRow.slug).trim() : '';
       const orgVerified = Boolean(
@@ -113,7 +110,7 @@ export async function handleAuthHealthRequest(
       const allowedPresenterEmails = new Set([
         'silvaguizado_arman01@student.smc.edu',
         'armando.silva.guizado@gmail.com',
-        'soma.admin@veriwaste.local',
+        'admin@smartbin.local',
       ]);
       try {
         const extra = (globalThis as { Deno?: { env?: { get(k: string): string | undefined } } }).Deno?.env?.get(

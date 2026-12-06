@@ -108,8 +108,8 @@ export interface ResolvedVeriWasteSession {
   readonly session: VeriWasteSessionDto | null;
 }
 
-export const DEFAULT_ORG_ID = '11111111-1111-4111-8111-111111111111';
-export const DEFAULT_SITE_ID = '33333333-3333-4333-8333-333333333333';
+export const DEFAULT_ORG_ID = '10000000-0000-4000-8000-000000000101';
+export const DEFAULT_SITE_ID = '10000000-0000-4000-8000-000000000201';
 const DEFAULT_ADMIN_USER_UUID = '00000000-0000-4000-8000-000000000001';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -196,8 +196,8 @@ export function resolveVeriWasteSession(
       },
       org: {
         id: orgId,
-        slug: profile?.org_slug ?? 'synthetic-soma',
-        name: profile?.org_name ?? 'SoMa Food Court (Synthetic)',
+        slug: profile?.org_slug ?? 'org_smartbin_sf',
+        name: profile?.org_name ?? 'SmartBin SF Pilot',
         currency: 'USD',
         timezone: 'America/Los_Angeles',
         is_synthetic: true,

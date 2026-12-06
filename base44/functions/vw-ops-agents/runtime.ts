@@ -352,7 +352,7 @@ export async function resolveAuthenticatedSession(
   if (orgByVw[0]) {
     orgRow = orgByVw[0];
   } else if (!profile && orgId === DEFAULT_ORG_ID) {
-    const somaOrg = await client.asServiceRole.entities.Organization.filter({ slug: 'org_soma' });
+    const somaOrg = await client.asServiceRole.entities.Organization.filter({ slug: 'org_smartbin_sf' });
     if (somaOrg[0]) {
       orgRow = somaOrg[0];
       orgId = toDtoId(somaOrg[0]);
