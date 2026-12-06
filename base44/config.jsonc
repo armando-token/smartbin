@@ -1,7 +1,7 @@
 {
   "name": "SmartBin",
   "description": "SmartBin — Base44 application bootstrapped from the VeriWaste OS architecture.",
-  "visibility": "private",
+  "visibility": "public",
   "entitiesDir": "./entities",
   "functionsDir": "./functions",
   "site": {

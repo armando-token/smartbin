@@ -655,6 +655,7 @@ export function App() {
 
   async function handleLogout() {
     const prevSession = session;
+    const isGuestSession = prevSession?.user.email === 'guest@smartbin.public';
     if (prevSession) {
       await clearOfflineQueueOnLogout(prevSession.org.id, prevSession.user.id);
       clearPulseCacheOnLogout(prevSession.org.id, prevSession.user.id);
@@ -662,7 +663,9 @@ export function App() {
       await clearOfflineQueueOnLogout();
       clearPulseCacheOnLogout();
     }
-    await apiClient.logout();
+    if (!isGuestSession) {
+      await apiClient.logout();
+    }
     setSession(null);
     setBootAuthError(null);
     setSites([]);
@@ -791,6 +794,12 @@ export function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onAuthenticated={(me) => {
+          setOfflineQueueUserScope(me.org.id, me.user.id);
+          setBootAuthError(null);
+          setSession(me);
+        }}
+        onContinueAsGuest={async () => {
+          const me = await apiClient.getMe();
           setOfflineQueueUserScope(me.org.id, me.user.id);
           setBootAuthError(null);
           setSession(me);

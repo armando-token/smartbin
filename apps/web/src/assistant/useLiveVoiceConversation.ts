@@ -12,10 +12,16 @@ import {
   attachRemoteWebRtcAudio,
   cancelLiveAudio,
   detachRemoteWebRtcAudio,
+  getSharedAudioContext,
+  hasExternalAudioOutput,
+  inferSpeechLocaleFromText,
+  isMobileHandset,
+  kickRemoteAudioRoute,
   prepareAudioSessionForListening,
   replayLastBlockedAudio,
   routeAudioToLoudspeaker,
   setAudioSessionMode,
+  setRemoteAudioBoost,
   setRemoteAudioMuted,
   speakAssistantText,
   stripForSpeech,
@@ -27,6 +33,7 @@ export { stripForSpeech };
 
 export type LiveVoicePhase = 'off' | 'listening' | 'thinking' | 'speaking' | 'error';
 export type LiveVoiceTransport = 'off' | 'webrtc' | 'fallback';
+export type LiveAudioOutputMode = 'loudspeaker' | 'webrtc';
 
 export type RealtimeParsedEvent =
   | { kind: 'user_speech_started' }
@@ -214,6 +221,11 @@ export interface UseLiveVoiceResult {
   ttsSupported: boolean;
   phase: LiveVoicePhase;
   transport: LiveVoiceTransport;
+  audioMode: LiveAudioOutputMode;
+  speakerBoost: boolean;
+  mobileHandset: boolean;
+  tapToSpeakNeeded: boolean;
+  canUseLoudspeakerMode: boolean;
   active: boolean;
   muted: boolean;
   micMuted: boolean;
@@ -222,11 +234,15 @@ export interface UseLiveVoiceResult {
   voiceEngineLabel: string | null;
   audioBlockedText: string | null;
   error: string | null;
-  startLive: () => void;
+  startLive: (overrideMode?: LiveAudioOutputMode) => void;
   stopLive: () => void;
   interruptAndListen: () => void;
   toggleMute: () => void;
   toggleMicMute: () => void;
+  switchAudioMode: (nextMode: LiveAudioOutputMode) => void;
+  toggleSpeakerBoost: () => void;
+  refreshAudioRoute: () => void;
+  resumeTapToSpeak: () => void;
   replayBlockedAudio: () => void;
   speakText: (rawText: string) => Promise<void>;
   speakProactiveUpdate: (rawText: string, ttsLocale?: Locale) => Promise<void>;
@@ -290,6 +306,15 @@ export function useLiveVoiceConversation({
   const [ttsSupported, setTtsSupported] = useState(false);
   const [phase, setPhase] = useState<LiveVoicePhase>('off');
   const [transport, setTransport] = useState<LiveVoiceTransport>('off');
+  const [mobileHandset, setMobileHandset] = useState(() => isMobileHandset());
+  const [canUseLoudspeakerMode, setCanUseLoudspeakerMode] = useState(
+    () => getSpeechCtor() !== null
+  );
+  const [audioMode, setAudioMode] = useState<LiveAudioOutputMode>(() =>
+    isMobileHandset() && getSpeechCtor() !== null ? 'loudspeaker' : 'webrtc'
+  );
+  const [speakerBoost, setSpeakerBoost] = useState(() => isMobileHandset());
+  const [tapToSpeakNeeded, setTapToSpeakNeeded] = useState(false);
   const [muted, setMuted] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
@@ -301,6 +326,12 @@ export function useLiveVoiceConversation({
   const activeRef = useRef(false);
   const phaseRef = useRef<LiveVoicePhase>('off');
   const transportRef = useRef<LiveVoiceTransport>('off');
+  const audioModeRef = useRef<LiveAudioOutputMode>(audioMode);
+  const speakerBoostRef = useRef(speakerBoost);
+  const hasHeadsetRef = useRef(false);
+  const userChoseModeRef = useRef(false);
+  const aiSpeakingGatedMicRef = useRef(false);
+  const micUngateTimerRef = useRef<number | null>(null);
   const mutedRef = useRef(false);
   const micMutedRef = useRef(false);
 
@@ -311,13 +342,15 @@ export function useLiveVoiceConversation({
   const pulseTickRef = useRef(0);
   const restartTimerRef = useRef<number | null>(null);
   const consecutiveErrRef = useRef(0);
+  const fastEmptyRestartsRef = useRef(0);
 
   // WebRTC Full-Duplex refs
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
-  const analyserCtxRef = useRef<AudioContext | null>(null);
+  const analyserSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const analyserNodeRef = useRef<AnalyserNode | null>(null);
   const analyserTimerRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const connectWatchdogRef = useRef<number | null>(null);
@@ -406,18 +439,44 @@ export function useLiveVoiceConversation({
   }, []);
 
   useEffect(() => {
+    const mobile = isMobileHandset();
+    const hasSpeechRec = getSpeechCtor() !== null;
     const hasWebRtc =
       typeof window !== 'undefined' &&
       typeof RTCPeerConnection !== 'undefined' &&
       typeof navigator !== 'undefined' &&
       Boolean(navigator.mediaDevices?.getUserMedia);
-    setSttSupported(hasWebRtc || getSpeechCtor() !== null);
+    setMobileHandset(mobile);
+    setCanUseLoudspeakerMode(hasSpeechRec);
+    setSttSupported(hasWebRtc || hasSpeechRec);
     const hasAudio = typeof window !== 'undefined' && typeof window.Audio !== 'undefined';
     const hasSpeechSynth =
       typeof window !== 'undefined' &&
       'speechSynthesis' in window &&
       typeof window.SpeechSynthesisUtterance !== 'undefined';
     setTtsSupported(hasWebRtc || hasAudio || hasSpeechSynth);
+
+    const refreshHeadsetState = () => {
+      void hasExternalAudioOutput().then((external) => {
+        hasHeadsetRef.current = external;
+        if (mobile && hasSpeechRec && !userChoseModeRef.current && !activeRef.current) {
+          const nextMode: LiveAudioOutputMode = external ? 'webrtc' : 'loudspeaker';
+          audioModeRef.current = nextMode;
+          setAudioMode(nextMode);
+        }
+      });
+    };
+    refreshHeadsetState();
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.mediaDevices?.addEventListener === 'function'
+    ) {
+      navigator.mediaDevices.addEventListener('devicechange', refreshHeadsetState);
+      return () => {
+        navigator.mediaDevices?.removeEventListener?.('devicechange', refreshHeadsetState);
+      };
+    }
+    return undefined;
   }, []);
 
   const stopVisualActivityPulse = useCallback(() => {
@@ -454,32 +513,48 @@ export function useLiveVoiceConversation({
       window.clearInterval(analyserTimerRef.current);
       analyserTimerRef.current = null;
     }
-    if (analyserCtxRef.current) {
+    if (analyserSourceRef.current) {
       try {
-        void analyserCtxRef.current.close();
+        analyserSourceRef.current.disconnect();
       } catch {
         // ignore
       }
-      analyserCtxRef.current = null;
+      analyserSourceRef.current = null;
+    }
+    if (analyserNodeRef.current) {
+      try {
+        analyserNodeRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      analyserNodeRef.current = null;
     }
     setMicLevel(0);
   }, []);
 
   const startWebRtcAnalyser = useCallback((stream: MediaStream) => {
-    if (typeof window === 'undefined') return;
-    const w = window as WindowLiveVoice;
-    const Ctx = w.AudioContext ?? w.webkitAudioContext;
-    if (!Ctx) return;
+    const ctx = getSharedAudioContext();
+    if (
+      !ctx ||
+      typeof ctx.createMediaStreamSource !== 'function' ||
+      typeof ctx.createAnalyser !== 'function'
+    ) {
+      return;
+    }
     try {
-      const ctx = new Ctx();
-      analyserCtxRef.current = ctx;
+      stopWebRtcAnalyser();
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        void ctx.resume().catch(() => {});
+      }
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       source.connect(analyser);
+      analyserSourceRef.current = source;
+      analyserNodeRef.current = analyser;
       const buf = new Uint8Array(analyser.frequencyBinCount);
       analyserTimerRef.current = window.setInterval(() => {
-        if (!activeRef.current || micMutedRef.current) {
+        if (!activeRef.current || micMutedRef.current || aiSpeakingGatedMicRef.current) {
           setMicLevel(0);
           return;
         }
@@ -495,7 +570,40 @@ export function useLiveVoiceConversation({
     } catch {
       // Optional meter
     }
+  }, [stopWebRtcAnalyser]);
+
+  const gateLocalMicForBoost = useCallback((gated: boolean) => {
+    if (micUngateTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(micUngateTimerRef.current);
+      micUngateTimerRef.current = null;
+    }
+    aiSpeakingGatedMicRef.current = gated;
+    const stream = localStreamRef.current;
+    if (stream) {
+      for (const tr of stream.getAudioTracks()) {
+        tr.enabled = gated ? false : !micMutedRef.current;
+      }
+    }
+    if (gated) {
+      setMicLevel(0);
+    }
   }, []);
+
+  const scheduleMicUngate = useCallback(() => {
+    if (micUngateTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(micUngateTimerRef.current);
+      micUngateTimerRef.current = null;
+    }
+    if (!aiSpeakingGatedMicRef.current) return;
+    if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+      micUngateTimerRef.current = window.setTimeout(() => {
+        micUngateTimerRef.current = null;
+        gateLocalMicForBoost(false);
+      }, 220);
+    } else {
+      gateLocalMicForBoost(false);
+    }
+  }, [gateLocalMicForBoost]);
 
   const flushUserTurn = useCallback(() => {
     if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
@@ -544,18 +652,26 @@ export function useLiveVoiceConversation({
       onAssistantDoneRef.current?.(responseId, clean);
     }
     if (activeRef.current && transportRef.current === 'webrtc') {
+      if (aiSpeakingGatedMicRef.current) {
+        scheduleMicUngate();
+      }
       setInterimTranscript('');
       if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking') {
         setPhaseSync('listening');
       }
     }
-  }, [setPhaseSync]);
+  }, [scheduleMicUngate, setPhaseSync]);
 
   const cleanupWebRtc = useCallback(() => {
     if (connectWatchdogRef.current !== null && typeof window !== 'undefined') {
       window.clearTimeout(connectWatchdogRef.current);
       connectWatchdogRef.current = null;
     }
+    if (micUngateTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(micUngateTimerRef.current);
+      micUngateTimerRef.current = null;
+    }
+    aiSpeakingGatedMicRef.current = false;
     webrtcConnectedRef.current = false;
     if (userTurnTimerRef.current !== null && typeof window !== 'undefined') {
       window.clearTimeout(userTurnTimerRef.current);
@@ -683,11 +799,12 @@ export function useLiveVoiceConversation({
 
   const stopLive = useCallback(() => {
     activeRef.current = false;
+    fastEmptyRestartsRef.current = 0;
     clearTimersAndRec();
     cleanupWebRtc();
-    cancelLiveAudio();
-    routeAudioToLoudspeaker();
+    cancelLiveAudio({ preserveAudioSession: true });
     stopVisualActivityPulse();
+    setTapToSpeakNeeded(false);
     setInterimTranscript('');
     setAudioBlockedText(null);
     setTransportSync('off');
@@ -697,13 +814,13 @@ export function useLiveVoiceConversation({
   const startListeningTurnRef = useRef<() => void>(() => {});
 
   const speakAndContinue = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, overrideLocale?: Locale) => {
       if (!activeRef.current || transportRef.current === 'webrtc') return;
       const spoken = stripForSpeech(rawText);
       stopVisualActivityPulse();
-      await stopRecAndWaitForRelease(180);
+      await stopRecAndWaitForRelease(220);
       routeAudioToLoudspeaker();
-      await waitForAudioRouteSwitch(60);
+      await waitForAudioRouteSwitch(110);
 
       if (!activeRef.current) return;
 
@@ -719,8 +836,9 @@ export function useLiveVoiceConversation({
       setError(null);
       setPhaseSync('speaking');
 
+      const speechLocale = inferSpeechLocaleFromText(rawText, overrideLocale ?? localeRef.current);
       const outcome = await speakAssistantText(rawText, {
-        locale: localeRef.current,
+        locale: speechLocale,
         synthesizeSpeech: synthRef.current,
       });
 
@@ -728,9 +846,11 @@ export function useLiveVoiceConversation({
         return;
       }
 
-      if (outcome.modelLabel) {
-        setVoiceEngineLabel(outcome.modelLabel);
-      }
+      setVoiceEngineLabel(
+        outcome.modelLabel
+          ? `Loudspeaker · ${outcome.modelLabel}`
+          : 'Loudspeaker · Bottom Speaker'
+      );
 
       if (outcome.blockedByAutoplay) {
         setAudioBlockedText(rawText);
@@ -764,7 +884,9 @@ export function useLiveVoiceConversation({
     }
 
     clearTimersAndRec();
+    setTapToSpeakNeeded(false);
     setTransportSync('fallback');
+    setVoiceEngineLabel('Loudspeaker · Bottom Speaker');
     prepareAudioSessionForListening();
     setPhaseSync('listening');
     setInterimTranscript('');
@@ -772,12 +894,48 @@ export function useLiveVoiceConversation({
 
     try {
       const rec = new Ctor();
-      rec.lang = localeRef.current === 'es' ? 'es-ES' : 'en-US';
+      const navLang =
+        typeof navigator !== 'undefined' && typeof navigator.language === 'string'
+          ? navigator.language
+          : '';
+      const prefersEs = localeRef.current === 'es' || navLang.toLowerCase().startsWith('es');
+      rec.lang = prefersEs ? (navLang.toLowerCase().startsWith('es') ? navLang : 'es-ES') : 'en-US';
       rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
 
       let handledFinal = false;
+      let latestInterim = '';
+      const startedAt = Date.now();
+
+      const commitFinalSpeech = (text: string) => {
+        if (handledFinal || !activeRef.current) return;
+        handledFinal = true;
+        fastEmptyRestartsRef.current = 0;
+        consecutiveErrRef.current = 0;
+        setInterimTranscript(text);
+        stopVisualActivityPulse();
+        void stopRecAndWaitForRelease(180);
+        routeAudioToLoudspeaker();
+        setPhaseSync('thinking');
+
+        void onFinalRef
+          .current(text)
+          .then((replyText) => {
+            if (!activeRef.current) return;
+            setInterimTranscript('');
+            if (replyText) {
+              void speakAndContinue(replyText);
+            } else {
+              startListeningTurnRef.current();
+            }
+          })
+          .catch(() => {
+            if (!activeRef.current) return;
+            setInterimTranscript('');
+            startListeningTurnRef.current();
+          });
+      };
 
       rec.onresult = (ev) => {
         if (!activeRef.current || handledFinal) return;
@@ -797,36 +955,14 @@ export function useLiveVoiceConversation({
         }
 
         if (interimText.trim()) {
+          latestInterim = interimText.trim();
           speechPulseUntilRef.current = Date.now() + 380;
-          setInterimTranscript(interimText.trim());
+          setInterimTranscript(latestInterim);
         }
 
         const cleanFinal = finalText.trim();
         if (cleanFinal) {
-          handledFinal = true;
-          consecutiveErrRef.current = 0;
-          setInterimTranscript(cleanFinal);
-          stopVisualActivityPulse();
-          void stopRecAndWaitForRelease(160);
-          routeAudioToLoudspeaker();
-          setPhaseSync('thinking');
-
-          void onFinalRef
-            .current(cleanFinal)
-            .then((replyText) => {
-              if (!activeRef.current) return;
-              setInterimTranscript('');
-              if (replyText) {
-                void speakAndContinue(replyText);
-              } else {
-                startListeningTurnRef.current();
-              }
-            })
-            .catch(() => {
-              if (!activeRef.current) return;
-              setInterimTranscript('');
-              startListeningTurnRef.current();
-            });
+          commitFinalSpeech(cleanFinal);
         }
       };
 
@@ -852,7 +988,22 @@ export function useLiveVoiceConversation({
 
       rec.onend = () => {
         if (!activeRef.current || handledFinal) return;
+        if (latestInterim.trim().length >= 2) {
+          commitFinalSpeech(latestInterim.trim());
+          return;
+        }
         if (phaseRef.current === 'listening' && transportRef.current === 'fallback') {
+          if (Date.now() - startedAt < 350) {
+            fastEmptyRestartsRef.current += 1;
+            if (fastEmptyRestartsRef.current >= 2) {
+              stopVisualActivityPulse();
+              setTapToSpeakNeeded(true);
+              setInterimTranscript('');
+              return;
+            }
+          } else {
+            fastEmptyRestartsRef.current = 0;
+          }
           restartTimerRef.current = window.setTimeout(() => {
             if (activeRef.current && phaseRef.current === 'listening') {
               startListeningTurnRef.current();
@@ -982,8 +1133,10 @@ export function useLiveVoiceConversation({
       pc.ontrack = (ev) => {
         const remoteStream = ev.streams?.[0] ?? new MediaStream([ev.track]);
         remoteStreamRef.current = remoteStream;
-        void attachRemoteWebRtcAudio(remoteStream).then((res) => {
-          setRemoteAudioMuted(mutedRef.current);
+        void attachRemoteWebRtcAudio(remoteStream, {
+          boost: speakerBoostRef.current,
+          muted: mutedRef.current,
+        }).then((res) => {
           if (!res.played && activeRef.current) {
             setAudioBlockedText('live-stream');
             setError('Tap "Enable Audio" to unmute live voice output.');
@@ -1104,11 +1257,17 @@ export function useLiveVoiceConversation({
           }
           case 'assistant_speaking_started':
             scheduleUserTurnTrailingFlush();
+            if (speakerBoostRef.current) {
+              gateLocalMicForBoost(true);
+            }
             setPhaseSync('speaking');
             break;
           case 'assistant_transcript_delta': {
             if (liveUserTurnRef.current.text) {
               scheduleUserTurnTrailingFlush();
+            }
+            if (speakerBoostRef.current && !aiSpeakingGatedMicRef.current) {
+              gateLocalMicForBoost(true);
             }
             if (assistantTurnTimerRef.current !== null && typeof window !== 'undefined') {
               window.clearTimeout(assistantTurnTimerRef.current);
@@ -1151,6 +1310,9 @@ export function useLiveVoiceConversation({
           }
           case 'assistant_speaking_stopped':
             flushAssistantTurn();
+            if (aiSpeakingGatedMicRef.current) {
+              scheduleMicUngate();
+            }
             break;
           case 'error':
             setError(parsed.message);
@@ -1254,6 +1416,8 @@ export function useLiveVoiceConversation({
     cleanupWebRtc,
     flushAssistantTurn,
     flushUserTurn,
+    gateLocalMicForBoost,
+    scheduleMicUngate,
     scheduleUserTurnTrailingFlush,
     setPhaseSync,
     setTransportSync,
@@ -1262,41 +1426,152 @@ export function useLiveVoiceConversation({
     stopLive,
   ]);
 
-  const startLive = useCallback(() => {
-    setError(null);
-    setAudioBlockedText(null);
-    consecutiveErrRef.current = 0;
-    if (activeRef.current) return;
+  const startLive = useCallback(
+    (overrideMode?: LiveAudioOutputMode) => {
+      setError(null);
+      setAudioBlockedText(null);
+      setTapToSpeakNeeded(false);
+      consecutiveErrRef.current = 0;
+      fastEmptyRestartsRef.current = 0;
+      if (activeRef.current) return;
 
-    const canWebRtc =
-      typeof window !== 'undefined' &&
-      typeof RTCPeerConnection !== 'undefined' &&
-      typeof navigator !== 'undefined' &&
-      Boolean(navigator.mediaDevices?.getUserMedia) &&
-      (hasCustomWebRtcRef.current || isBase44Mode());
+      const hasSpeech = getSpeechCtor() !== null;
+      const canWebRtc =
+        typeof window !== 'undefined' &&
+        typeof RTCPeerConnection !== 'undefined' &&
+        typeof navigator !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia) &&
+        (hasCustomWebRtcRef.current || isBase44Mode());
 
-    if (!canWebRtc && !getSpeechCtor()) {
-      setError('Browser speech recognition is unavailable; please use text chat.');
-      setPhaseSync('error');
-      return;
+      if (!canWebRtc && !hasSpeech) {
+        setError('Browser speech recognition is unavailable; please use text chat.');
+        setPhaseSync('error');
+        return;
+      }
+
+      let targetMode: LiveAudioOutputMode;
+      if (overrideMode === 'loudspeaker' && hasSpeech) {
+        targetMode = 'loudspeaker';
+      } else if (overrideMode === 'webrtc' && canWebRtc) {
+        targetMode = 'webrtc';
+      } else if (
+        !userChoseModeRef.current &&
+        isMobileHandset() &&
+        hasSpeech &&
+        !hasHeadsetRef.current
+      ) {
+        targetMode = 'loudspeaker';
+      } else if (audioModeRef.current === 'loudspeaker' && hasSpeech) {
+        targetMode = 'loudspeaker';
+      } else if (canWebRtc) {
+        targetMode = 'webrtc';
+      } else {
+        targetMode = 'loudspeaker';
+      }
+
+      audioModeRef.current = targetMode;
+      setAudioMode(targetMode);
+
+      cancelLiveAudio({ preserveAudioSession: targetMode === 'webrtc' });
+      unlockLiveAudio();
+      activeRef.current = true;
+
+      if (targetMode === 'webrtc' && canWebRtc) {
+        void startWebRtcLive();
+      } else {
+        startListeningTurn();
+      }
+    },
+    [setPhaseSync, startListeningTurn, startWebRtcLive]
+  );
+
+  const switchAudioMode = useCallback(
+    (nextMode: LiveAudioOutputMode) => {
+      userChoseModeRef.current = true;
+      audioModeRef.current = nextMode;
+      setAudioMode(nextMode);
+      setError(null);
+      setAudioBlockedText(null);
+      setTapToSpeakNeeded(false);
+      fastEmptyRestartsRef.current = 0;
+
+      if (!activeRef.current) {
+        return;
+      }
+
+      clearTimersAndRec();
+      cleanupWebRtc();
+      cancelLiveAudio({ preserveAudioSession: nextMode === 'webrtc' });
+      stopVisualActivityPulse();
+      activeRef.current = true;
+      unlockLiveAudio();
+
+      const canWebRtc =
+        typeof window !== 'undefined' &&
+        typeof RTCPeerConnection !== 'undefined' &&
+        typeof navigator !== 'undefined' &&
+        Boolean(navigator.mediaDevices?.getUserMedia) &&
+        (hasCustomWebRtcRef.current || isBase44Mode());
+
+      if (nextMode === 'webrtc' && canWebRtc) {
+        void startWebRtcLive();
+      } else if (getSpeechCtor()) {
+        startListeningTurn();
+      } else {
+        setError('Loudspeaker turn-based speech recognition is unavailable in this browser.');
+        activeRef.current = false;
+        setTransportSync('off');
+        setPhaseSync('error');
+      }
+    },
+    [
+      cleanupWebRtc,
+      clearTimersAndRec,
+      setPhaseSync,
+      setTransportSync,
+      startListeningTurn,
+      startWebRtcLive,
+      stopVisualActivityPulse,
+    ]
+  );
+
+  const toggleSpeakerBoost = useCallback(() => {
+    const next = !speakerBoostRef.current;
+    speakerBoostRef.current = next;
+    setSpeakerBoost(next);
+    if (transportRef.current === 'webrtc') {
+      setRemoteAudioBoost(next);
+      if (next) {
+        void kickRemoteAudioRoute();
+      } else if (aiSpeakingGatedMicRef.current) {
+        gateLocalMicForBoost(false);
+      }
     }
+  }, [gateLocalMicForBoost]);
 
-    cancelLiveAudio();
-    unlockLiveAudio();
-    activeRef.current = true;
-
-    if (canWebRtc) {
-      void startWebRtcLive();
+  const refreshAudioRoute = useCallback(() => {
+    if (transportRef.current === 'webrtc') {
+      void kickRemoteAudioRoute();
     } else {
+      routeAudioToLoudspeaker();
+    }
+  }, []);
+
+  const resumeTapToSpeak = useCallback(() => {
+    unlockLiveAudio();
+    setTapToSpeakNeeded(false);
+    fastEmptyRestartsRef.current = 0;
+    if (activeRef.current && transportRef.current === 'fallback') {
       startListeningTurn();
     }
-  }, [setPhaseSync, startListeningTurn, startWebRtcLive]);
+  }, [startListeningTurn]);
 
   const interruptAndListen = useCallback(() => {
     if (!activeRef.current) return;
     if (transportRef.current === 'webrtc') {
       // OAlive supports natural audio-track voice barge-in; frontend DataChannel rejects response.cancel.
       flushAssistantTurn();
+      gateLocalMicForBoost(false);
       if (micMutedRef.current && localStreamRef.current) {
         micMutedRef.current = false;
         setMicMuted(false);
@@ -1312,7 +1587,7 @@ export function useLiveVoiceConversation({
     unlockLiveAudio();
     clearTimersAndRec();
     startListeningTurn();
-  }, [clearTimersAndRec, flushAssistantTurn, setPhaseSync, startListeningTurn]);
+  }, [clearTimersAndRec, flushAssistantTurn, gateLocalMicForBoost, setPhaseSync, startListeningTurn]);
 
   const toggleMute = useCallback(() => {
     unlockLiveAudio();
@@ -1335,21 +1610,22 @@ export function useLiveVoiceConversation({
   }, [clearTimersAndRec, startListeningTurn]);
 
   const toggleMicMute = useCallback(() => {
-    setMicMuted((prev) => {
-      const next = !prev;
-      micMutedRef.current = next;
-      const stream = localStreamRef.current;
-      if (stream) {
-        for (const tr of stream.getAudioTracks()) {
-          tr.enabled = !next;
-        }
+    const next = !micMutedRef.current;
+    micMutedRef.current = next;
+    setMicMuted(next);
+    if (!next && aiSpeakingGatedMicRef.current) {
+      gateLocalMicForBoost(false);
+    }
+    const stream = localStreamRef.current;
+    if (stream) {
+      for (const tr of stream.getAudioTracks()) {
+        tr.enabled = !next && !aiSpeakingGatedMicRef.current;
       }
-      if (next) {
-        setMicLevel(0);
-      }
-      return next;
-    });
-  }, []);
+    }
+    if (next) {
+      setMicLevel(0);
+    }
+  }, [gateLocalMicForBoost]);
 
   const replayBlockedAudio = useCallback(() => {
     unlockLiveAudio();
@@ -1361,7 +1637,10 @@ export function useLiveVoiceConversation({
     setMuted(false);
 
     if (transportRef.current === 'webrtc' && remoteStreamRef.current) {
-      void attachRemoteWebRtcAudio(remoteStreamRef.current);
+      void attachRemoteWebRtcAudio(remoteStreamRef.current, {
+        boost: speakerBoostRef.current,
+        muted: false,
+      });
       setPhaseSync('listening');
       return;
     }
@@ -1395,6 +1674,16 @@ export function useLiveVoiceConversation({
     async (rawText: string, ttsLocale?: Locale) => {
       if (!activeRef.current || mutedRef.current || !rawText.trim()) return;
       if (phaseRef.current === 'speaking') return;
+      const resolvedLocale = inferSpeechLocaleFromText(
+        rawText,
+        ttsLocale ?? localeRef.current
+      );
+
+      if (transportRef.current === 'fallback') {
+        await speakAndContinue(rawText, resolvedLocale);
+        return;
+      }
+
       const stream = localStreamRef.current;
       if (stream) {
         for (const tr of stream.getAudioTracks()) {
@@ -1404,13 +1693,14 @@ export function useLiveVoiceConversation({
       try {
         setPhaseSync('speaking');
         await speakAssistantText(rawText, {
-          locale: ttsLocale ?? localeRef.current,
+          locale: resolvedLocale,
           synthesizeSpeech: synthRef.current,
+          preserveAudioSession: true,
         });
       } finally {
         if (localStreamRef.current) {
           for (const tr of localStreamRef.current.getAudioTracks()) {
-            tr.enabled = !micMutedRef.current;
+            tr.enabled = !micMutedRef.current && !aiSpeakingGatedMicRef.current;
           }
         }
         if (activeRef.current && (phaseRef.current as LiveVoicePhase) === 'speaking') {
@@ -1418,7 +1708,7 @@ export function useLiveVoiceConversation({
         }
       }
     },
-    [setPhaseSync]
+    [setPhaseSync, speakAndContinue]
   );
 
   const sendLiveText = useCallback((_text: string): boolean => {
@@ -1445,8 +1735,7 @@ export function useLiveVoiceConversation({
       activeRef.current = false;
       clearTimersAndRec();
       cleanupWebRtc();
-      cancelLiveAudio();
-      routeAudioToLoudspeaker();
+      cancelLiveAudio({ preserveAudioSession: true });
       stopVisualActivityPulse();
     };
   }, [cleanupWebRtc, clearTimersAndRec, stopVisualActivityPulse]);
@@ -1456,6 +1745,11 @@ export function useLiveVoiceConversation({
     ttsSupported,
     phase,
     transport,
+    audioMode,
+    speakerBoost,
+    mobileHandset,
+    tapToSpeakNeeded,
+    canUseLoudspeakerMode,
     active: phase === 'listening' || phase === 'thinking' || phase === 'speaking',
     muted,
     micMuted,
@@ -1469,6 +1763,10 @@ export function useLiveVoiceConversation({
     interruptAndListen,
     toggleMute,
     toggleMicMute,
+    switchAudioMode,
+    toggleSpeakerBoost,
+    refreshAudioRoute,
+    resumeTapToSpeak,
     replayBlockedAudio,
     speakText,
     speakProactiveUpdate,

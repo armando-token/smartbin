@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/translations';
 
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+const REMOTE_BOOST_GAIN = 2.15;
 
 interface WindowAudioLike extends Window {
   AudioContext?: typeof AudioContext;
@@ -26,6 +27,7 @@ export interface NavigatorWithAudioSession extends Navigator {
 export interface SpeakAssistantOptions {
   locale: Locale;
   synthesizeSpeech?: (text: string, locale: Locale) => Promise<AskSpeechResult | null>;
+  preserveAudioSession?: boolean;
 }
 
 export interface SpeakAssistantOutcome {
@@ -39,8 +41,15 @@ export interface SpeakAssistantOutcome {
 let playbackGen = 0;
 let persistentAudioEl: HTMLAudioElement | null = null;
 let remoteWebRtcAudioEl: HTMLAudioElement | null = null;
+let remoteWebRtcStream: MediaStream | null = null;
 let remoteTrackUnmuteCleanups: Array<() => void> = [];
+let remoteDeviceChangeCleanup: (() => void) | null = null;
 let sharedAudioCtx: AudioContext | null = null;
+let remoteBoostEnabled = false;
+let remoteOutputMuted = false;
+let remoteBoostNodes: AudioNode[] = [];
+let remoteBoostGain: GainNode | null = null;
+let audioSessionResetTimer: number | null = null;
 let activeBufferSource: AudioBufferSourceNode | null = null;
 let activeBlobUrl: string | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
@@ -57,6 +66,40 @@ let lastBlockedAudio: {
   modelLabel?: string;
 } | null = null;
 
+export function isMobileHandset(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
+  return /iPhone|iPod|Android.*Mobile|Mobile Safari/i.test(ua);
+}
+
+export async function hasExternalAudioOutput(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) {
+    return false;
+  }
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.some(
+      (d) =>
+        d.kind === 'audiooutput' &&
+        /airpods|bluetooth|headphone|headset|earbuds|wired|usb audio/i.test(d.label || '')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function inferSpeechLocaleFromText(text: string, fallback: Locale): Locale {
+  if (
+    /[áéíóúñ¿¡]/i.test(text) ||
+    /\b(hola|tacho|contenedor|reciclaje|compostaje|basura|vidrio|botella|donde|como|porque|puedes|gracias|mover|movi|caja|pizza|carton|aluminio|camara|altavoz)\b/i.test(
+      text
+    )
+  ) {
+    return 'es';
+  }
+  return fallback;
+}
+
 export function stripForSpeech(text: string): string {
   return text
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'case record')
@@ -66,6 +109,10 @@ export function stripForSpeech(text: string): string {
 }
 
 export function setAudioSessionMode(mode: AudioSessionType): void {
+  if (audioSessionResetTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(audioSessionResetTimer);
+    audioSessionResetTimer = null;
+  }
   if (typeof navigator === 'undefined') return;
   try {
     const nav = navigator as NavigatorWithAudioSession;
@@ -194,6 +241,17 @@ function clearRemoteTrackUnmuteListeners(): void {
   }
 }
 
+function clearRemoteDeviceChangeListener(): void {
+  if (remoteDeviceChangeCleanup) {
+    try {
+      remoteDeviceChangeCleanup();
+    } catch {
+      // ignore
+    }
+    remoteDeviceChangeCleanup = null;
+  }
+}
+
 function getOrCreateAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const w = window as WindowAudioLike;
@@ -203,6 +261,110 @@ function getOrCreateAudioContext(): AudioContext | null {
     sharedAudioCtx = new Ctx();
   }
   return sharedAudioCtx;
+}
+
+export function getSharedAudioContext(): AudioContext | null {
+  return getOrCreateAudioContext();
+}
+
+function teardownRemoteBoostGraph(): void {
+  for (const node of remoteBoostNodes) {
+    try {
+      node.disconnect?.();
+    } catch {
+      // ignore
+    }
+  }
+  remoteBoostNodes = [];
+  remoteBoostGain = null;
+}
+
+function applyRemoteBoostGraph(stream: MediaStream, el: HTMLAudioElement): boolean {
+  teardownRemoteBoostGraph();
+  const ctx = getOrCreateAudioContext();
+  if (
+    !ctx ||
+    typeof ctx.createMediaStreamSource !== 'function' ||
+    typeof ctx.createGain !== 'function' ||
+    typeof ctx.createDynamicsCompressor !== 'function'
+  ) {
+    el.muted = remoteOutputMuted;
+    el.volume = 1;
+    return false;
+  }
+
+  if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+    void ctx.resume().catch(() => {});
+  }
+  if (ctx.state !== 'running') {
+    el.muted = remoteOutputMuted;
+    el.volume = 1;
+    return false;
+  }
+
+  try {
+    const nodes: AudioNode[] = [];
+    const source = ctx.createMediaStreamSource(stream);
+    nodes.push(source);
+    let tail: AudioNode = source;
+
+    if (typeof ctx.createBiquadFilter === 'function') {
+      const highPass = ctx.createBiquadFilter();
+      highPass.type = 'highpass';
+      highPass.frequency.value = 110;
+      nodes.push(highPass);
+      tail.connect(highPass);
+      tail = highPass;
+
+      const presence = ctx.createBiquadFilter();
+      presence.type = 'peaking';
+      presence.frequency.value = 2800;
+      presence.gain.value = 2.5;
+      presence.Q.value = 1.0;
+      nodes.push(presence);
+      tail.connect(presence);
+      tail = presence;
+    }
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -20;
+    compressor.knee.value = 12;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.005;
+    compressor.release.value = 0.12;
+    nodes.push(compressor);
+    tail.connect(compressor);
+    tail = compressor;
+
+    const gain = ctx.createGain();
+    gain.gain.value = remoteOutputMuted ? 0 : REMOTE_BOOST_GAIN;
+    nodes.push(gain);
+    tail.connect(gain);
+    tail = gain;
+
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -1.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.05;
+    nodes.push(limiter);
+    tail.connect(limiter);
+    limiter.connect(ctx.destination);
+
+    remoteBoostNodes = nodes;
+    remoteBoostGain = gain;
+    // CRITICAL Chromium rule: keep the hidden <audio> element attached & pulling the WebRTC stream,
+    // muted so only the boosted Web Audio graph is heard without double-playback echo.
+    el.muted = true;
+    el.volume = 1;
+    return true;
+  } catch {
+    teardownRemoteBoostGraph();
+    el.muted = remoteOutputMuted;
+    el.volume = 1;
+    return false;
+  }
 }
 
 function clearTimers() {
@@ -289,7 +451,7 @@ export function unlockLiveAudio(): void {
   }
 }
 
-export function cancelLiveAudio(): void {
+export function cancelLiveAudio(options?: { preserveAudioSession?: boolean }): void {
   playbackGen += 1;
   clearTimers();
 
@@ -328,8 +490,10 @@ export function cancelLiveAudio(): void {
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
-      routeAudioToLoudspeaker();
-  const ss = window.speechSynthesis;
+      if (!options?.preserveAudioSession) {
+        routeAudioToLoudspeaker();
+      }
+      const ss = window.speechSynthesis;
       if (ss.speaking || ss.pending) {
         ss.cancel();
       }
@@ -408,7 +572,8 @@ async function playViaAudioContext(
 export async function playBase64Audio(
   audioBase64: string,
   mimeType: string,
-  gen: number
+  gen: number,
+  options?: { preserveAudioSession?: boolean }
 ): Promise<{ played: boolean; blockedByAutoplay?: boolean; error?: string }> {
   if (gen !== playbackGen) {
     return { played: false };
@@ -456,7 +621,9 @@ export async function playBase64Audio(
       });
       el.muted = false;
       el.volume = 1;
-      routeAudioToLoudspeaker();
+      if (!options?.preserveAudioSession) {
+        routeAudioToLoudspeaker();
+      }
       await preferLoudspeakerSink(el);
       if (gen !== playbackGen) {
         if (cancelEl) {
@@ -528,7 +695,8 @@ function pickPreferredVoice(locale: Locale): SpeechSynthesisVoice | null {
 export async function speakWithBrowserTts(
   spokenText: string,
   locale: Locale,
-  gen: number
+  gen: number,
+  options?: { preserveAudioSession?: boolean }
 ): Promise<{ played: boolean; error?: string }> {
   if (
     typeof window === 'undefined' ||
@@ -538,7 +706,9 @@ export async function speakWithBrowserTts(
     return { played: false, error: 'speech_synthesis_unavailable' };
   }
 
-  routeAudioToLoudspeaker();
+  if (!options?.preserveAudioSession) {
+    routeAudioToLoudspeaker();
+  }
   const ss = window.speechSynthesis;
   if (ss.speaking || ss.pending) {
     try {
@@ -625,8 +795,11 @@ export async function speakAssistantText(
   rawText: string,
   options: SpeakAssistantOptions
 ): Promise<SpeakAssistantOutcome> {
-  cancelLiveAudio();
-  routeAudioToLoudspeaker();
+  const preserveAudioSession = Boolean(options.preserveAudioSession);
+  cancelLiveAudio({ preserveAudioSession });
+  if (!preserveAudioSession) {
+    routeAudioToLoudspeaker();
+  }
   const gen = playbackGen;
   const spoken = stripForSpeech(rawText);
   if (!spoken) {
@@ -642,7 +815,9 @@ export async function speakAssistantText(
     }
     if (speech?.audioBase64) {
       const modelLabel = `${speech.model} (${speech.voice})`;
-      const playRes = await playBase64Audio(speech.audioBase64, speech.mimeType, gen);
+      const playRes = await playBase64Audio(speech.audioBase64, speech.mimeType, gen, {
+        preserveAudioSession,
+      });
       if (gen !== playbackGen) {
         return { played: false, engine: 'ai_tts', modelLabel };
       }
@@ -668,7 +843,9 @@ export async function speakAssistantText(
     }
   }
 
-  const ttsRes = await speakWithBrowserTts(spoken, options.locale, gen);
+  const ttsRes = await speakWithBrowserTts(spoken, options.locale, gen, {
+    preserveAudioSession,
+  });
   return {
     played: ttsRes.played,
     engine: 'browser_tts',
@@ -722,17 +899,30 @@ export async function replayLastBlockedAudio(): Promise<SpeakAssistantOutcome> {
 }
 
 export async function attachRemoteWebRtcAudio(
-  stream: MediaStream
-): Promise<{ played: boolean; blockedByAutoplay?: boolean; error?: string; element: HTMLAudioElement | null }> {
+  stream: MediaStream,
+  options?: { boost?: boolean; muted?: boolean }
+): Promise<{
+  played: boolean;
+  blockedByAutoplay?: boolean;
+  error?: string;
+  element: HTMLAudioElement | null;
+  boostActive?: boolean;
+}> {
   const el = getOrCreateRemoteWebRtcAudioElement();
   if (!el) {
     return { played: false, element: null };
   }
   clearRemoteTrackUnmuteListeners();
+  clearRemoteDeviceChangeListener();
+  teardownRemoteBoostGraph();
+  remoteWebRtcStream = stream;
+  remoteBoostEnabled = Boolean(options?.boost);
+  remoteOutputMuted = Boolean(options?.muted);
+
   el.onended = null;
   el.onerror = null;
   el.autoplay = true;
-  el.muted = false;
+  el.muted = remoteOutputMuted;
   el.volume = 1;
   (el as HTMLMediaElement).srcObject = stream;
 
@@ -741,7 +931,14 @@ export async function attachRemoteWebRtcAudio(
     if (typeof track.addEventListener === 'function') {
       const onUnmute = () => {
         if ((el as HTMLMediaElement).srcObject === stream && el.paused) {
-          void el.play().catch(() => {});
+          void el
+            .play()
+            .then(() => {
+              if (remoteBoostEnabled) {
+                applyRemoteBoostGraph(stream, el);
+              }
+            })
+            .catch(() => {});
         }
       };
       track.addEventListener('unmute', onUnmute);
@@ -751,29 +948,120 @@ export async function attachRemoteWebRtcAudio(
     }
   }
 
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.mediaDevices?.addEventListener === 'function'
+  ) {
+    const onDeviceChange = () => {
+      if (remoteWebRtcAudioEl && (remoteWebRtcAudioEl as HTMLMediaElement).srcObject === stream) {
+        void preferLoudspeakerSink(remoteWebRtcAudioEl);
+      }
+    };
+    navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+    remoteDeviceChangeCleanup = () => {
+      navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
+    };
+  }
+
   await preferLoudspeakerSink(el);
   try {
     await el.play();
-    return { played: true, element: el };
+    const boostActive = remoteBoostEnabled ? applyRemoteBoostGraph(stream, el) : false;
+    if (!boostActive) {
+      el.muted = remoteOutputMuted;
+    }
+    return { played: true, element: el, boostActive };
   } catch (err) {
     return {
       played: false,
       blockedByAutoplay: true,
       error: err instanceof Error ? err.message : 'audio_play_failed',
       element: el,
+      boostActive: false,
     };
   }
 }
 
+export function setRemoteAudioBoost(enabled: boolean): boolean {
+  remoteBoostEnabled = enabled;
+  if (remoteWebRtcAudioEl && remoteWebRtcStream) {
+    if (enabled) {
+      return applyRemoteBoostGraph(remoteWebRtcStream, remoteWebRtcAudioEl);
+    }
+    teardownRemoteBoostGraph();
+    remoteWebRtcAudioEl.muted = remoteOutputMuted;
+    remoteWebRtcAudioEl.volume = 1;
+    return false;
+  }
+  return false;
+}
+
 export function setRemoteAudioMuted(muted: boolean): void {
+  remoteOutputMuted = muted;
+  if (remoteBoostGain) {
+    remoteBoostGain.gain.value = muted ? 0 : REMOTE_BOOST_GAIN;
+    if (remoteWebRtcAudioEl) {
+      remoteWebRtcAudioEl.muted = true;
+    }
+    return;
+  }
   if (remoteWebRtcAudioEl) {
     remoteWebRtcAudioEl.muted = muted;
+  }
+}
+
+export async function kickRemoteAudioRoute(): Promise<boolean> {
+  try {
+    const ctx = getOrCreateAudioContext();
+    if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      await ctx.resume().catch(() => {});
+    }
+    if (
+      ctx &&
+      ctx.state === 'running' &&
+      typeof ctx.createBuffer === 'function' &&
+      typeof ctx.createBufferSource === 'function'
+    ) {
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    }
+  } catch {
+    // ignore wake-up errors
+  }
+
+  if (!remoteWebRtcAudioEl || !remoteWebRtcStream) {
+    return false;
+  }
+
+  const el = remoteWebRtcAudioEl;
+  const stream = remoteWebRtcStream;
+  try {
+    (el as HTMLMediaElement).srcObject = null;
+    (el as HTMLMediaElement).srcObject = stream;
+    await preferLoudspeakerSink(el);
+    await el.play();
+    const boostActive = remoteBoostEnabled ? applyRemoteBoostGraph(stream, el) : false;
+    if (!boostActive) {
+      el.muted = remoteOutputMuted;
+    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
 export function detachRemoteWebRtcAudio(): void {
   isSilentUnlockPlayback = false;
   clearRemoteTrackUnmuteListeners();
+  clearRemoteDeviceChangeListener();
+  teardownRemoteBoostGraph();
+  remoteWebRtcStream = null;
+  remoteBoostEnabled = false;
+  remoteOutputMuted = false;
+
   if (remoteWebRtcAudioEl) {
     try {
       remoteWebRtcAudioEl.onended = null;
@@ -788,7 +1076,14 @@ export function detachRemoteWebRtcAudio(): void {
   if (persistentAudioEl) {
     persistentAudioEl.muted = false;
   }
-  // Reset iOS communication routing lock cleanly
+  // Step down from iOS telephony category cleanly (deferred reset avoids WebKit coalescing)
   setAudioSessionMode('playback');
-  setAudioSessionMode('auto');
+  if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+    audioSessionResetTimer = window.setTimeout(() => {
+      audioSessionResetTimer = null;
+      setAudioSessionMode('auto');
+    }, 50);
+  } else {
+    setAudioSessionMode('auto');
+  }
 }

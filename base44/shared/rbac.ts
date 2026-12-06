@@ -110,9 +110,21 @@ export interface ResolvedVeriWasteSession {
 
 export const DEFAULT_ORG_ID = '10000000-0000-4000-8000-000000000101';
 export const DEFAULT_SITE_ID = '10000000-0000-4000-8000-000000000201';
+export const PUBLIC_GUEST_USER_UUID = '10000000-0000-4000-8000-000000000399';
+export const PUBLIC_GUEST_EMAIL = 'guest@smartbin.public';
 const DEFAULT_ADMIN_USER_UUID = '00000000-0000-4000-8000-000000000001';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function deriveDeterministicUuid(seed: string): string {
+  const words = [0x811c9dc5, 0x9e3779b1, 0x85ebca6b, 0xc2b2ae35];
+  for (let i = 0; i < seed.length; i += 1) {
+    const code = seed.charCodeAt(i);
+    words[i % 4] = Math.imul((words[i % 4] ?? 0) ^ code, 0x01000193) >>> 0;
+  }
+  const hex = words.map((w) => (w >>> 0).toString(16).padStart(8, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 function resolveStableUserUuid(user: Base44AuthUser, profile: AccessProfileInput | null): string {
   if (profile?.vw_user_id && UUID_REGEX.test(profile.vw_user_id)) {
@@ -121,16 +133,18 @@ function resolveStableUserUuid(user: Base44AuthUser, profile: AccessProfileInput
   if (UUID_REGEX.test(user.id)) {
     return user.id;
   }
-  return DEFAULT_ADMIN_USER_UUID;
+  if (user.role === 'admin') {
+    return DEFAULT_ADMIN_USER_UUID;
+  }
+  return deriveDeterministicUuid(`${user.id}:${user.email.trim().toLowerCase()}`);
 }
 
 /**
- * Resolves an authenticated Base44 user to a VeriWaste session and RBAC role.
- * Strictly fail-closed per SPEC §3.5:
+ * Resolves a Base44 user or public visitor to a VeriWaste session and RBAC role:
  *  - Inactive profile (active === false) => 403 VW_FORBIDDEN (revoked)
  *  - Active UserAccessProfile => uses profile.veriwaste_role, profile.org_id, profile.site_ids
- *  - Missing profile & user.role === 'admin' => admin_smartwaste for org_soma
- *  - Missing profile & non-admin user => FAIL CLOSED (authorized: false -> 403 VW_FORBIDDEN)
+ *  - Missing profile & user.role === 'admin' => admin_smartwaste for org_smartbin_sf
+ *  - Missing profile & public visitor / self-signed-in user => zwf_partner scoped to synthetic pilot org
  */
 export function resolveVeriWasteSession(
   user: Base44AuthUser,
@@ -163,14 +177,7 @@ export function resolveVeriWasteSession(
   } else if (user.role === 'admin') {
     role = 'admin_smartwaste';
   } else {
-    return {
-      authorized: false,
-      authorized_financials: false,
-      revoked: false,
-      denial_reason: 'No active VeriWaste access profile for this user.',
-      capabilities: ROLE_CAPABILITIES.site_ops,
-      session: null,
-    };
+    role = 'zwf_partner';
   }
 
   const capabilities = getRoleCapabilities(role);

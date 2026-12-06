@@ -3,6 +3,7 @@ import {
   Camera,
   ClipboardCheck,
   Flame,
+  LogIn,
   LogOut,
   Moon,
   PanelLeftClose,
@@ -52,6 +53,7 @@ export function SidebarNav({
   onSelectDemoPersona,
   onLogout,
 }: SidebarNavProps) {
+  const isGuestSession = session.user.email === 'guest@smartbin.public';
   const [collapsed, setCollapsed] = useState(false);
 
   const healthDotClass =
@@ -201,12 +203,16 @@ export function SidebarNav({
             type="button"
             className={collapsed ? 'sb-icon-btn' : 'vw-btn vw-btn-ghost vw-btn-xs'}
             onClick={onLogout}
-            title="Sign Out"
-            aria-label="Sign Out"
+            title={isGuestSession ? 'Sign In' : 'Sign Out'}
+            aria-label={isGuestSession ? 'Sign In' : 'Sign Out'}
             data-testid="topbar-logout-btn"
           >
-            <LogOut size={15} aria-hidden="true" />
-            {!collapsed && <span>Sign Out</span>}
+            {isGuestSession ? (
+              <LogIn size={15} aria-hidden="true" />
+            ) : (
+              <LogOut size={15} aria-hidden="true" />
+            )}
+            {!collapsed && <span>{isGuestSession ? 'Sign In' : 'Sign Out'}</span>}
           </button>
         </div>
       </div>

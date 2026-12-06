@@ -838,4 +838,72 @@ describe('SmartBin backend handlers (T07 & follow-up guards)', () => {
     expect(day4.profile.current_streak_days).toBe(3);
     expect(day4.profile.earned_badge_ids).toContain('badge_streak_3');
   });
+
+  it('allows anonymous public visitors into org_smartbin_sf guest session while keeping revoked profiles 403', async () => {
+    const mock = setupSmartBinMock();
+    const clientAsSrv = mock.client.asServiceRole as unknown as Record<string, unknown>;
+    clientAsSrv.integrations = {
+      ...(mock.client.asServiceRole.integrations ?? {}),
+      Core: {
+        ...mock.client.asServiceRole.integrations.Core,
+        async InvokeLLM() {
+          return { text: 'Put empty glass bottles in blue recycling.' };
+        },
+      },
+    };
+
+    // Anonymous visitor (auth.me() returns null)
+    mock.setCurrentUser(null);
+
+    const meRes = await handleAuthHealthRequest(makeJsonReq({ action: 'me' }), mock.client);
+    expect(meRes.status).toBe(200);
+    const meJson = await meRes.json();
+    expect(meJson.user.email).toBe('guest@smartbin.public');
+    expect(meJson.org.slug).toBe('org_smartbin_sf');
+    expect(meJson.org.is_synthetic).toBe(true);
+
+    const sitesRes = await handleAuthHealthRequest(
+      makeJsonReq({ action: 'list_sites' }),
+      mock.client
+    );
+    expect(sitesRes.status).toBe(200);
+    const sitesJson = await sitesRes.json();
+    expect(sitesJson.sites.map((s: { id: string }) => s.id)).toContain(SITE_SF_1);
+    expect(sitesJson.sites.map((s: { id: string }) => s.id)).toContain(SITE_SF_2);
+
+    const pulseRes = await handleGamificationRequest(
+      makeJsonReq({ action: 'get_pulse_summary', site_id: SITE_SF_1 }),
+      mock.client
+    );
+    expect(pulseRes.status).toBe(200);
+    const pulseJson = await pulseRes.json();
+    expect(pulseJson.profile.user_id).toBe('10000000-0000-4000-8000-000000000399');
+    expect(pulseJson.profile.display_name).toBe('SmartBin Guest');
+
+    const askRes = await handleOpsAgentsRequest(
+      makeJsonReq({ action: 'ask_assistant_llm', prompt: 'Where does a glass bottle go?' }),
+      mock.client
+    );
+    expect(askRes.status).toBe(200);
+    const askJson = await askRes.json();
+    expect(askJson.text).toContain('blue recycling');
+
+    // Revoked user access profile MUST still fail closed (403)
+    const REVOKED_ID = '10000000-0000-4000-8000-000000000398';
+    await mock.client.asServiceRole.entities.UserAccessProfile.create({
+      vw_id: REVOKED_ID,
+      vw_user_id: REVOKED_ID,
+      email: 'revoked@smartbin.local',
+      display_name: 'Revoked User',
+      org_id: ORG_ID,
+      org_slug: 'org_smartbin_sf',
+      org_name: 'SmartBin SF Pilot',
+      veriwaste_role: 'zwf_partner',
+      site_ids: [SITE_SF_1],
+      active: false,
+    });
+    mock.setCurrentUser({ id: REVOKED_ID, email: 'revoked@smartbin.local', role: 'user' });
+    const revokedRes = await handleAuthHealthRequest(makeJsonReq({ action: 'me' }), mock.client);
+    expect(revokedRes.status).toBe(403);
+  });
 });

@@ -11,6 +11,7 @@ interface LoginViewProps {
   theme: UiTheme;
   onToggleTheme: () => void;
   onAuthenticated: (session: AuthMeResponse) => void;
+  onContinueAsGuest?: () => Promise<void> | void;
   healthReady: HealthReadyResponse | null;
   initialError?: string | null;
 }
@@ -26,6 +27,7 @@ export function LoginView({
   theme,
   onToggleTheme,
   onAuthenticated,
+  onContinueAsGuest,
   healthReady,
   initialError = null,
 }: LoginViewProps) {
@@ -131,6 +133,32 @@ export function LoginView({
               data-testid="google-sso-btn"
             >
               {locale === 'es' ? 'Continuar con Google' : 'Sign in with Google'}
+            </button>
+          )}
+
+          {onContinueAsGuest && (
+            <button
+              type="button"
+              className="vw-btn vw-btn-secondary vw-btn-lg"
+              disabled={submitting}
+              onClick={() => {
+                setError(null);
+                setSubmitting(true);
+                void Promise.resolve(onContinueAsGuest())
+                  .catch((err) => {
+                    setError(
+                      err instanceof ApiClientError
+                        ? `${err.code}: ${err.message}`
+                        : err instanceof Error
+                          ? err.message
+                          : 'Public access failed'
+                    );
+                  })
+                  .finally(() => setSubmitting(false));
+              }}
+              data-testid="guest-continue-btn"
+            >
+              Continue without login (Public Access)
             </button>
           )}
         </form>

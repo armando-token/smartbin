@@ -536,6 +536,7 @@ export function AskSmartBinPanel({
       time: nowTimeLabel(),
     };
     appendEntry(userEntry);
+    applyLiveNavigationEffects(clean);
 
     const evaluated = evaluateSmartBinChatQuery({
       query: clean,
@@ -770,7 +771,7 @@ export function AskSmartBinPanel({
     const explicitScan = pendingExplicitScanRef.current;
     pendingExplicitScanRef.current = false;
 
-    if (live.active && live.transport === 'webrtc') {
+    if (live.active && (live.transport === 'webrtc' || live.transport === 'fallback')) {
       if (!changedSemantically && !explicitScan) {
         return;
       }
@@ -796,7 +797,9 @@ export function AskSmartBinPanel({
         sourceLabel: latestVision.source_label ?? undefined,
       });
       void live.speakProactiveUpdate(summaryLine, speechLocale);
-      live.restartLiveWithFreshContext(true);
+      if (live.transport === 'webrtc') {
+        live.restartLiveWithFreshContext(true);
+      }
     }
   }, [latestVision, live, locale]);
 
@@ -901,6 +904,23 @@ export function AskSmartBinPanel({
             </div>
           </div>
           <div className="vw-live-floating-actions">
+            {live.canUseLoudspeakerMode && (
+              <button
+                type="button"
+                className={`vw-btn vw-btn-xs vw-btn-secondary vw-live-audio-pill ${
+                  live.transport === 'fallback' ? 'is-active' : ''
+                }`}
+                onClick={() =>
+                  live.switchAudioMode(live.transport === 'fallback' ? 'webrtc' : 'loudspeaker')
+                }
+                aria-label={
+                  live.transport === 'fallback' ? 'Switch to Call mode' : 'Switch to Loudspeaker mode'
+                }
+                data-testid="live-dock-audio-mode-btn"
+              >
+                <Volume2 size={12} aria-hidden="true" />
+              </button>
+            )}
             {live.transport === 'webrtc' && (
               <button
                 type="button"
@@ -1077,9 +1097,18 @@ export function AskSmartBinPanel({
                 onClick={() => {
                   if (live.phase === 'speaking') live.interruptAndListen();
                   else if (live.phase === 'error') live.startLive();
+                  else if (live.transport === 'fallback' && live.tapToSpeakNeeded) {
+                    live.resumeTapToSpeak();
+                  }
                 }}
                 aria-label={livePhaseLabel}
-                title={live.phase === 'speaking' ? 'Tap to interrupt and speak' : livePhaseLabel}
+                title={
+                  live.phase === 'speaking'
+                    ? 'Tap to interrupt and speak'
+                    : live.transport === 'fallback' && live.tapToSpeakNeeded
+                      ? 'Tap to speak'
+                      : livePhaseLabel
+                }
               >
                 <span className="vw-live-orb-ring" aria-hidden="true" />
                 <span className="vw-live-wave-bars" aria-hidden="true">
@@ -1104,9 +1133,13 @@ export function AskSmartBinPanel({
                   {live.interimTranscript
                     ? `“${live.interimTranscript}”`
                     : live.phase === 'listening'
-                    ? live.transport === 'webrtc'
-                      ? 'Full-duplex LIVE active — speak or interrupt anytime.'
-                      : 'Speak now; hands-free listening active…'
+                    ? live.transport === 'fallback'
+                      ? live.tapToSpeakNeeded
+                        ? 'Tap the orb to speak (bottom loudspeaker active).'
+                        : 'Loudspeaker ON (bottom speaker) — speak clearly, or tap orb to interrupt.'
+                      : live.speakerBoost
+                      ? 'WebRTC LIVE · Voice Boost ON — tap orb or speak when ready.'
+                      : 'Full-duplex LIVE active — speak or interrupt anytime.'
                     : live.phase === 'speaking'
                     ? live.transport === 'webrtc'
                       ? 'Speaking reply… just speak anytime to interrupt.'
@@ -1210,6 +1243,47 @@ export function AskSmartBinPanel({
                   </>
                 )}
               </button>
+              {live.transport === 'fallback' && live.tapToSpeakNeeded && (
+                <button
+                  type="button"
+                  className="vw-btn vw-btn-xs vw-btn-primary"
+                  onClick={live.resumeTapToSpeak}
+                  data-testid="ask-live-tap-speak-btn"
+                >
+                  <Mic size={12} aria-hidden="true" />
+                  Tap to Speak
+                </button>
+              )}
+              {live.canUseLoudspeakerMode && (
+                <button
+                  type="button"
+                  className={`vw-btn vw-btn-xs vw-btn-secondary vw-live-audio-pill ${
+                    live.transport === 'fallback' ? 'is-active' : ''
+                  }`}
+                  onClick={() =>
+                    live.switchAudioMode(live.transport === 'fallback' ? 'webrtc' : 'loudspeaker')
+                  }
+                  data-testid="ask-live-audio-mode-btn"
+                >
+                  <Volume2 size={12} aria-hidden="true" />
+                  {live.transport === 'fallback'
+                    ? 'Speaker ON · Switch to Call'
+                    : 'Loudspeaker Mode'}
+                </button>
+              )}
+              {live.transport === 'webrtc' && (
+                <button
+                  type="button"
+                  className={`vw-btn vw-btn-xs vw-btn-secondary vw-live-audio-pill ${
+                    live.speakerBoost ? 'is-active' : ''
+                  }`}
+                  onClick={live.toggleSpeakerBoost}
+                  data-testid="ask-live-boost-btn"
+                >
+                  <Volume2 size={12} aria-hidden="true" />
+                  {live.speakerBoost ? 'Boost +6dB' : 'Boost Off'}
+                </button>
+              )}
               <button
                 type="button"
                 className="vw-btn vw-btn-xs vw-btn-danger"
@@ -1220,6 +1294,13 @@ export function AskSmartBinPanel({
                 End LIVE
               </button>
             </div>
+            {live.mobileHandset && live.transport === 'webrtc' && (
+              <div className="vw-live-audio-tip" data-testid="ask-live-mobile-audio-tip">
+                {live.canUseLoudspeakerMode
+                  ? 'Hearing the quiet top earpiece? Tap Loudspeaker Mode for full bottom-speaker sound.'
+                  : 'Voice Boost +6dB is active. For max bottom-speaker volume on mobile web, use Safari or headphones.'}
+              </div>
+            )}
           </div>
         )}
 

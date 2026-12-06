@@ -157,6 +157,149 @@ describe('liveAudioPlayer WebRTC reliability', () => {
     expect(unmuteListeners).toHaveLength(0);
     expect(createdEls[1]!.srcObject).toBeNull();
   });
+
+  it('builds Web Audio Voice Boost (Gain + Compressor), keeps Chromium <audio>.muted=true, and falls back when AudioContext is suspended', async () => {
+    vi.useFakeTimers();
+    const createdEls: MockAudioEl[] = [];
+    const createdNodes: Array<{ kind: string; connectedTo: unknown[]; gain?: { value: number } }> =
+      [];
+
+    class MockAudioEl {
+      src = '';
+      srcObject: unknown = null;
+      autoplay = false;
+      preload = '';
+      muted = false;
+      volume = 1;
+      paused = true;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        createdEls.push(this);
+      }
+      setAttribute() {}
+      removeAttribute() {}
+      async play() {
+        this.paused = false;
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+
+    let mockCtxState: AudioContextState = 'running';
+    class MockAudioContext {
+      get state() {
+        return mockCtxState;
+      }
+      destination = { kind: 'destination' };
+      async resume() {}
+      createMediaStreamSource() {
+        const n = { kind: 'source', connectedTo: [] as unknown[], connect(t: unknown) { n.connectedTo.push(t); }, disconnect() {} };
+        createdNodes.push(n);
+        return n;
+      }
+      createBiquadFilter() {
+        const n = {
+          kind: 'biquad',
+          type: 'lowpass',
+          frequency: { value: 0 },
+          gain: { value: 0 },
+          Q: { value: 1 },
+          connectedTo: [] as unknown[],
+          connect(t: unknown) { n.connectedTo.push(t); },
+          disconnect() {},
+        };
+        createdNodes.push(n);
+        return n;
+      }
+      createDynamicsCompressor() {
+        const n = {
+          kind: 'compressor',
+          threshold: { value: 0 },
+          knee: { value: 0 },
+          ratio: { value: 1 },
+          attack: { value: 0 },
+          release: { value: 0 },
+          connectedTo: [] as unknown[],
+          connect(t: unknown) { n.connectedTo.push(t); },
+          disconnect() {},
+        };
+        createdNodes.push(n);
+        return n;
+      }
+      createGain() {
+        const n = {
+          kind: 'gain',
+          gain: { value: 1 },
+          connectedTo: [] as unknown[],
+          connect(t: unknown) { n.connectedTo.push(t); },
+          disconnect() {},
+        };
+        createdNodes.push(n);
+        return n;
+      }
+    }
+
+    const audioSession = { type: 'play-and-record' as const };
+    g.window = {
+      Audio: MockAudioEl,
+      AudioContext: MockAudioContext,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+    vi.stubGlobal('navigator', { audioSession });
+
+    const {
+      attachRemoteWebRtcAudio,
+      detachRemoteWebRtcAudio,
+      inferSpeechLocaleFromText,
+      setRemoteAudioMuted,
+      speakAssistantText,
+    } = await import('../src/assistant/liveAudioPlayer');
+
+    expect(inferSpeechLocaleFromText('¡Hola! ¿Dónde va la botella de vidrio?', 'en')).toBe('es');
+    expect(inferSpeechLocaleFromText('Where does an empty glass bottle go?', 'en')).toBe('en');
+
+    const stream = { getAudioTracks: () => [] } as unknown as MediaStream;
+    const res = await attachRemoteWebRtcAudio(stream, { boost: true, muted: false });
+
+    expect(res.played).toBe(true);
+    expect(res.boostActive).toBe(true);
+    const gainNode = createdNodes.find((n) => n.kind === 'gain');
+    expect(gainNode?.gain?.value).toBeCloseTo(2.15, 2);
+    expect(createdNodes.filter((n) => n.kind === 'compressor')).toHaveLength(2);
+    // Keep hidden <audio> pulling WebRTC stream cleanly in Chromium while Web Audio outputs boost
+    expect(createdEls[0]!.muted).toBe(true);
+
+    setRemoteAudioMuted(true);
+    expect(gainNode?.gain?.value).toBe(0);
+    expect(createdEls[0]!.muted).toBe(true);
+
+    setRemoteAudioMuted(false);
+    expect(gainNode?.gain?.value).toBeCloseTo(2.15, 2);
+
+    // Mid-WebRTC proactive TTS with preserveAudioSession must NOT stomp play-and-record
+    await speakAssistantText('Test update', {
+      locale: 'en',
+      preserveAudioSession: true,
+    });
+    expect(audioSession.type).toBe('play-and-record');
+
+    // Suspended AudioContext falls back to direct unmuted <audio> output (no silent audio!)
+    mockCtxState = 'suspended';
+    const suspendedRes = await attachRemoteWebRtcAudio(stream, { boost: true, muted: false });
+    expect(suspendedRes.played).toBe(true);
+    expect(suspendedRes.boostActive).toBe(false);
+    expect(createdEls[0]!.muted).toBe(false);
+
+    // Detach performs deferred iOS audioSession reset: playback -> 50ms -> auto
+    detachRemoteWebRtcAudio();
+    expect(audioSession.type).toBe('playback');
+    await vi.advanceTimersByTimeAsync(60);
+    expect(audioSession.type).toBe('auto');
+    vi.useRealTimers();
+  });
 });
 
 describe('useLiveVoiceConversation WebRTC readiness gate and watchdog', () => {
@@ -368,6 +511,8 @@ describe('useLiveVoiceConversation WebRTC readiness gate and watchdog', () => {
       'Empty glass bottle'
     );
     expect(pcConfigs[0]?.iceServers?.[0]?.urls).toContain('stun:stun.l.google.com:19302');
+    expect(hook.speakerBoost).toBe(false);
+    expect(hook.audioMode).toBe('webrtc');
     expect(hook.phase).toBe('thinking');
     expect(hook.voiceEngineLabel).toBe('Connecting LIVE audio…');
 
@@ -390,5 +535,205 @@ describe('useLiveVoiceConversation WebRTC readiness gate and watchdog', () => {
     hook = renderHook();
     expect(hook.phase).toBe('error');
     expect(hook.error).toContain('could not connect');
+  });
+
+  it('defaults iPhone/mobile to Loudspeaker Mode (playback route + interim-onend fix) and gates local mic when switching to boosted WebRTC', async () => {
+    const reactMock = installMinimalReactMock();
+    const audioSession = { type: 'auto' as string };
+    const localTrack = { enabled: true, stop() {} };
+    const createdDcs: Array<{
+      readyState: string;
+      onopen: (() => void) | null;
+      onclose: (() => void) | null;
+      onerror: (() => void) | null;
+      onmessage: ((ev: { data: string }) => void) | null;
+      close: () => void;
+    }> = [];
+    const createdRecs: Array<{
+      lang: string;
+      onresult: ((ev: { results: ArrayLike<{ 0?: { transcript: string }; isFinal?: boolean }> }) => void) | null;
+      onerror: ((ev: { error?: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    }> = [];
+
+    class FakeSpeechRecognition {
+      lang = 'en-US';
+      interimResults = false;
+      continuous = false;
+      maxAlternatives = 1;
+      onresult: ((ev: { results: ArrayLike<{ 0?: { transcript: string }; isFinal?: boolean }> }) => void) | null =
+        null;
+      onerror: ((ev: { error?: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor() {
+        createdRecs.push(this);
+      }
+      start() {}
+      stop() {
+        this.onend?.();
+      }
+    }
+
+    class FakePeerConnection {
+      iceGatheringState = 'complete';
+      iceConnectionState = 'new';
+      connectionState = 'new';
+      localDescription = { sdp: 'v=0\r\nfake-offer\r\n' };
+      ontrack: ((ev: unknown) => void) | null = null;
+      oniceconnectionstatechange: (() => void) | null = null;
+      onconnectionstatechange: (() => void) | null = null;
+      addTrack() {}
+      createDataChannel() {
+        const dc = {
+          readyState: 'connecting',
+          onopen: null as (() => void) | null,
+          onclose: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+          onmessage: null as ((ev: { data: string }) => void) | null,
+          close() {
+            dc.readyState = 'closed';
+          },
+        };
+        createdDcs.push(dc);
+        return dc;
+      }
+      async createOffer() {
+        return { type: 'offer', sdp: 'v=0\r\nfake-offer\r\n' };
+      }
+      async setLocalDescription() {}
+      async setRemoteDescription() {}
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    }
+
+    class FakeAudio {
+      src = '';
+      srcObject: unknown = null;
+      muted = false;
+      volume = 1;
+      paused = true;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      setAttribute() {}
+      removeAttribute() {}
+      async play() {
+        this.paused = false;
+        this.onended?.();
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+
+    g.RTCPeerConnection = FakePeerConnection;
+    g.window = {
+      Audio: FakeAudio,
+      RTCPeerConnection: FakePeerConnection,
+      webkitSpeechRecognition: FakeSpeechRecognition,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      setInterval: globalThis.setInterval.bind(globalThis),
+      clearInterval: globalThis.clearInterval.bind(globalThis),
+    };
+    vi.stubGlobal('navigator', {
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1',
+      language: 'es-ES',
+      audioSession,
+      mediaDevices: {
+        getUserMedia: async () => ({
+          getTracks: () => [localTrack],
+          getAudioTracks: () => [localTrack],
+        }),
+      },
+    });
+
+    const { useLiveVoiceConversation } = await import(
+      '../src/assistant/useLiveVoiceConversation'
+    );
+
+    const receivedFinalTranscripts: string[] = [];
+    const renderHook = () => {
+      reactMock.resetHookCursor();
+      return useLiveVoiceConversation({
+        locale: 'en',
+        onFinalTranscript: async (text) => {
+          receivedFinalTranscripts.push(text);
+          return 'Va en el reciclaje azul.';
+        },
+        synthesizeSpeech: async () => ({
+          audioBase64: 'AAAA',
+          mimeType: 'audio/mpeg',
+          model: 'gpt_4o_mini_tts',
+          voice: 'nova',
+        }),
+        createWebRtcSession: async () => ({
+          sessionId: 'sess-mobile-1',
+          sdp: 'v=0\r\nfake-answer\r\n',
+          expiresAt: '2026-12-06T00:00:00Z',
+          environment: 'live',
+          voiceModel: 'gpt_live_1',
+          voice: 'cedar',
+        }),
+        endWebRtcSession: async () => {},
+      });
+    };
+
+    let hook = renderHook();
+    expect(hook.mobileHandset).toBe(true);
+    expect(hook.canUseLoudspeakerMode).toBe(true);
+    expect(hook.audioMode).toBe('loudspeaker');
+    expect(hook.speakerBoost).toBe(true);
+
+    hook.startLive();
+    hook = renderHook();
+    expect(hook.transport).toBe('fallback');
+    expect(createdRecs).toHaveLength(1);
+
+    // Simulate iOS Safari firing only interim results before onend
+    createdRecs[0]!.onresult?.({
+      results: [{ 0: { transcript: 'donde va el vidrio' }, isFinal: false }],
+    });
+    createdRecs[0]!.onend?.();
+    await vi.advanceTimersByTimeAsync(150);
+    expect(receivedFinalTranscripts).toEqual(['donde va el vidrio']);
+    // Audio playback shifts iOS audioSession to 'playback' (bottom loudspeaker)
+    expect(audioSession.type).toBe('playback');
+
+    // After 220ms turnaround delay, turn 2 resumes listening cleanly
+    await vi.advanceTimersByTimeAsync(250);
+    expect(createdRecs).toHaveLength(2);
+    expect(audioSession.type).toBe('auto');
+
+    // Switch 1-tap to WebRTC Call mode -> enables play-and-record + speakerBoost mic-gating
+    hook.switchAudioMode('webrtc');
+    await vi.advanceTimersByTimeAsync(10);
+    hook = renderHook();
+    expect(hook.transport).toBe('webrtc');
+    expect(hook.speakerBoost).toBe(true);
+    expect(audioSession.type).toBe('play-and-record');
+
+    createdDcs[0]!.readyState = 'open';
+    createdDcs[0]!.onopen?.();
+    expect(localTrack.enabled).toBe(true);
+
+    // AI starts speaking -> local mic track auto-gates to prevent loudspeaker echo
+    createdDcs[0]!.onmessage?.({
+      data: JSON.stringify({ type: 'output_audio_buffer.started' }),
+    });
+    expect(localTrack.enabled).toBe(false);
+
+    // AI stops speaking -> waits 220ms echo tail before restoring local mic track
+    createdDcs[0]!.onmessage?.({
+      data: JSON.stringify({ type: 'output_audio_buffer.stopped' }),
+    });
+    expect(localTrack.enabled).toBe(false);
+    await vi.advanceTimersByTimeAsync(230);
+    expect(localTrack.enabled).toBe(true);
+
+    hook.stopLive();
   });
 });

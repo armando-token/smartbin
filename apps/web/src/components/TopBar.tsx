@@ -6,6 +6,7 @@ import {
   Flame,
   Home,
   LocateFixed,
+  LogIn,
   LogOut,
   MapPin,
   MessageSquare,
@@ -98,6 +99,7 @@ export function TopBar({
   const [locMenuOpen, setLocMenuOpen] = useState(false);
   const locWrapRef = useRef<HTMLDivElement | null>(null);
 
+  const isGuestSession = session.user.email === 'guest@smartbin.public';
   const activeSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0] ?? null;
   const effectiveIsSf =
     locationMode === 'auto' && detectedLocation
@@ -369,10 +371,10 @@ export function TopBar({
                 : []),
               {
                 id: 'mobile-logout',
-                label: 'Sign Out',
-                icon: <LogOut size={15} />,
+                label: isGuestSession ? 'Sign In' : 'Sign Out',
+                icon: isGuestSession ? <LogIn size={15} /> : <LogOut size={15} />,
                 dividerBefore: true,
-                danger: true,
+                danger: !isGuestSession,
                 onClick: onLogout,
               },
             ]}

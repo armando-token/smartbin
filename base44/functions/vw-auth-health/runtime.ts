@@ -303,16 +303,25 @@ export async function resolveAuthenticatedSession(
   } catch {
     user = null;
   }
-  if (!user || !user.id || !user.email) {
-    throw new VeriWasteError('VW_UNAUTHENTICATED', 'Authentication required');
-  }
+  const isPublicGuest = !user || !user.id || !user.email;
+  const effectiveUser: Base44AuthUser =
+    !user || !user.id || !user.email
+      ? {
+          id: '10000000-0000-4000-8000-000000000399',
+          email: 'guest@smartbin.public',
+          full_name: 'SmartBin Guest',
+          role: 'user',
+        }
+      : user;
 
-  const normalizedEmail = user.email.trim().toLowerCase();
-  const profiles = await client.asServiceRole.entities.UserAccessProfile.filter({
-    email: normalizedEmail,
-  });
+  const normalizedEmail = effectiveUser.email.trim().toLowerCase();
+  const profiles = isPublicGuest
+    ? []
+    : await client.asServiceRole.entities.UserAccessProfile.filter({
+        email: normalizedEmail,
+      });
   const profile = (profiles[0] ?? null) as AccessProfileInput | null;
-  const resolved = resolveVeriWasteSession(user, profile);
+  const resolved = resolveVeriWasteSession(effectiveUser, profile);
 
   if (!resolved.authorized || resolved.revoked || !resolved.session) {
     throw new VeriWasteError(
@@ -347,11 +356,15 @@ export async function resolveAuthenticatedSession(
 
   let siteIds = [...resolved.session.site_ids];
   if (
-    siteIds.length === 0 &&
-    (resolved.session.role === 'admin_smartwaste' || resolved.session.role === 'client_cfo')
+    !profile ||
+    (siteIds.length === 0 &&
+      (resolved.session.role === 'admin_smartwaste' || resolved.session.role === 'client_cfo'))
   ) {
     const orgSites = await client.asServiceRole.entities.Site.filter({ org_id: orgId });
-    siteIds = orgSites.map((s) => toDtoId(s)).filter(Boolean);
+    const orgSiteIds = orgSites.map((s) => toDtoId(s)).filter(Boolean);
+    if (orgSiteIds.length > 0) {
+      siteIds = orgSiteIds;
+    }
   }
 
   const sessionDto: VeriWasteSessionDto = {

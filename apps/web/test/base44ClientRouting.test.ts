@@ -241,6 +241,38 @@ describe('SmartBin apiClient Base44 mode routing & isolation (T09)', () => {
     ).rejects.toBeInstanceOf(ApiClientError);
   });
 
+  it('returns the public guest session from getMe() even when Base44 auth.me() is null or rejects', async () => {
+    const guestDto = {
+      user: {
+        id: '10000000-0000-4000-8000-000000000399',
+        email: 'guest@smartbin.public',
+        display_name: 'SmartBin Guest',
+      },
+      org: {
+        id: '10000000-0000-4000-8000-000000000101',
+        slug: 'org_smartbin_sf',
+        name: 'SmartBin SF Pilot',
+        currency: 'USD',
+        timezone: 'America/Los_Angeles',
+        is_synthetic: true,
+      },
+      role: 'zwf_partner',
+      csrf_token: 'base44-native-session',
+      site_ids: [SITE_ID],
+    };
+
+    authMeMock.mockResolvedValueOnce(null);
+    invokeMock.mockResolvedValueOnce({ data: guestDto });
+    const meNull = await apiClient.getMe();
+    expect(meNull.user.email).toBe('guest@smartbin.public');
+    expect(invokeMock).toHaveBeenLastCalledWith('vw-auth-health', { action: 'me' });
+
+    authMeMock.mockRejectedValueOnce(new Error('No anonymous session'));
+    invokeMock.mockResolvedValueOnce({ data: guestDto });
+    const meRejected = await apiClient.getMe();
+    expect(meRejected.user.email).toBe('guest@smartbin.public');
+  });
+
   it('verifies built dist (if present) has zero origin App IDs, zero origin URLs, and zero secrets', () => {
     const distDir = path.join(WEB_ROOT, 'dist');
     const distFiles = collectDistFiles(distDir);

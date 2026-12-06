@@ -567,10 +567,12 @@ export const apiClient = {
     const client = getBase44Client();
     if (client) {
       try {
-        const user = await client.auth.me();
-        if (!user) {
-          setInMemoryCsrfToken(null);
-          throw new ApiClientError(401, 'VW_UNAUTHENTICATED', 'Not signed in');
+        if (typeof window !== 'undefined' && getAccessToken()) {
+          try {
+            await client.auth.me();
+          } catch {
+            // Fall through to server session / scoped public guest
+          }
         }
         const me = await invokeBase44<AuthMeResponse>(
           'vw-auth-health',
@@ -580,6 +582,7 @@ export const apiClient = {
         setInMemoryCsrfToken(me.csrf_token);
         return me;
       } catch (err) {
+        setInMemoryCsrfToken(null);
         throw unwrapBase44Error(err, 'Unable to verify Base44 session');
       }
     }
