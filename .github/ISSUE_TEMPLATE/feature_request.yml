@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new municipal sorting rule, behavioral loop, or UX enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: User Problem or Contamination Pain Point
+      placeholder: Describe what confusion or friction occurs at the bin.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      placeholder: Describe the desired UX, rule behavior, or Base44 backend change.
+    validations:
+      required: true
+  - type: input
+    id: jurisdiction
+    attributes:
+      label: Municipal Jurisdiction (if rule-related)
+      placeholder: "e.g. San Francisco Environment / Recology SF (link official source)"

@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a bug in SmartBin Camera Vision, ChatGPT LIVE Voice, Pulse, or Mobile UX
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting an issue in **SmartBin OS**! Please share exact reproduction details below.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected Surface
+      options:
+        - Live Camera AI Scanner & Pulsing Border HUD
+        - Interactive Traffic Light ($1,000/day Alerts & Hand Celebration)
+        - ChatGPT LIVE WebRTC Voice & Ask SmartBin
+        - SmartBin Pulse, Block League & Shop
+        - Supervisor Review & Night Mode
+        - Navigation (Back / Main Menu / GPS Auto-Location)
+    validations:
+      required: true
+  - type: input
+    id: viewport
+    attributes:
+      label: Device / Viewport / Browser
+      placeholder: "e.g. iPhone 15 Safari (390x844) or Chrome Desktop (1280x800)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: "1. Open Sort & Capture\n2. Click Start Live Camera..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="SmartBin OS Cover Banner Dark">
+  <defs>
+    <linearGradient id="dBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120" />
+      <stop offset="55%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E1B4B" />
+    </linearGradient>
+    <linearGradient id="dEmblem" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="55%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="dSpark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <pattern id="dGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#334155" stroke-opacity="0.35" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" rx="20" fill="url(#dBg)" />
+  <rect width="1200" height="300" rx="20" fill="url(#dGrid)" />
+  <rect x="1" y="1" width="1198" height="298" rx="19" fill="none" stroke="#334155" stroke-width="2" />
+
+  <circle cx="1102" cy="48" r="8" fill="#F87171" />
+  <circle cx="1128" cy="48" r="8" fill="#FBBF24" />
+  <circle cx="1154" cy="48" r="8" fill="#4ADE80" />
+
+  <g transform="translate(88, 72)">
+    <rect x="0" y="0" width="144" height="144" rx="34" fill="url(#dEmblem)" />
+    <path d="M44 49h56l-5.8 56a9 9 0 0 1-9 8.2H58.8a9 9 0 0 1-9-8.2L44 49Z" fill="#FFFFFF" fill-opacity="0.96" />
+    <rect x="38" y="37" width="68" height="9" rx="4.5" fill="#FFFFFF" />
+    <path d="M59 37v-5a4.5 4.5 0 0 1 4.5-4.5h17A4.5 4.5 0 0 1 85 32v5" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
+    <circle cx="72" cy="73" r="11.5" fill="#059669" />
+    <path d="M66.5 73.2l3.6 3.7 7.2-7.4" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M110 22l3.2 8.2 8.2 2.8-8.2 2.8-3.2 8.2-3.2-8.2-8.2-2.8 8.2-2.8 3.2-8.2Z" fill="url(#dSpark)" />
+  </g>
+
+  <g transform="translate(274, 96)">
+    <text x="0" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="60" font-weight="800" fill="#F8FAFC" letter-spacing="-1.5">
+      SmartBin OS
+    </text>
+    <text x="2" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" fill="#CBD5E1">
+      SF Waste AI Vision · ChatGPT LIVE WebRTC · Traffic Light Alerts · Behavioral Pulse
+    </text>
+    <g transform="translate(2, 102)">
+      <rect x="0" y="0" width="166" height="32" rx="16" fill="#059669" />
+      <text x="83" y="21" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" font-weight="700" fill="#FFFFFF">Base44 Serverless</text>
+
+      <rect x="178" y="0" width="150" height="32" rx="16" fill="#1E293B" stroke="#475569" stroke-width="1.5" />
+      <text x="253" y="21" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" font-weight="700" fill="#F8FAFC">MIT Open Source</text>
+
+      <rect x="340" y="0" width="186" height="32" rx="16" fill="#1E293B" stroke="#475569" stroke-width="1.5" />
+      <text x="433" y="21" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" font-weight="700" fill="#FCA5A5">Up to $1,000/day ROI</text>
+    </g>
+  </g>
+</svg>
