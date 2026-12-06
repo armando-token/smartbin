@@ -577,6 +577,7 @@ describe('SmartBin Camera-First & RBAC rendering', () => {
     expect(pulseHtml).toContain('SmartBin Pulse &amp; Rewards');
     expect(pulseHtml).toContain('pulse-back-btn');
     expect(pulseHtml).toContain('pulse-home-btn');
+    expect(pulseHtml).toContain('sb-view-action-row');
     expect(pulseHtml).toContain('bin-health-ring');
     expect(pulseHtml).toContain('SF Audit Safe');
     expect(pulseHtml).toContain('70 EcoCoins');

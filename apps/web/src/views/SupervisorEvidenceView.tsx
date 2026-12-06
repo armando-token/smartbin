@@ -203,7 +203,7 @@ export function SupervisorEvidenceView({
                   : 'Authorized site evidence & corrective actions'}
               </div>
             </div>
-            <div className="vw-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <div className="sb-view-action-row">
               {onGoBack && (
                 <button
                   type="button"
@@ -218,7 +218,7 @@ export function SupervisorEvidenceView({
               {onGoHome && (
                 <button
                   type="button"
-                  className="vw-btn vw-btn-ghost vw-btn-sm"
+                  className="vw-btn vw-btn-secondary vw-btn-sm"
                   data-testid="supervisor-home-btn"
                   onClick={onGoHome}
                 >
@@ -228,7 +228,7 @@ export function SupervisorEvidenceView({
               )}
               <button
                 type="button"
-                className="vw-btn vw-btn-ghost vw-btn-sm"
+                className="vw-btn vw-btn-secondary vw-btn-sm"
                 disabled={loading}
                 data-testid="supervisor-refresh-btn"
                 onClick={() => void refreshSiteEvidence()}

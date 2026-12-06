@@ -1041,9 +1041,108 @@ export function SmartBinCaptureView({
                 Role <code>{session.role}</code> is view-only for field capture.
               </div>
             ) : (
+              (() => {
+                const visionKey = latestVision ? `vision:${latestVision.analyzed_at}` : '';
+                const visionRescued = Boolean(visionKey && rescuedVisionKeys[visionKey]);
+                const visionCredited = Boolean(visionKey && rewardedKeys[visionKey]);
+                const visionSignalState: VerdictSignalState | null = !latestVision
+                  ? null
+                  : latestVision.abstained
+                    ? 'caution'
+                    : latestVision.is_wrong_bin && !visionRescued
+                      ? 'danger'
+                      : visionRescued ||
+                          visionCredited ||
+                          latestVision.visible_bin_stream === latestVision.recommended_bin
+                        ? 'safe'
+                        : 'caution';
+
+                const handleRescueOrConfirmVision =
+                  latestVision && !latestVision.abstained && selectedSite
+                    ? () =>
+                        void handleConfirmSortReward({
+                          key: visionKey,
+                          eventType: 'vision_scan_verified',
+                          itemId: latestVision.matched_sf_rule_id ?? latestVision.detected_item,
+                          metadata: {
+                            mistake_prevented: latestVision.is_wrong_bin,
+                            recommended_bin: latestVision.recommended_bin,
+                            material_codes: latestVision.material_codes,
+                          },
+                          successLabel: latestVision.is_wrong_bin
+                            ? 'Fine dodged — moved to recommended SF bin!'
+                            : 'Vision sort verified!',
+                          moveToStream:
+                            latestVision.recommended_bin !== 'abstain'
+                              ? latestVision.recommended_bin
+                              : undefined,
+                        })
+                    : undefined;
+
+                const stageVerdictClass = visionSignalState
+                  ? ` is-verdict-${visionSignalState}`
+                  : '';
+
+                const stageVerdictHud =
+                  latestVision && visionSignalState ? (
+                    <div
+                      className={`sb-stage-verdict-hud is-${visionSignalState}`}
+                      data-testid="camera-stage-verdict-hud"
+                      role={visionSignalState === 'danger' ? 'alert' : 'status'}
+                    >
+                      <div className="sb-stage-verdict-copy">
+                        <span className="sb-stage-verdict-title">
+                          {visionSignalState === 'danger'
+                            ? 'STOP · UP TO $1,000/DAY FINE'
+                            : visionSignalState === 'safe'
+                              ? visionRescued
+                                ? 'AWESOME SAVE · $0 FINE RISK'
+                                : 'GREAT JOB · $0 FINE RISK'
+                              : 'CHECK BIN BEFORE DROPPING'}
+                        </span>
+                        <span className="sb-stage-verdict-sub">
+                          {visionSignalState === 'danger'
+                            ? `Move ${latestVision.detected_item} → ${latestVision.recommended_bin}`
+                            : visionSignalState === 'safe'
+                              ? `${latestVision.detected_item} → ${latestVision.recommended_bin}`
+                              : latestVision.abstained
+                                ? latestVision.abstain_reason || 'Verify local rule'
+                                : `Aim for ${latestVision.recommended_bin}`}
+                        </span>
+                      </div>
+                      {visionSignalState === 'danger' && handleRescueOrConfirmVision && (
+                        <button
+                          type="button"
+                          className="sb-stage-hud-btn is-rescue"
+                          disabled={rewardBusyKey === visionKey}
+                          data-testid="camera-stage-rescue-btn"
+                          onClick={handleRescueOrConfirmVision}
+                        >
+                          {rewardBusyKey === visionKey ? 'Saving…' : 'I moved it (+35 XP)'}
+                        </button>
+                      )}
+                      {visionSignalState === 'safe' && (
+                        <button
+                          type="button"
+                          className="sb-stage-hud-btn is-ok"
+                          data-testid="camera-stage-ok-btn"
+                          onClick={() => playGreenSuccessChime()}
+                          aria-label="Celebrate green sort"
+                        >
+                          👍 OK!
+                        </button>
+                      )}
+                    </div>
+                  ) : null;
+
+                return (
               <>
                 {webcamActive ? (
-                  <div className="sb-camera-stage" data-testid="camera-hero-stage">
+                  <div
+                    className={`sb-camera-stage${stageVerdictClass}`}
+                    data-testid="camera-hero-stage"
+                    data-stage-verdict={visionSignalState ?? 'idle'}
+                  >
                     <video ref={captureVideoRef} muted playsInline autoPlay />
                     <span
                       className="sb-camera-pill-overlay"
@@ -1064,13 +1163,19 @@ export function SmartBinCaptureView({
                       <span className="c bl" />
                       <span className="c br" />
                     </div>
+                    {stageVerdictHud}
                   </div>
                 ) : capturedPreviewUrl ? (
-                  <div className="sb-camera-stage" data-testid="camera-hero-stage">
+                  <div
+                    className={`sb-camera-stage${stageVerdictClass}`}
+                    data-testid="camera-hero-stage"
+                    data-stage-verdict={visionSignalState ?? 'idle'}
+                  >
                     <img src={capturedPreviewUrl} alt="Scanned bin frame" />
                     <span className="sb-camera-pill-overlay">
                       {visionAnalyzing ? 'Analyzing AI Vision…' : `${binId || 'Frame'} · ${binStream}`}
                     </span>
+                    {stageVerdictHud}
                   </div>
                 ) : (
                   <div className="sb-camera-launchpad" data-testid="camera-hero-launchpad">
@@ -1106,10 +1211,10 @@ export function SmartBinCaptureView({
                 )}
 
                 {webcamActive && (
-                  <div className="vw-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div className="sb-camera-controls-grid" data-testid="camera-controls-grid">
                     <button
                       type="button"
-                      className="vw-btn vw-btn-primary"
+                      className="vw-btn vw-btn-primary sb-cam-ctrl-primary"
                       disabled={visionAnalyzing}
                       data-testid="scan-camera-now-btn"
                       onClick={() => void captureAndAnalyzeWebcamFrame(false, true)}
@@ -1130,7 +1235,7 @@ export function SmartBinCaptureView({
 
                     <button
                       type="button"
-                      className="vw-btn vw-btn-ghost"
+                      className="vw-btn vw-btn-secondary"
                       data-testid="take-snapshot-btn"
                       onClick={() => void captureAndAnalyzeWebcamFrame(true, false)}
                     >
@@ -1139,7 +1244,7 @@ export function SmartBinCaptureView({
 
                     <button
                       type="button"
-                      className="vw-btn vw-btn-ghost"
+                      className="vw-btn vw-btn-secondary sb-cam-ctrl-stop"
                       data-testid="stop-webcam-btn"
                       onClick={stopWebcamPreview}
                     >
@@ -1149,7 +1254,7 @@ export function SmartBinCaptureView({
                 )}
 
                 {!webcamActive && capturedPreviewUrl && (
-                  <div className="vw-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div className="sb-photo-actions-grid" data-testid="camera-photo-actions-grid">
                     <button
                       type="button"
                       className="vw-btn vw-btn-secondary vw-btn-sm"
@@ -1194,139 +1299,102 @@ export function SmartBinCaptureView({
                   </div>
                 )}
 
-                {latestVision && (() => {
-                  const visionKey = `vision:${latestVision.analyzed_at}`;
-                  const visionRescued = Boolean(rescuedVisionKeys[visionKey]);
-                  const visionCredited = Boolean(rewardedKeys[visionKey]);
-                  const visionSignalState: VerdictSignalState = latestVision.abstained
-                    ? 'caution'
-                    : latestVision.is_wrong_bin && !visionRescued
-                    ? 'danger'
-                    : visionRescued ||
-                      visionCredited ||
-                      latestVision.visible_bin_stream === latestVision.recommended_bin
-                    ? 'safe'
-                    : 'caution';
+                {latestVision && visionSignalState && (
+                  <div
+                    className={`sb-dest-banner ${
+                      latestVision.abstained
+                        ? 'sb-dest-abstain'
+                        : `sb-dest-${latestVision.recommended_bin}`
+                    }`}
+                    data-testid="camera-vision-verdict"
+                  >
+                    <SortingVerdictSignal
+                      state={visionSignalState}
+                      rescued={visionRescued}
+                      locale={locale}
+                      itemLabel={latestVision.detected_item}
+                      wrongBinStream={latestVision.visible_bin_stream}
+                      recommendedBin={latestVision.recommended_bin}
+                      abstainReason={latestVision.abstain_reason}
+                      testIdPrefix="camera-verdict"
+                      alertTestId={latestVision.is_wrong_bin ? 'camera-vision-move-alert' : undefined}
+                      actionRewardTestId={
+                        handleRescueOrConfirmVision
+                          ? latestVision.is_wrong_bin
+                            ? 'vision-mistake-prevented-btn'
+                            : 'vision-clean-sort-btn'
+                          : undefined
+                      }
+                      actionRewardBusy={rewardBusyKey === visionKey}
+                      actionRewardDone={visionCredited}
+                      actionRewardLabel={
+                        latestVision.is_wrong_bin
+                          ? `I moved it to ${latestVision.recommended_bin} — Dodge $1,000/day fine! (+35 XP · +20 🪙)`
+                          : 'Confirm clean sort & Go Green (+35 XP · +20 🪙)'
+                      }
+                      onConfirmAction={handleRescueOrConfirmVision}
+                    />
 
-                  return (
-                    <div
-                      className={`sb-dest-banner ${
-                        latestVision.abstained
-                          ? 'sb-dest-abstain'
-                          : `sb-dest-${latestVision.recommended_bin}`
-                      }`}
-                      data-testid="camera-vision-verdict"
-                    >
-                      <SortingVerdictSignal
-                        state={visionSignalState}
-                        rescued={visionRescued}
-                        locale={locale}
-                        itemLabel={latestVision.detected_item}
-                        wrongBinStream={latestVision.visible_bin_stream}
-                        recommendedBin={latestVision.recommended_bin}
-                        abstainReason={latestVision.abstain_reason}
-                        testIdPrefix="camera-verdict"
-                        alertTestId={latestVision.is_wrong_bin ? 'camera-vision-move-alert' : undefined}
-                        actionRewardTestId={
-                          !latestVision.abstained && selectedSite
-                            ? latestVision.is_wrong_bin
-                              ? 'vision-mistake-prevented-btn'
-                              : 'vision-clean-sort-btn'
-                            : undefined
-                        }
-                        actionRewardBusy={rewardBusyKey === visionKey}
-                        actionRewardDone={visionCredited}
-                        actionRewardLabel={
-                          latestVision.is_wrong_bin
-                            ? `I moved it to ${latestVision.recommended_bin} — Dodge $1,000/day fine! (+35 XP · +20 🪙)`
-                            : 'Confirm clean sort & Go Green (+35 XP · +20 🪙)'
-                        }
-                        onConfirmAction={
-                          !latestVision.abstained && selectedSite
-                            ? () =>
-                                void handleConfirmSortReward({
-                                  key: visionKey,
-                                  eventType: 'vision_scan_verified',
-                                  itemId:
-                                    latestVision.matched_sf_rule_id ?? latestVision.detected_item,
-                                  metadata: {
-                                    mistake_prevented: latestVision.is_wrong_bin,
-                                    recommended_bin: latestVision.recommended_bin,
-                                    material_codes: latestVision.material_codes,
-                                  },
-                                  successLabel: latestVision.is_wrong_bin
-                                    ? 'Fine dodged — moved to recommended SF bin!'
-                                    : 'Vision sort verified!',
-                                  moveToStream:
-                                    latestVision.recommended_bin !== 'abstain'
-                                      ? latestVision.recommended_bin
-                                      : undefined,
-                                })
-                            : undefined
-                        }
-                      />
-
-                      <div className="sb-dest-head">
-                        <span className="sb-dest-icon">
-                          {latestVision.abstained ? (
-                            <AlertTriangle size={20} aria-hidden="true" />
-                          ) : (
-                            <DestinationIcon destination={latestVision.recommended_bin} />
-                          )}
-                        </span>
-                        <div className="sb-dest-copy" style={{ flex: 1 }}>
-                          <div className="sb-dest-title" data-testid="camera-vision-headline">
-                            {latestVision.headline}
-                          </div>
-                          <div className="sb-dest-condition">
-                            {latestVision.action_instruction}
-                          </div>
-                          <div className="sb-vision-badge-row" style={{ marginTop: 6 }}>
-                            <span className="sb-autofill-chip">
-                              Detected: {latestVision.detected_item}
-                            </span>
-                            <span className="sb-autofill-chip">
-                              Seen bin: {latestVision.visible_bin_stream}
-                            </span>
-                            <span className="sb-autofill-chip">
-                              Confidence: {Math.round(latestVision.confidence * 100)}%
-                            </span>
-                          </div>
+                    <div className="sb-dest-head">
+                      <span className="sb-dest-icon">
+                        {latestVision.abstained ? (
+                          <AlertTriangle size={20} aria-hidden="true" />
+                        ) : (
+                          <DestinationIcon destination={latestVision.recommended_bin} />
+                        )}
+                      </span>
+                      <div className="sb-dest-copy" style={{ flex: 1 }}>
+                        <div className="sb-dest-title" data-testid="camera-vision-headline">
+                          {latestVision.headline}
                         </div>
-                        <button
-                          type="button"
-                          className="vw-btn vw-btn-xs vw-btn-secondary"
-                          data-testid="camera-vision-speak-btn"
-                          onClick={() => {
-                            unlockLiveAudio();
-                            void speakAssistantText(latestVision.spoken_feedback, {
-                              locale,
-                              synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
-                            });
-                          }}
-                        >
-                          <Volume2 size={12} aria-hidden="true" />
-                          Speak
-                        </button>
+                        <div className="sb-dest-condition">
+                          {latestVision.action_instruction}
+                        </div>
+                        <div className="sb-vision-badge-row" style={{ marginTop: 6 }}>
+                          <span className="sb-autofill-chip">
+                            Detected: {latestVision.detected_item}
+                          </span>
+                          <span className="sb-autofill-chip">
+                            Seen bin: {latestVision.visible_bin_stream}
+                          </span>
+                          <span className="sb-autofill-chip">
+                            Confidence: {Math.round(latestVision.confidence * 100)}%
+                          </span>
+                        </div>
                       </div>
-
-                      {latestVision.source_url && (
-                        <div className="sb-dest-meta">
-                          <a
-                            href={latestVision.source_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="sb-source-link"
-                            data-testid="camera-vision-source-link"
-                          >
-                            {latestVision.source_label ?? 'SF Environment Rule'}
-                            <ExternalLink size={12} aria-hidden="true" />
-                          </a>
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        className="vw-btn vw-btn-xs vw-btn-secondary"
+                        data-testid="camera-vision-speak-btn"
+                        onClick={() => {
+                          unlockLiveAudio();
+                          void speakAssistantText(latestVision.spoken_feedback, {
+                            locale,
+                            synthesizeSpeech: (txt, loc) => apiClient.synthesizeAskSpeech(txt, loc),
+                          });
+                        }}
+                      >
+                        <Volume2 size={12} aria-hidden="true" />
+                        Speak
+                      </button>
                     </div>
-                  );
-                })()}
+
+                    {latestVision.source_url && (
+                      <div className="sb-dest-meta">
+                        <a
+                          href={latestVision.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="sb-source-link"
+                          data-testid="camera-vision-source-link"
+                        >
+                          {latestVision.source_label ?? 'SF Environment Rule'}
+                          <ExternalLink size={12} aria-hidden="true" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {captureError && (
                   <div className="vw-alert-danger" data-testid="capture-error-banner">
@@ -1365,7 +1433,7 @@ export function SmartBinCaptureView({
                       </span>
                     </div>
 
-                    <div className="vw-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <div className="sb-autofill-actions">
                       <button
                         type="button"
                         className="vw-btn vw-btn-primary vw-btn-lg"
@@ -1379,7 +1447,7 @@ export function SmartBinCaptureView({
 
                       <button
                         type="button"
-                        className="vw-btn vw-btn-ghost vw-btn-lg"
+                        className="vw-btn vw-btn-secondary vw-btn-lg"
                         disabled={captureSubmitting}
                         data-testid="discard-capture-btn"
                         onClick={() => resetCaptureForm(true)}
@@ -1553,6 +1621,8 @@ export function SmartBinCaptureView({
                   </div>
                 </DisclosureCard>
               </>
+                );
+              })()
             )}
           </section>
 
@@ -1636,7 +1706,7 @@ export function SmartBinCaptureView({
 
                 <div className="vw-stack" style={{ gap: 6 }}>
                   <span className="sb-section-label">{t.intendedBinPrompt}</span>
-                  <div className="sb-chip-row" role="group" aria-label={t.intendedBinPrompt}>
+                  <div className="sb-chip-row sb-stream-chips-grid" role="group" aria-label={t.intendedBinPrompt}>
                     {visibleIntendedOptions.map((opt) => {
                       const active = intendedStream === opt.value;
                       return (

@@ -242,7 +242,7 @@ export function SmartBinPulseView({
               </div>
             </div>
 
-            <div className="vw-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <div className="sb-view-action-row">
               <button
                 type="button"
                 className="vw-btn vw-btn-secondary vw-btn-sm"
@@ -254,7 +254,7 @@ export function SmartBinPulseView({
               </button>
               <button
                 type="button"
-                className="vw-btn vw-btn-ghost vw-btn-sm"
+                className="vw-btn vw-btn-secondary vw-btn-sm"
                 data-testid="pulse-home-btn"
                 onClick={() => (onGoHome ? onGoHome() : onNavigateTab('capture'))}
               >
@@ -263,7 +263,7 @@ export function SmartBinPulseView({
               </button>
               <button
                 type="button"
-                className="vw-btn vw-btn-ghost vw-btn-sm"
+                className="vw-btn vw-btn-secondary vw-btn-sm"
                 disabled={loading}
                 data-testid="pulse-refresh-btn"
                 onClick={onRefresh}
